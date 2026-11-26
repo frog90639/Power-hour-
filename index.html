@@ -1681,7 +1681,7 @@ function openStarCheck(){
   draw.init = false; draw();
   apply.onclick = () => {
     const ids = [...cuts]; let n = 0;
-    ids.forEach(id => { const t = tasks.find(x => x.id === id); if(t){ t.scheduledDate = tomorrowStr(); t.scheduleArrived = false; n++; } });
+    ids.forEach(id => { const t = tasks.find(x => x.id === id); if(t){ t.scheduledDate = tomorrowStr(); t.scheduleArrived = false; t.starMovedOn = todayStr(); n++; } });
     save(); render(); modal.classList.add('hidden');
     showToast('🌙 ' + n + (n === 1 ? ' task' : ' tasks') + ' moved to tomorrow', 'Undo', () => { ids.forEach(id => { const t = tasks.find(x => x.id === id); if(t){ t.scheduledDate = null; } }); save(); render(); });
   };
@@ -2118,7 +2118,31 @@ function healFinishedSplits(){
   tasks.forEach(t => { if(t.splittable && !t.done && !t.microGoal && (t.doneMins || 0) > 0 && t.doneMins >= t.mins){ t.done = true; ch = true; } });
   if(ch) save();
 }
+/* things the star check-in moved to tomorrow: if the star (and anything protected) is done and nothing higher-priority is waiting, offer them back */
+let starReturnAsked = '';
+function maybeOfferStarReturn(){
+  const day = todayStr();
+  if(starReturnAsked === day || !star || star.day !== day) return;
+  const moved = tasks.filter(t => !t.done && t.starMovedOn === day && t.scheduledDate === tomorrowStr());
+  if(!moved.length) return;
+  const prot = [star.id, ...(star.also || [])].map(id => tasks.find(t => t.id === id) || { done: true, id });
+  const done = getAllCompleted();
+  if(!prot.every(t => t.done || done.some(c => c.id === t.id && !c.partial))) return;
+  const best = Math.min(...moved.map(t => PRIORITIES.indexOf(t.priority)));
+  if(tasks.some(t => !t.done && !t.microGoal && !t.autoWalk && !isScheduledForFuture(t) && !prot.some(p => p.id === t.id) && PRIORITIES.indexOf(t.priority) < best)) return;
+  if(timerState === 'running') return;
+  const now = new Date(), left = dayEndMins() - (now.getHours() * 60 + now.getMinutes());
+  const fit = []; let used = 0;
+  moved.sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).forEach(t => { const m = remMins(t); if(used + m <= left){ fit.push(t); used += m; } });
+  if(!fit.length) return;
+  starReturnAsked = day;
+  showToast('🌟 Star done, with time to spare. Bring ' + fit.length + (fit.length === 1 ? ' task' : ' tasks') + ' back into today?', 'Bring back', () => {
+    fit.forEach(t => { t.scheduledDate = null; t.starMovedOn = null; }); save(); render();
+    showToast('☀️ ' + fit.length + ' back in today');
+  });
+}
 function render(){
+  setTimeout(maybeOfferStarReturn, 400);
   healFinishedSplits();
   habitSweep();
   starCelebrate();
@@ -3775,7 +3799,7 @@ function openReviewModal(budget){
   lastEligibleIds = new Set(pending.map(t => t.id));
   renderReviewList(pending, selected);
   { const old = document.getElementById('review-split-nudge'); if(old) old.remove();
-    const cand = pending.filter(t => !t.splittable && !t.autoWalk && !hasProgressToday(t) && !selected.has(t.id) && !(getPrereq(t) && !getPrereq(t).done) && (t.mins > budget || ((t.passedOver || 0) >= 3 && t.mins >= 20 && Date.now() - (t.passedSince || t.createdAt || 0) >= 2 * 86400000)))
+    const cand = pending.filter(t => !t.splittable && !t.autoWalk && !(t.splitNudgeUntil > Date.now()) && !hasProgressToday(t) && !selected.has(t.id) && !(getPrereq(t) && !getPrereq(t).done) && (t.mins > budget || ((t.passedOver || 0) >= 3 && t.mins >= 20 && Date.now() - (t.passedSince || t.createdAt || 0) >= 2 * 86400000)))
       .sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority))[0];
     if(cand){
       const chunk = cand.mins >= 40 ? 10 : 5;
@@ -3784,7 +3808,26 @@ function openReviewModal(budget){
       box.innerHTML = '<div style="margin-bottom:8px;"></div><button type="button" class="empty-add" style="margin:0;"></button>';
       box.firstChild.textContent = '“' + cand.name + '” (' + cand.mins + ' min) ' + (cand.mins > budget ? 'is longer than this session.' : 'keeps getting saved for later.') + ' Do it in small bits instead?';
       box.lastChild.textContent = '✂️ Do it in ' + chunk + '-min bits';
-      box.lastChild.onclick = () => { cand.splittable = true; cand.autoSplit = false; cand.chunkMins = chunk; save(); keepPickSeed = true; openReviewModal(budget); };
+      const useChunk = c => { cand.splittable = true; cand.autoSplit = false; cand.chunkMins = c; save(); keepPickSeed = true; openReviewModal(budget); };
+      box.lastChild.onclick = () => useChunk(chunk);
+      /* ⋯ or a double-tap on the suggestion: pick the bit size, or snooze the suggestion itself (the task is untouched) */
+      const more = document.createElement('button'); more.type = 'button'; more.textContent = '⋯ Other options'; more.style.cssText = 'margin-left:8px; background:none; border:none; color:var(--muted); cursor:pointer; padding:8px;';
+      box.appendChild(more);
+      const sizes = [5, 10, 15, 20, 30].filter(m => m < cand.mins);
+      const openOpts = async () => {
+        const labels = sizes.map(m => '✂️ Do it in ' + m + '-min bits').concat(['🤫 Hide this suggestion for today', '🗓 Hide it for a week', '🚫 Never suggest this for this task']);
+        const i = await askChoice('“' + cand.name + '”', 'Pick a bit size, or just hide the suggestion. The task itself stays as it is.', labels);
+        if(i < 0) return;
+        if(i < sizes.length) return useChunk(sizes[i]);
+        const days = [0, 7, 36500][i - sizes.length];
+        const end = new Date(); end.setHours(23, 59, 59, 999);
+        cand.splitNudgeUntil = days === 0 ? end.getTime() : Date.now() + days * 86400000;
+        save(); keepPickSeed = true; openReviewModal(budget);
+        showToast('Suggestion hidden', 'Undo', () => { cand.splitNudgeUntil = null; save(); keepPickSeed = true; openReviewModal(budget); });
+      };
+      more.onclick = openOpts;
+      let lastTap = 0;
+      box.addEventListener('click', e => { if(e.target === more || e.target === box.lastChild && false) return; const n = Date.now(); if(n - lastTap < 350 && e.target !== more && e.target.tagName !== 'BUTTON'){ lastTap = 0; openOpts(); } else lastTap = n; });
       document.getElementById('review-list').before(box);
     } }
   updateReviewTotal();
