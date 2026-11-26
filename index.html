@@ -473,7 +473,10 @@
   .ring-wrap .timer-clock{margin:0; font-size:clamp(2.4rem, 8.5vw, 3.3rem); font-weight:700; letter-spacing:-0.04em; font-variant-numeric:tabular-nums;}
   #timer-side-row{gap:8px !important; margin-bottom:12px !important;}
   .side-emoji{width:44px; height:44px; border-radius:14px !important; background:rgba(255,255,255,0.06) !important; border:1px solid rgba(255,255,255,0.10) !important; font-size:1.2rem; transition:transform .12s, background .12s;}
-  .side-emoji{color:#fff;}
+  .side-emoji{color:var(--text);}
+  :root[data-theme=light] .side-emoji{background:rgba(43,33,64,0.07) !important; border-color:rgba(43,33,64,0.14) !important;}
+  :root[data-theme=light] .side-emoji:active{background:rgba(43,33,64,0.16) !important;}
+  @media (prefers-color-scheme: light){:root[data-theme=auto] .side-emoji{background:rgba(43,33,64,0.07) !important; border-color:rgba(43,33,64,0.14) !important;} :root[data-theme=auto] .side-emoji:active{background:rgba(43,33,64,0.16) !important;}}
   .side-emoji:active{transform:scale(0.92); background:rgba(255,255,255,0.14) !important;}
   .timer-controls{align-items:center; gap:18px !important; margin-bottom:12px !important;}
   .timer-controls button.main-emoji{border-radius:50% !important; padding:0 !important; min-width:0 !important; width:62px; height:62px; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.08) !important; color:var(--text) !important; border:1px solid rgba(255,255,255,0.14) !important; box-shadow:none; transition:transform .12s;}
@@ -618,23 +621,30 @@
         <input type="number" id="add-steps-input" min="0" step="100" placeholder="e.g. 800" style="margin-left:auto; width:100px;">
       </div>
       <div class="opt-head">⏰ When</div>
+      <div style="color:var(--muted); font-size:0.78rem; margin:2px 0 4px;">Must be done by…</div>
       <div class="modal-row budget-row">
-        <span style="color:var(--muted); font-size:0.85rem;">⏰ Must be done by</span>
+        <span style="color:var(--muted); font-size:0.85rem;">📅 Date</span>
+        <input type="date" id="add-due-date-input" style="margin-left:auto;">
+        <button type="button" id="add-due-date-clear-btn" class="board-chip-btn" title="Clear: no deadline date">✕</button>
+      </div>
+      <div class="modal-row budget-row">
+        <span style="color:var(--muted); font-size:0.85rem;">⏳ Time of day</span>
         <div class="time-limit-picker" id="add-time-limit-picker"></div>
       </div>
       <div class="modal-row budget-row" id="add-time-specific-row" style="display:none;">
         <span style="color:var(--muted); font-size:0.85rem;">At</span>
         <input type="time" id="add-time-specific-input" style="margin-left:auto;">
       </div>
+      <div style="color:var(--muted); font-size:0.78rem; margin:10px 0 4px;">Can't be done before…</div>
       <div class="modal-row budget-row">
-        <span style="color:var(--muted); font-size:0.85rem;">🌤 Don't pick up before</span>
-        <input type="time" id="add-not-before-input" style="margin-left:auto;">
-        <button type="button" id="add-not-before-clear-btn" class="board-chip-btn" title="Clear — no earliest time">✕</button>
-      </div>
-      <div class="modal-row budget-row">
-        <span style="color:var(--muted); font-size:0.85rem;">📆 Do this on</span>
+        <span style="color:var(--muted); font-size:0.85rem;">📅 Date</span>
         <input type="date" id="add-date-input" style="margin-left:auto;">
         <button type="button" id="add-date-clear-btn" class="board-chip-btn" title="Clear — do it today/whenever">✕</button>
+      </div>
+      <div class="modal-row budget-row">
+        <span style="color:var(--muted); font-size:0.85rem;">🕘 Time</span>
+        <input type="time" id="add-not-before-input" style="margin-left:auto;">
+        <button type="button" id="add-not-before-clear-btn" class="board-chip-btn" title="Clear — no earliest time">✕</button>
       </div>
       <div class="opt-head">🔗 Order</div>
       <div class="modal-row budget-row">
@@ -845,23 +855,30 @@
     <button type="button" id="edit-more-toggle" class="more-options-toggle">More options ▾</button>
     <div id="edit-more-options" class="hidden">
     <div class="opt-head">⏰ When</div>
+      <div style="color:var(--muted); font-size:0.78rem; margin:2px 0 4px;">Must be done by…</div>
       <div class="modal-row budget-row">
-      <span style="color:var(--muted); font-size:0.85rem;">⏰ Must be done by</span>
+        <span style="color:var(--muted); font-size:0.85rem;">📅 Date</span>
+        <input type="date" id="edit-due-date-input" style="margin-left:auto;">
+        <button type="button" id="edit-due-date-clear-btn" class="board-chip-btn" title="Clear: no deadline date">✕</button>
+      </div>
+      <div class="modal-row budget-row">
+      <span style="color:var(--muted); font-size:0.85rem;">⏳ Time of day</span>
       <div class="time-limit-picker" id="edit-time-limit-picker"></div>
     </div>
     <div class="modal-row budget-row" id="edit-time-specific-row" style="display:none;">
       <span style="color:var(--muted); font-size:0.85rem;">At</span>
       <input type="time" id="edit-time-specific-input" style="margin-left:auto;">
     </div>
-    <div class="modal-row budget-row">
-      <span style="color:var(--muted); font-size:0.85rem;">🌤 Don't pick up before</span>
-      <input type="time" id="edit-not-before-input" style="margin-left:auto;">
-      <button type="button" id="edit-not-before-clear-btn" class="board-chip-btn" title="Clear — no earliest time">✕</button>
-    </div>
-    <div class="modal-row budget-row">
-      <span style="color:var(--muted); font-size:0.85rem;">📆 Do this on</span>
+    <div style="color:var(--muted); font-size:0.78rem; margin:10px 0 4px;">Can't be done before…</div>
+      <div class="modal-row budget-row">
+      <span style="color:var(--muted); font-size:0.85rem;">📅 Date</span>
       <input type="date" id="edit-date-input" style="margin-left:auto;">
       <button type="button" id="edit-date-clear-btn" class="board-chip-btn" title="Clear — do it today/whenever">✕</button>
+    </div>
+    <div class="modal-row budget-row">
+      <span style="color:var(--muted); font-size:0.85rem;">🕘 Time</span>
+      <input type="time" id="edit-not-before-input" style="margin-left:auto;">
+      <button type="button" id="edit-not-before-clear-btn" class="board-chip-btn" title="Clear — no earliest time">✕</button>
     </div>
     <div class="opt-head">🔗 Order</div>
       <div class="modal-row budget-row">
@@ -1240,6 +1257,7 @@
   <div class="modal-card" style="max-height:88vh; overflow-y:auto;">
     <h3 id="star-set-title">⭐ Star task</h3>
     <p id="star-set-sub" style="color:var(--muted); font-size:0.82rem; margin-top:-8px;">What is the one thing you will be really proud of doing?</p>
+    <input type="text" id="star-search" placeholder="🔍 Search your tasks" autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:8px; font-size:16px;">
     <div id="star-set-list" style="max-height:34vh; overflow-y:auto; margin-bottom:10px;"></div>
     <div style="color:var(--muted); font-size:0.78rem; margin:6px 0;">…or add a new task for it</div>
     <input type="text" id="star-new-name" placeholder="New task name" maxlength="120" style="width:100%;">
@@ -1287,6 +1305,9 @@
     <div style="display:flex; gap:8px; margin-top:12px;">
       <button id="note-cancel-btn" style="flex:1; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px; cursor:pointer;">Cancel</button>
       <button id="note-save-btn" class="add-btn" style="flex:1;">Save</button>
+    </div>
+    <div id="note-live-row" class="hidden" style="margin-top:10px;">
+      <div style="display:flex; gap:8px; align-items:center;"><select id="note-live-pri" style="flex:0 0 auto;"><option value="p1">P1</option><option value="p2">P2</option><option value="p3" selected>P3</option><option value="p4">P4</option><option value="p5">P5</option></select><select id="note-live-mins" style="flex:0 0 auto;"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select><span style="color:var(--muted); font-size:0.8rem;">min</span><button id="note-live-btn" class="add-btn" style="flex:1;">⚡ Do it this session</button></div>
     </div>
     <button id="note-view-btn" class="hidden" style="width:100%; margin-top:10px; background:none; border:none; color:var(--muted); cursor:pointer; padding:8px;"></button>
   </div>
@@ -1674,8 +1695,10 @@ function openStarSet(forDay, onClose){
   let chosen = star && star.day === forDay ? star.id : null;
   const draw = () => {
     list.innerHTML = '';
-    const pend = tasks.filter(t => !t.done && !t.microGoal && !t.autoWalk).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
-    if(!pend.length) list.innerHTML = '<div class="empty">No tasks yet. Add one below.</div>';
+    const q = (document.getElementById('star-search').value || '').trim().toLowerCase();
+    const dayEnd = new Date(forDay + 'T23:59:59').getTime();
+    const pend = tasks.filter(t => !t.done && !t.microGoal && !t.autoWalk && !(t.scheduledDate && t.scheduledDate > forDay) && !(t.snoozeUntil && t.snoozeUntil > dayEnd) && (!q || t.name.toLowerCase().includes(q))).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
+    if(!pend.length) list.innerHTML = '<div class="empty">' + (q ? 'Nothing matches.' : 'No tasks for this day. Add one below.') + '</div>';
     pend.forEach(t => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'settings-item';
       b.style.cssText = 'display:flex; gap:8px; align-items:center; text-align:left; width:100%;' + (chosen === t.id ? ' outline:2px solid #FFD166;' : '');
@@ -1689,6 +1712,7 @@ function openStarSet(forDay, onClose){
   pri.innerHTML = PRIORITIES.map(p => '<option value="' + p + '"' + (p === 'p2' ? ' selected' : '') + '>' + PRIORITY_LABELS[p] + '</option>').join('');
   mn.innerHTML = [5, 10, 15, 20, 30, 45, 60, 90, 120].map(m => '<option value="' + m + '"' + (m === 30 ? ' selected' : '') + '>' + m + ' min</option>').join('');
   document.getElementById('star-new-name').value = '';
+  document.getElementById('star-search').value = ''; document.getElementById('star-search').oninput = draw;
   document.getElementById('star-new-name').oninput = e => { if(e.target.value.trim()){ chosen = null; draw(); } };
   document.getElementById('star-set-clear-btn').style.display = chosen ? '' : 'none';
   draw(); modal.classList.remove('hidden');
@@ -1805,13 +1829,16 @@ function getTimeConstraintDeadlineMinutes(t){
 /* a slot is "urgent" once the time left before it is no more than a margin (about 3x the task's length, at least 90 min) —
    far-off deadlines don't push anything forward, near ones do */
 function slotWindowMins(t){ return Math.max(90, 3 * remMins(t)); }
+function dueState(t){ if(!t.dueDate || t.done) return null; const d = todayStr(); return t.dueDate < d ? 'overdue' : (t.dueDate === d ? 'today' : 'later'); }
 function isUrgentSlot(t){
+  if(dueState(t) === 'later') return false; /* the time of day only bites on the due date */
   const dl = getTimeConstraintDeadlineMinutes(t);
   if(dl === null || t.done) return false;
   const now = new Date();
   return (now.getHours() * 60 + now.getMinutes()) >= dl - slotWindowMins(t);
 }
 function isPastTimeConstraint(t){
+  const ds = dueState(t); if(ds === 'later') return false; if(ds === 'overdue') return true;
   const deadline = getTimeConstraintDeadlineMinutes(t);
   if(deadline === null) return false;
   const now = new Date();
@@ -2382,7 +2409,7 @@ function openInbox(){
   });
   document.getElementById('inbox-modal').classList.remove('hidden');
 }
-function openQuickNote(){ const i = document.getElementById('note-input'); i.value = ''; const vb = document.getElementById('note-view-btn'); vb.classList.toggle('hidden', !inbox.length); vb.textContent = '📥 View your ' + inbox.length + (inbox.length === 1 ? ' note' : ' notes'); vb.onclick = () => { document.getElementById('note-modal').classList.add('hidden'); openInbox(); }; document.getElementById('note-modal').classList.remove('hidden'); i.focus(); }
+function openQuickNote(){ const i = document.getElementById('note-input'); i.value = ''; const vb = document.getElementById('note-view-btn'); vb.classList.toggle('hidden', !inbox.length); vb.textContent = '📥 View your ' + inbox.length + (inbox.length === 1 ? ' note' : ' notes'); vb.onclick = () => { document.getElementById('note-modal').classList.add('hidden'); openInbox(); }; document.getElementById('note-live-row').classList.toggle('hidden', !(sessionTaskIds && (timerState === 'running' || timerState === 'paused'))); document.getElementById('note-modal').classList.remove('hidden'); i.focus(); }
 function saveQuickNote(){
   const i = document.getElementById('note-input'), text = i.value.trim();
   if(!text) return;
@@ -2392,6 +2419,12 @@ function saveQuickNote(){
 }
 document.getElementById('quick-note-btn').onclick = openQuickNote;
 document.getElementById('note-save-btn').onclick = saveQuickNote;
+document.getElementById('note-live-btn').onclick = () => {
+  const i = document.getElementById('note-input'), name = i.value.trim(); if(!name) return;
+  const t = { id: uid(), name, mins: +document.getElementById('note-live-mins').value, priority: document.getElementById('note-live-pri').value, tag: null, steps: [], recurring: false, recurEveryDays: null, recurDays: null, doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate: null, timeConstraint: null, notBeforeTime: null, notes: null, question: null, pin: null };
+  tasks.push(t); save(); document.getElementById('note-modal').classList.add('hidden');
+  bumpNoteIntoSession(t); render();
+};
 document.getElementById('note-cancel-btn').onclick = () => document.getElementById('note-modal').classList.add('hidden');
 document.getElementById('note-input').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); saveQuickNote(); } });
 document.getElementById('inbox-pill').onclick = openInbox;
@@ -2410,11 +2443,12 @@ function addTaskNow(){
   const notBeforeInput = document.getElementById('add-not-before-input');
   const steps = pendingTag === 'errands' ? (parseInt(stepsInput.value) || 0) : 0;
   const scheduledDate = dateInput.value || null;
+  const dueDate = document.getElementById('add-due-date-input').value || null;
   const timeConstraint = pendingTimeLimit === 'specific' ? (specificTimeInput.value || null) : pendingTimeLimit;
   const notBeforeTime = notBeforeInput.value || null;
   const recurEveryDays = Math.max(1, parseInt(recurIntervalInput.value) || 1);
   const afterRaw = document.getElementById('add-after-select').value, beforeRaw = document.getElementById('add-before-select').value;
-  const newTask = { id: uid(), name, mins: pendingMins, priority: pendingPriority, tag: pendingTag, steps, recurring: recurringCb.checked, recurEveryDays, recurDays: addRecur.get(), ...addSplit.get(), doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate, timeConstraint, notBeforeTime };
+  const newTask = { id: uid(), name, mins: pendingMins, priority: pendingPriority, tag: pendingTag, steps, recurring: recurringCb.checked, recurEveryDays, recurDays: addRecur.get(), ...addSplit.get(), doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate, dueDate, timeConstraint, notBeforeTime };
   newTask.notes = (document.getElementById('add-notes-input').value || '').trim() || null;
   newTask.question = (document.getElementById('add-question-input').value || '').trim() || null;
   newTask.pin = beforeRaw === '__first' ? 'first' : (afterRaw === '__last' ? 'last' : null);
@@ -2446,6 +2480,8 @@ function addTaskNow(){
   showToast('✓ Added: ' + name, 'Undo', () => deleteTaskById(newTask.id));
   document.getElementById('add-modal-close-btn').textContent = 'Done';
 }
+document.getElementById('add-due-date-clear-btn').onclick = () => { document.getElementById('add-due-date-input').value = ''; };
+document.getElementById('edit-due-date-clear-btn').onclick = () => { document.getElementById('edit-due-date-input').value = ''; };
 document.getElementById('add-date-clear-btn').onclick = () => { document.getElementById('add-date-input').value = ''; };
 document.getElementById('add-not-before-clear-btn').onclick = () => { document.getElementById('add-not-before-input').value = ''; };
 document.getElementById('add-recurring-checkbox').onchange = (e) => {
@@ -2590,6 +2626,7 @@ function openEditModal(id){
   document.getElementById('edit-steps-input').value = t.steps || '';
   document.getElementById('edit-steps-row').style.display = (editTag === 'errands') ? 'flex' : 'none';
   document.getElementById('edit-date-input').value = t.scheduledDate || '';
+  document.getElementById('edit-due-date-input').value = t.dueDate || '';
   document.getElementById('edit-not-before-input').value = t.notBeforeTime || '';
   document.getElementById('edit-age-input').value = Math.max(0, daysSince(t.createdAt || Date.now()));
   if(t.timeConstraint === 'am' || t.timeConstraint === 'pm'){
@@ -2667,6 +2704,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
     t.recurDays = editRecur.get();
     { const sp = editSplit.get(); t.splittable = sp.splittable; t.chunkMins = sp.chunkMins; t.autoSplit = false; /* the user now owns the bits, so they survive the recurring reset */ if(!sp.splittable) t.doneMins = 0; }
     t.scheduledDate = document.getElementById('edit-date-input').value || null;
+    t.dueDate = document.getElementById('edit-due-date-input').value || null;
     t.notBeforeTime = document.getElementById('edit-not-before-input').value || null;
     t.scheduleArrived = false;
     t.timeConstraint = editTimeLimit === 'specific' ? (document.getElementById('edit-time-specific-input').value || null) : editTimeLimit;
@@ -2753,13 +2791,13 @@ function findNextIndexInner(from){
   if(r !== -1) return r;
   for(const id of sessionDeferred){
     const i = tasks.findIndex(t => t.id === id);
-    if(i !== -1 && i !== currentIndex && findNextCore(i, true) === i) return i;
+    if(i !== -1 && i !== currentIndex && findNextCore(i, true, i) === i) return i; // oldest skip comes back first, whatever its priority branch
   }
   return findNextCore(from, true);
 }
 function isMorningNow(t){ return !!(t && t.morning && features.morningRoutine && !t.microGoal && new Date().getHours() < (features.routineUntil || 12)); }
-function findNextCore(from, withDeferred){
-  const ok = i => (withDeferred || !sessionDeferred.includes(tasks[i].id)) && !tasks[i].done && !sessionPartial.includes(tasks[i].id) && !sessionSkipped.some(s => s.id === tasks[i].id) && !isScheduledForFuture(tasks[i]) && (!sessionTaskIds || sessionTaskIds.includes(tasks[i].id)) && !isHeldBack(tasks[i]) && !(holdTimed && timedWaiting(tasks[i]));
+function findNextCore(from, withDeferred, only){
+  const ok = i => (only === undefined || i === only) && (withDeferred || !sessionDeferred.includes(tasks[i].id)) && !tasks[i].done && !sessionPartial.includes(tasks[i].id) && !sessionSkipped.some(s => s.id === tasks[i].id) && !isScheduledForFuture(tasks[i]) && (!sessionTaskIds || sessionTaskIds.includes(tasks[i].id)) && !isHeldBack(tasks[i]) && !(holdTimed && timedWaiting(tasks[i]));
   const free = i => i !== currentIndex && !sessionSkipped.some(s => s.id === tasks[i].id) && ok(i);
   if(sessionNextId){ const ni = tasks.findIndex(t => t.id === sessionNextId); if(ni !== -1 && free(ni)) return ni; }
   if(lastFinishedId){ const di = tasks.findIndex(t => t.afterDirect && t.afterId === lastFinishedId && free(tasks.indexOf(t))); if(di !== -1) return di; }
@@ -2916,7 +2954,7 @@ function completeCurrentTask(){
 let reduceNeed = 0, reducePicks = {}, reduceLabel = '';
 function sessionPendingTasks(){
   const ids = sessionTaskIds || tasks.map(x => x.id);
-  return tasks.filter(x => ids.includes(x.id) && !x.done && !x.microGoal && !sessionPartial.includes(x.id) && !sessionSkipped.some(k => k.id === x.id));
+  return tasks.filter(x => ids.includes(x.id) && !x.done && !x.microGoal && !isScheduledForFuture(x) && !sessionPartial.includes(x.id) && !sessionSkipped.some(k => k.id === x.id));
 }
 function sessionRemainingSecs(){ const t = tasks[currentIndex]; if(!t) return 0; return (secondsLeft || 0) + sessionPendingTasks().filter(x => x.id !== t.id).reduce((m, x) => m + runMins(x) * 60, 0); }
 function cutAvail(t){ const cur = tasks[currentIndex] && tasks[currentIndex].id === t.id; return (cur ? Math.floor((secondsLeft || 0) / 60) : runMins(t)) - 1; }
@@ -2950,7 +2988,8 @@ function renderReduceOptions(){
     };
     return r;
   };
-  const cuts = pend.filter(t => cutAvail(t) >= 1), rems = pend.filter(t => !(cur && cur.id === t.id));
+  const picked = (t, k) => reducePicks[t.id] && reducePicks[t.id].kind === k;
+  const cuts = pend.filter(t => cutAvail(t) >= 1 && !picked(t, 'remove')), rems = pend.filter(t => !(cur && cur.id === t.id) && !picked(t, 'cut'));
   if(!cuts.length) cutBox.innerHTML = '<div class="empty">Nothing is long enough to cut.</div>';
   cuts.forEach(t => cutBox.appendChild(row(t, 'cut', runMins(t) + ' min', 0)));
   if(!rems.length) remBox.innerHTML = '<div class="empty">No other tasks in this session.</div>';
@@ -3766,6 +3805,7 @@ function getWithinTierWeight(t){
   let weight = 0;
   if(t.mustDo) weight += 5;
   if(t.escalated) weight += 3;
+  { const ds = dueState(t); if(ds === 'overdue') weight += 6; else if(ds === 'today' && !t.timeConstraint) weight += 4; }
   if(t.timeConstraint) weight += isPastTimeConstraint(t) ? 6 : (isUrgentSlot(t) ? 4 : 0);
   weight += Math.min(t.passedOver || 0, 10) * 0.3; // keeps getting left out of sessions -> climbs within its tier
   weight += learnedWeight(t);
@@ -4131,9 +4171,12 @@ async function snoozeFromReview(id){
   if(i === 2){ const d = new Date(); d.setDate(d.getDate() + 1); t.scheduledDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); t.scheduleArrived = false; t.snoozeUntil = null; }
   else t.snoozeUntil = i === 0 ? h1 : h5;
   save(); render();
+  const live = !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
+  const wasCurrent = live && tasks[currentIndex] && tasks[currentIndex].id === id;
+  if(wasCurrent) advanceAfterCurrent(); else if(live){ persistSession(); refreshTimerDisplays(); }
   const redraw = () => refreshReviewList(id);
   redraw();
-  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow'][i] + ': ' + t.name, 'Undo', () => { Object.assign(t, prev); save(); render();
+  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow'][i] + ': ' + t.name, 'Undo', () => { Object.assign(t, prev); save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
     if(planOpen() && !reviewPending.some(x => x.id === t.id)) reviewPending.push(t); refreshReviewList(); });
 }
 function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden'); }
@@ -4933,6 +4976,7 @@ function buildTaskRow(t){
         ${t.mustDo ? '<span class="tag-badge" style="background:var(--danger); color:#fff; font-weight:800; padding:0 8px;" title="Sitting at P1 too long — this needs doing">!</span>' : ''}
         ${t.timeConstraint ? `<span class="tag-badge" ${isPastTimeConstraint(t) ? 'style="background:var(--danger); color:#fff;"' : ''} title="Must be done by ${formatTimeConstraint(t)}${isPastTimeConstraint(t) ? ' — that time has passed' : ''}">${formatTimeConstraint(t)}</span>` : ''}
         ${isScheduledForFuture(t) ? `<span class="tag-badge" title="${snoozeLabel(t)}">📆${t.snoozeUntil && t.snoozeUntil > Date.now() && !(t.scheduledDate && t.scheduledDate > todayStr()) ? ' ' + clockLabel(t.snoozeUntil) : ''}</span>` : (t.scheduledDate ? `<span class="tag-badge" title="Scheduled for ${niceDate(t.scheduledDate)}">📆</span>` : '')}
+        ${t.dueDate && !t.done ? `<span class="tag-badge" ${dueState(t) === 'overdue' ? 'style="background:var(--danger); color:#fff;"' : ''} title="Must be done by ${t.dueDate}">📅 by ${dueState(t) === 'today' ? 'today' : t.dueDate.slice(5).split('-').reverse().join('/')}</span>` : ''}
         ${t.notBeforeTime ? `<span class="tag-badge" title="Won't be offered by the timer before ${formatNotBeforeTime(t)}">🌤 After ${formatNotBeforeTime(t)}</span>` : ''}
         ${(!t.escalated && t.priority !== 'p1' && ((escalationDays[t.priority] || DEFAULT_ESCALATION_DAYS[t.priority] || 14) - daysSince(t.staleSince || t.createdAt)) <= 3) ? '<span class="tag-badge" title="Will bump up in a few days if still pending">⏳</span>' : ''}
         <span class="mins">${isSplit(t) ? '✂️ ' + (t.doneMins || 0) + '/' + t.mins + ' min' : t.mins + ' min'}</span>
