@@ -472,6 +472,8 @@
   .ring-arc{fill:none; stroke-width:9; stroke-linecap:round; transition:stroke-dashoffset .9s linear; filter:drop-shadow(0 0 8px currentColor);}
   .ring-wrap .timer-clock{margin:0; font-size:clamp(2.4rem, 8.5vw, 3.3rem); font-weight:700; letter-spacing:-0.04em; font-variant-numeric:tabular-nums;}
   #timer-side-row{gap:8px !important; margin-bottom:12px !important;}
+  #timer-side-row{padding:0 12px; box-sizing:border-box;}
+  #timer-side-row .side-emoji{flex:1 1 0; width:auto; min-width:32px; max-width:44px;}
   .side-emoji{width:44px; height:44px; border-radius:14px !important; background:rgba(255,255,255,0.06) !important; border:1px solid rgba(255,255,255,0.10) !important; font-size:1.2rem; transition:transform .12s, background .12s;}
   .side-emoji{color:var(--text);}
   :root[data-theme=light] .side-emoji{background:rgba(43,33,64,0.07) !important; border-color:rgba(43,33,64,0.14) !important;}
@@ -751,18 +753,20 @@
     <div id="timer-active-view">
       <div class="timer-priority-badge" id="timer-priority-badge">P3</div>
       <div class="timer-current" id="timer-current">Task 1 of 1</div>
+      <button id="rotate-chip" class="hidden" type="button" style="background:rgba(120,200,190,0.16); border:1px solid rgba(120,200,190,0.35); color:var(--text); border-radius:999px; padding:5px 12px; font-size:0.8rem; cursor:pointer; margin:0 auto 6px;"></button>
       <div class="timer-task" id="timer-task">—</div>
       <div class="timer-motivation" id="timer-motivation"></div>
       <div id="timer-notes" style="color:var(--muted); font-size:0.88rem; max-width:320px; text-align:center; margin:-4px auto 10px; white-space:pre-wrap;"></div>
       <div class="ring-wrap"><svg class="ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="ring-track" cx="110" cy="110" r="98"/><circle class="ring-arc" id="ring-arc" cx="110" cy="110" r="98" transform="rotate(-90 110 110)"/></svg><div class="timer-clock" id="timer-clock">00:00</div></div>
       <div id="timer-progress" style="display:none;"></div>
-      <div id="timer-side-row" style="display:flex; justify-content:center; gap:10px; margin-bottom:clamp(6px, 1.5vh, 14px);">
+      <div id="timer-side-row" style="display:flex; justify-content:center; gap:7px; margin-bottom:clamp(6px, 1.5vh, 14px);">
         <button id="search-session-btn" class="side-emoji" data-name="Find a task to do next" aria-label="Find a task to do next">🔍</button>
         <button id="quick-note-btn" class="side-emoji" data-name="Add a note" aria-label="Add a note">📝</button>
         <button id="bank-btn" class="side-emoji" data-name="Bank the time left" aria-label="Bank the time left">🏦</button>
         <button id="add-time-btn" class="side-emoji" data-name="Add tasks" aria-label="Add tasks"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         <button id="reduce-time-btn" class="side-emoji" data-name="Less time" aria-label="Less time"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
         <button id="needs-longer-btn" class="side-emoji" data-name="This needs longer" aria-label="This needs longer">⏱</button>
+        <button id="rotate-btn" class="side-emoji" data-name="Rotate between a few tasks" aria-label="Rotate between a few tasks">🔀</button>
       </div>
       <div class="timer-controls">
         <button id="done-current-btn" class="main-emoji" data-name="Done" aria-label="Done"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
@@ -1497,9 +1501,9 @@ let chunkToday = (() => { try{ return JSON.parse(localStorage.getItem('powerHour
 function saveChunkToday(){ try{ localStorage.setItem('powerHourChunkToday', JSON.stringify(chunkToday)); }catch(e){} }
 function isSplit(t){ return !!(t && t.splittable && t.mins > (t.chunkMins || 5)); }
 /* one sitting of a task done in bits: a chunk, but a tiny tail (1-2 min) is given a whole chunk rather than a 1-minute slot */
-function chunkLen(t){ const c = t.chunkMins || 5, r = Math.max(0, t.mins - (t.doneMins || 0)); return (r < c && r <= 2 && r > 0) ? c : Math.min(c, r); }
+function chunkLen(t){ const c = t.chunkMins || 5, r = Math.max(0, t.mins - (t.doneMins || 0)); return Math.min(c, r); }
 function remMins(t){ return isSplit(t) ? Math.max(0, t.mins - (t.doneMins || 0)) : t.mins; }
-function runMins(t){ if(!t) return 0; if(isSplit(t)) return (sessionPlan && sessionPlan[t.id]) || chunkLen(t); return t.mins; }
+function runMins(t){ if(!t) return 0; if(isSplit(t)){ const rem = Math.max(1, remMins(t)); return Math.min((sessionPlan && sessionPlan[t.id]) || chunkLen(t), rem); /* never longer than what's left */ } return t.mins; }
 function creditChunk(t, add){
   add = Math.max(0, Math.min(add, remMins(t)));
   t.doneMins = (t.doneMins || 0) + add; t.lastChunkAdd = add; t.partialOn = todayStr();
@@ -1643,7 +1647,7 @@ function openStarCheck(){
   if(!star || star.day !== todayStr()){ showToast('⭐ Pick today’s star task first'); return; }
   const body = document.getElementById('star-check-body'), apply = document.getElementById('star-check-apply'), close = document.getElementById('star-check-close');
   const modal = document.getElementById('star-check-modal');
-  let cuts = new Set();
+  let cuts = new Set(); const shrinks = new Map(); /* id -> minutes to do today instead of moving it all */
   const draw = () => {
     const now = new Date(), left = Math.max(0, dayEndMins() - (now.getHours() * 60 + now.getMinutes()));
     const prot = tasks.filter(t => !t.done && !t.microGoal && isStarToday(t));
@@ -1655,7 +1659,7 @@ function openStarCheck(){
     const short = Math.max(0, need + load - left);
     if(!draw.init){ let f = 0; order.forEach(t => { if(f < short){ cuts.add(t.id); f += remMins(t); } }); draw.init = true; }
     cuts = new Set([...cuts].filter(id => others.some(t => t.id === id)));
-    const freed = others.filter(t => cuts.has(t.id)).reduce((a, t) => a + remMins(t), 0);
+    const freed = others.filter(t => cuts.has(t.id)).reduce((a, t) => a + remMins(t) - (shrinks.get(t.id) || 0), 0);
     let h = '<div style="display:flex; align-items:center; gap:8px; margin-bottom:10px; color:var(--muted); font-size:0.85rem;">🌙 Day ends at <input type="time" id="star-check-end" value="' + String(Math.floor(dayEndMins() / 60)).padStart(2, '0') + ':' + String(dayEndMins() % 60).padStart(2, '0') + '" style="flex:none;"> · ' + fmt(left) + ' left</div>';
     h += '<div style="margin-bottom:6px; font-weight:700;">⭐ Protecting</div>';
     h += prot.length ? prot.map(t => '<div class="review-item" data-task-id="' + t.id + '"><span class="name">' + t.name.replace(/</g, '&lt;') + '</span><span class="mins">' + fmt(remMins(t)) + '</span></div>').join('') : '<div class="empty">Your star task is already done 🎉</div>';
@@ -1666,24 +1670,28 @@ function openStarCheck(){
     else msg = '🧭 To make this happen you’d need to let ' + fmt(short) + ' go. Here’s what I’d move to tomorrow. Untick anything you’d rather keep.';
     h += '<div style="margin:12px 0; padding:10px 12px; border-radius:12px; background:var(--card-raised);">' + msg + '</div>';
     if(prot.length && need <= left && short > 0){
-      h += order.map(t => '<label class="review-item" data-task-id="' + t.id + '" style="cursor:pointer;"><input type="checkbox" data-id="' + t.id + '" ' + (cuts.has(t.id) ? 'checked' : '') + '><span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span class="name"></span><span class="mins">' + fmt(remMins(t)) + '</span></label>').join('');
+      h += order.map(t => '<label class="review-item" data-task-id="' + t.id + '" style="cursor:pointer;"><input type="checkbox" data-id="' + t.id + '" ' + (cuts.has(t.id) ? 'checked' : '') + '><span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span class="name"></span><span class="mins">' + fmt(remMins(t)) + '</span></label>' + (cuts.has(t.id) ? '<div style="margin:-2px 0 6px 34px; font-size:0.8rem; color:var(--muted);">Instead of all of it: <select data-shrink="' + t.id + '" style="font-size:0.85rem;"><option value="0">move it to tomorrow</option>' + [5, 10, 15, 20].filter(m => m < remMins(t)).map(m => '<option value="' + m + '"' + (shrinks.get(t.id) === m ? ' selected' : '') + '>do ' + m + ' min today</option>').join('') + '</select></div>' : '')).join('');
       h += '<div style="color:var(--muted); font-size:0.8rem; margin-top:8px;">Moving these frees ' + fmt(freed) + (freed >= short ? ' ✓' : ' (still ' + fmt(short - freed) + ' short)') + '</div>';
     }
     body.innerHTML = h;
     [...body.querySelectorAll('label.review-item .name')].forEach((el, i) => { el.textContent = order[i].name; });
+    body.querySelectorAll('select[data-shrink]').forEach(sel => sel.onchange = () => { const v = +sel.value; if(v) shrinks.set(sel.dataset.shrink, v); else shrinks.delete(sel.dataset.shrink); draw(); });
     body.querySelectorAll('input[type=checkbox]').forEach(cb => cb.onchange = () => { if(cb.checked) cuts.add(cb.dataset.id); else cuts.delete(cb.dataset.id); draw(); });
     body.querySelector('#star-check-end').onchange = e => { try{ localStorage.setItem('powerHourDayEnd', e.target.value || '21:00'); }catch(_){} draw.init = false; cuts = new Set(); draw(); };
     const canApply = prot.length && need <= left && short > 0 && cuts.size > 0;
     apply.style.display = canApply ? '' : 'none';
-    apply.textContent = 'Move ' + cuts.size + ' to tomorrow';
+    { const sh = [...cuts].filter(id => shrinks.has(id)).length; apply.textContent = sh ? 'Move ' + (cuts.size - sh) + ' · shorten ' + sh : 'Move ' + cuts.size + ' to tomorrow'; }
     close.textContent = canApply ? 'Keep everything' : 'Close';
   };
   draw.init = false; draw();
   apply.onclick = () => {
-    const ids = [...cuts]; let n = 0;
-    ids.forEach(id => { const t = tasks.find(x => x.id === id); if(t){ t.scheduledDate = tomorrowStr(); t.scheduleArrived = false; t.starMovedOn = todayStr(); n++; } });
+    const ids = [...cuts]; let n = 0, k = 0; const undo = [];
+    ids.forEach(id => { const t = tasks.find(x => x.id === id); if(!t) return;
+      undo.push({ id, p: { scheduledDate: t.scheduledDate, scheduleArrived: t.scheduleArrived, starMovedOn: t.starMovedOn, splittable: t.splittable, chunkMins: t.chunkMins, autoSplit: t.autoSplit } });
+      if(shrinks.has(id)){ t.splittable = true; t.chunkMins = shrinks.get(id); t.autoSplit = false; k++; }
+      else { t.scheduledDate = tomorrowStr(); t.scheduleArrived = false; t.starMovedOn = todayStr(); n++; } });
     save(); render(); modal.classList.add('hidden');
-    showToast('🌙 ' + n + (n === 1 ? ' task' : ' tasks') + ' moved to tomorrow', 'Undo', () => { ids.forEach(id => { const t = tasks.find(x => x.id === id); if(t){ t.scheduledDate = null; } }); save(); render(); });
+    showToast('🌙 ' + (n ? n + ' moved to tomorrow' : '') + (n && k ? ', ' : '') + (k ? k + ' shortened for today' : ''), 'Undo', () => { undo.forEach(u => { const t = tasks.find(x => x.id === u.id); if(t) Object.assign(t, u.p); }); save(); render(); });
   };
   close.onclick = () => modal.classList.add('hidden');
   modal.classList.remove('hidden');
@@ -1926,15 +1934,18 @@ function checkMorningQuestions(){
   if(mqOpen || timerState === 'running' || timerState === 'paused') return;
   if([...document.querySelectorAll('.modal')].some(m => m.id === 'add-modal' ? m.classList.contains('modal-open') : !m.classList.contains('hidden'))) return;
   const today = todayStr();
+  if(new Date().getHours() >= (features.mqUntil || 12)) return; /* morning is over: never ask late, even if the queue was built earlier */
   // the questions belong to the first time the app is opened each day, and only before the cut-off hour
   let st = mqState();
   if(!st){
     st = { day: today, queue: new Date().getHours() < (features.mqUntil || 12) ? tasks.filter(x => !x.done && x.question && x.askedOn !== today).map(x => x.id) : [] };
     saveMQ(st);
   }
+  st.queue = tasks.filter(x => !x.done && x.question && x.askedOn !== today).map(x => x.id); /* top up: anything that became eligible since the first open still gets asked, once, inside the morning window */
   const t = st.queue.map(id => tasks.find(x => x.id === id)).find(x => x && !x.done && x.question && x.askedOn !== today && !isScheduledForFuture(x) && !isWrongTimeOfDay(x) && !isBeforeEarliestTime(x));
   if(!t) return;
   mqOpen = true;
+  t.askedOn = today; save(); /* shown once: closing or reopening the app never re-asks it */
   document.getElementById('mq-title').textContent = t.question;
   document.getElementById('mq-sub').textContent = t.name + ' · ' + PRIORITY_LABELS[t.priority] + ' · ' + t.mins + ' min';
   const m = document.getElementById('mq-modal'); m.classList.remove('hidden');
@@ -1958,6 +1969,10 @@ function checkMorningQuestions(){
 function escalateStaleTasks(){
   revertOneOffs();
   const now = Date.now();
+  { /* tell the person when a snoozed task wakes up (once per snooze) */
+    const woke = tasks.filter(t => !t.done && t.snoozeUntil && t.snoozeUntil <= now && now - t.snoozeUntil < 12 * 3600000 && t.snoozeBackFor !== t.snoozeUntil);
+    woke.forEach(t => { t.snoozeBackFor = t.snoozeUntil; });
+    if(woke.length){ save(); setTimeout(() => showToast('😴➡️☀️ Back on your list: ' + woke.slice(0, 2).map(t => t.name).join(', ') + (woke.length > 2 ? ' +' + (woke.length - 2) + ' more' : '')), 600); } }
   let changed = false;
   const escalatedNow = [];
   const mustDoNow = [];
@@ -1977,7 +1992,8 @@ function escalateStaleTasks(){
     while(t.priority !== 'p1' && guard < 10){
       guard++;
       const thresholdDays = escalationDays[t.priority] || DEFAULT_ESCALATION_DAYS[t.priority] || 14;
-      if(daysSince(t.staleSince) >= thresholdDays){
+      const grace = t.recurring ? habitGap(t) * 86400000 : 0; /* a task that's due every N days isn't neglected until it's N days late */
+      if(daysSince(t.staleSince + grace) >= thresholdDays){
         const fromPriority = t.priority;
         const idx = PRIORITIES.indexOf(t.priority);
         t.priority = PRIORITIES[idx - 1];
@@ -2154,6 +2170,11 @@ function render(){
 
 /* also sweep for staleness on an hourly timer, in case the app/tab is left open for a long stretch */
 setInterval(() => { if(escalateStaleTasks()) render(); checkMorningQuestions(); }, 10 * 60 * 1000);
+/* the installed app is usually resumed, not reloaded, and iOS pauses timers while it's in the background: so check every time it comes back to the front */
+function onAppFront(){ if(document.visibilityState === 'hidden') return; if(escalateStaleTasks()) render(); setTimeout(checkMorningQuestions, 400); }
+document.addEventListener('visibilitychange', onAppFront);
+window.addEventListener('pageshow', onAppFront);
+window.addEventListener('focus', onAppFront);
 setTimeout(checkMorningQuestions, 1500);
 
 /* ---------- steps tracker (Errand tasks; "completed" = manually confirmed steps taken) ---------- */
@@ -2811,6 +2832,7 @@ function findNextIndex(from){
   return r;
 }
 function findNextIndexInner(from){
+  if(rotateIds){ const rn = rotateNext(); if(rn !== -1) return rn; stopRotation(true); /* nothing else left in the rotation: carry on with the normal session */ }
   const r = findNextCore(from, false);
   if(r !== -1) return r;
   for(const id of sessionDeferred){
@@ -2860,7 +2882,7 @@ function beginRun(){
   }
   if(timerState === 'idle'){
     sessionCompleted = [];
-    sessionSkipped = []; sessionDeferred = []; lastFinishedId = null; sessionNextId = null;
+    sessionSkipped = []; sessionDeferred = []; lastFinishedId = null; sessionNextId = null; rotateIds = null;
     sessionPartial = [];
     lastMotivationTaskId = null; // fresh session — re-roll the message even if it's the same task as last time
     currentIndex = findNextIndex(0);
@@ -3214,8 +3236,9 @@ async function needsLongerCurrent(){
   const ai = await askChoice('“' + t.name + '” needs longer', 'How much more time does it need in total?', amts.map(m => '＋' + m + ' min'), -1);
   if(ai < 0) return;
   const add = amts[ai];
-  const wi = await askChoice('When do you want the extra ' + add + ' min?', 'Either way the task is now ' + (t.mins + add) + ' min long.', ['Keep going now (extend the timer)', 'Later: bank what I\'ve done, plan the rest another time'], -1);
+  const wi = await askChoice('When do you want the extra ' + add + ' min?', 'Either way the task is now ' + (t.mins + add) + ' min long' + (t.recurring ? ', just this time. It goes back to ' + t.mins + ' next time.' : '.'), ['Keep going now (extend the timer)', 'Later: bank what I\'ve done, plan the rest another time'], -1);
   if(wi < 0) return;
+  if(t.recurring){ t.once = Object.assign({}, t.once || {}); if(!('mins' in t.once)) t.once.mins = t.mins; t.partialOn = todayStr(); } /* recurring: this time only, it goes back to its normal length next time */
   if(wi === 0){
     t.mins += add;
     if(isSplit(t)) sessionPlan[t.id] = (sessionPlan[t.id] || runMins(t)) + add;
@@ -3230,8 +3253,87 @@ async function needsLongerCurrent(){
   }
 }
 document.getElementById('needs-longer-btn').onclick = needsLongerCurrent;
+
+/* ---------- rotate: pick a few tasks, Skip flips between just those, bank time on each, then switch it off and what's left rejoins the session ---------- */
+let rotateIds = null;
+function rotatePool(){ return (rotateIds || []).map(id => tasks.findIndex(t => t.id === id)).filter(i => i !== -1 && !tasks[i].done && !tasks[i].microGoal && !isScheduledForFuture(tasks[i])); }
+function rotateNext(){ /* the next rotation task after the current one, wrapping round; never the current one */
+  const cur = tasks[currentIndex], pos = cur ? rotateIds.indexOf(cur.id) : -1;
+  for(let k = 1; k <= rotateIds.length; k++){
+    const id = rotateIds[((pos === -1 ? -1 : pos) + k) % rotateIds.length], i = tasks.findIndex(t => t.id === id);
+    if(i !== -1 && i !== currentIndex && !tasks[i].done && !tasks[i].microGoal && !isScheduledForFuture(tasks[i])) return i;
+  }
+  return -1;
+}
+function stopRotation(quiet){
+  if(!rotateIds) return;
+  const ids = rotateIds; rotateIds = null;
+  const left = tasks.filter(t => ids.includes(t.id) && !t.done);
+  sessionPartial = sessionPartial.filter(id => !ids.includes(id));
+  sessionDeferred = sessionDeferred.filter(id => !ids.includes(id));
+  sessionSkipped = sessionSkipped.filter(k => !ids.includes(k.id));
+  if(sessionTaskIds) left.forEach(t => { if(!sessionTaskIds.includes(t.id)) sessionTaskIds.push(t.id); });
+  persistSession();
+  if(!quiet) refreshTimerDisplays();
+  showToast('🔀 Rotation off' + (left.length ? ': ' + left.length + (left.length === 1 ? ' task is' : ' tasks are') + ' back in your session' : ''));
+}
+function updateRotateUI(){
+  const chip = document.getElementById('rotate-chip'), btn = document.getElementById('rotate-btn');
+  if(!chip || !btn) return;
+  const on = !!rotateIds;
+  chip.classList.toggle('hidden', !on); btn.style.outline = on ? '2px solid rgba(120,200,190,0.8)' : '';
+  if(on){ const n = rotatePool().length; chip.textContent = '🔀 Rotating ' + n + (n === 1 ? ' task' : ' tasks') + ' · tap to turn off'; }
+}
+function openRotatePicker(){
+  if(timerState !== 'running' && timerState !== 'paused') return;
+  if(rotateIds){ stopRotation(); return; }
+  const cur = tasks[currentIndex];
+  const sess = new Set(sessionTaskIds || []);
+  const all = tasks.filter(t => !t.done && !t.microGoal && !t.autoWalk && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t))
+    .sort((a, b) => (sess.has(b.id) - sess.has(a.id)) || PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
+  const picked = new Set(cur && !cur.microGoal ? [cur.id] : []);
+  const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 850;
+  const card = document.createElement('div'); card.className = 'modal-card';
+  card.innerHTML = '<h3>🔀 Rotate between tasks</h3><p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">Pick 2 or more. Skip will flip between just these, and you can bank time on each. Turn it off and whatever is left goes back into the session.</p><input type="text" placeholder="🔍 Search" autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:8px; font-size:16px;"><div class="rot-list" style="max-height:38vh; overflow-y:auto;"></div><button type="button" class="add-btn rot-go" style="width:100%; margin-top:10px;"></button><button type="button" class="rot-cancel" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
+  m.appendChild(card); document.body.appendChild(m);
+  const list = card.querySelector('.rot-list'), go = card.querySelector('.rot-go'), q = card.querySelector('input');
+  const draw = () => {
+    const term = q.value.trim().toLowerCase(); list.innerHTML = '';
+    all.filter(t => !term || t.name.toLowerCase().includes(term) || picked.has(t.id)).forEach(t => {
+      const l = document.createElement('label'); l.className = 'review-item'; l.style.cursor = 'pointer';
+      l.innerHTML = '<input type="checkbox"' + (picked.has(t.id) ? ' checked' : '') + '><span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span class="name"></span><span class="mins">' + remMins(t) + ' min</span>';
+      l.querySelector('.name').textContent = (cur && cur.id === t.id ? '▶ ' : '') + t.name;
+      l.querySelector('input').onchange = e => { if(e.target.checked) picked.add(t.id); else picked.delete(t.id); go.disabled = picked.size < 2; go.textContent = picked.size < 2 ? 'Pick at least 2' : 'Start rotating ' + picked.size + ' tasks'; };
+      list.appendChild(l);
+    });
+    go.disabled = picked.size < 2; go.textContent = picked.size < 2 ? 'Pick at least 2' : 'Start rotating ' + picked.size + ' tasks';
+  };
+  q.oninput = draw; draw();
+  card.querySelector('.rot-cancel').onclick = () => m.remove();
+  m.addEventListener('click', e => { if(e.target === m) m.remove(); });
+  go.onclick = () => {
+    if(picked.size < 2) return;
+    const ids = all.filter(t => picked.has(t.id)).map(t => t.id);
+    m.remove();
+    rotateIds = ids;
+    if(sessionTaskIds) ids.forEach(id => { if(!sessionTaskIds.includes(id)) sessionTaskIds.push(id); });
+    sessionPartial = sessionPartial.filter(id => !ids.includes(id)); sessionDeferred = sessionDeferred.filter(id => !ids.includes(id)); sessionSkipped = sessionSkipped.filter(k => !ids.includes(k.id));
+    if(cur && !ids.includes(cur.id)){ sessionMinsSinceBreak += spentMins(cur); if(!sessionDeferred.includes(cur.id)) sessionDeferred.push(cur.id); advanceAfterCurrent(); }
+    else { persistSession(); refreshTimerDisplays(); }
+    showToast('🔀 Rotating ' + ids.length + ' tasks. Turn it off any time.');
+  };
+}
+document.getElementById('rotate-btn').onclick = openRotatePicker;
+document.getElementById('rotate-chip').onclick = () => stopRotation();
 function skipCurrentTask(){
   if(currentIndex === -1 || !tasks[currentIndex]) return;
+  if(rotateIds && !tasks[currentIndex].microGoal){
+    const n = rotateNext();
+    if(n === -1){ showToast('That’s the only one left in your rotation. Turn rotation off to carry on.'); return; }
+    sessionMinsSinceBreak += spentMins(tasks[currentIndex]);
+    showToast('🔀 On to “' + tasks[n].name + '”');
+    advanceAfterCurrent(); return;
+  }
   if(tasks[currentIndex].microGoal){
     showMustDoConfirm(tasks[currentIndex], () => finishGoalBreak(false), { messages: GOAL_NAG_MESSAGES, word: 'i am skipping' });
     return;
@@ -3264,6 +3366,7 @@ function advanceAfterCurrent(startAt){
     timerState = 'done'; currentIndex = -1; taskEndTime = null; releaseWake();
   } else {
     currentIndex = next; if(tasks[next].id === sessionNextId) sessionNextId = null;
+    if(rotateIds) sessionPartial = sessionPartial.filter(x => x !== tasks[next].id);
     taskEndTime = Date.now() + runMins(tasks[currentIndex]) * 60 * 1000;
     secondsLeft = runMins(tasks[currentIndex]) * 60;
   }
@@ -3281,7 +3384,7 @@ function persistSession(){
   const activeTaskId = (currentIndex !== -1 && tasks[currentIndex]) ? tasks[currentIndex].id : null;
   localStorage.setItem('powerHourSession', JSON.stringify({
     timerState, activeTaskId, taskEndTime, secondsLeft,
-    sessionTaskIds, sessionCompleted, sessionSkipped, view: currentView, sessionMoveAround, sessionMinsSinceBreak, sessionPlan, sessionPartial, sessionDeferred, sessionTagFilters
+    sessionTaskIds, sessionCompleted, sessionSkipped, view: currentView, sessionMoveAround, sessionMinsSinceBreak, sessionPlan, sessionPartial, sessionDeferred, sessionTagFilters, rotateIds
   }));
 }
 
@@ -3295,7 +3398,7 @@ function restoreSession(){
   sessionSkipped = raw.sessionSkipped || [];
   currentView = raw.view === 'minimized' ? 'minimized' : 'maximized';
   sessionMoveAround = !!raw.sessionMoveAround; sessionMinsSinceBreak = raw.sessionMinsSinceBreak || 0;
-  sessionPlan = raw.sessionPlan || {}; sessionPartial = raw.sessionPartial || []; sessionDeferred = raw.sessionDeferred || []; sessionTagFilters = raw.sessionTagFilters || [];
+  sessionPlan = raw.sessionPlan || {}; sessionPartial = raw.sessionPartial || []; sessionDeferred = raw.sessionDeferred || []; sessionTagFilters = raw.sessionTagFilters || []; rotateIds = Array.isArray(raw.rotateIds) && raw.rotateIds.length ? raw.rotateIds : null;
 
   if(raw.timerState === 'done'){
     timerState = 'done'; currentIndex = -1; taskEndTime = null;
@@ -3459,13 +3562,13 @@ function getCelebration(count, mins){
 }
 
 function refreshTimerDisplays(){
-  render();
+  render(); updateRotateUI();
   if(timerState === 'done'){
     document.getElementById('timer-active-view').classList.add('hidden');
     document.getElementById('timer-done-view').classList.remove('hidden');
     const completed = sessionCompleted;
     const totalMins = completed.reduce((s, t) => s + t.mins, 0);
-    const celebration = getCelebration(completed.length, totalMins);
+    const celebration = getCelebration(countFinished(completed), totalMins);
     if(completed.length > 0 && !window.__confettiDone){ window.__confettiDone = true; confetti(70); } else if(completed.length === 0) window.__confettiDone = false;
     document.getElementById('done-emoji').textContent = celebration.emoji;
     document.getElementById('done-headline').textContent = celebration.headline;
@@ -3576,7 +3679,7 @@ function showMinimized(){
 function closeTimerFully(){
   releaseWake();
   clearInterval(timerInterval);
-  timerState = 'idle'; currentIndex = -1; secondsLeft = 0; sessionTaskIds = null; taskEndTime = null; sessionPlan = {}; sessionPartial = []; sessionDeferred = []; window.__confettiDone = false;
+  timerState = 'idle'; currentIndex = -1; secondsLeft = 0; sessionTaskIds = null; taskEndTime = null; sessionPlan = {}; sessionPartial = []; sessionDeferred = []; rotateIds = null; window.__confettiDone = false;
   timerScreen.classList.add('hidden');
   miniBar.classList.add('hidden');
   document.getElementById('pause-btn').classList.remove('hidden');
@@ -4462,13 +4565,15 @@ document.getElementById('pick-modal-close-btn').onclick = () => {
 };
 
 /* ---------- completed report ---------- */
+/* how many tasks were actually finished: bits and banked time add minutes, but a half-done task isn't a finished one, and a task never counts twice */
+function countFinished(list){ return new Set(list.filter(t => !t.partial && t.done !== false).map(t => t.id)).size; }
 function getAllCompleted(){
   return [...tasks.filter(t => t.done && !t.microGoal), ...deletedCompleted, ...chunkToday];
 }
 function openReportModal(){
   const completed = getAllCompleted();
   const totalMins = completed.reduce((s, t) => s + t.mins, 0);
-  const celebration = getCelebration(completed.length, totalMins);
+  const celebration = getCelebration(countFinished(completed), totalMins);
   document.getElementById('report-headline').textContent = completed.length === 0 ? '📋 Completed report' : `${celebration.emoji} ${celebration.headline}`;
   document.getElementById('report-summary').textContent = completed.length === 0 ? 'Nothing completed yet — get started!' : celebration.detail;
   const list = document.getElementById('report-list');
@@ -4508,7 +4613,7 @@ document.getElementById('report-choice-highlights-btn').onclick = () => {
 function openHighlights(){
   const completed = getAllCompleted();
   const totalMins = completed.reduce((s, t) => s + t.mins, 0);
-  const celebration = getCelebration(completed.length, totalMins);
+  const celebration = getCelebration(countFinished(completed), totalMins);
   const content = document.getElementById('highlights-content');
 
   if(completed.length === 0){
@@ -4533,8 +4638,8 @@ function openHighlights(){
         <div class="highlight-hero-headline">${celebration.headline}</div>
       </div>
       <div class="highlight-stat-card">
-        <div class="highlight-stat-number">${completed.length}</div>
-        <div class="highlight-stat-label">task${completed.length !== 1 ? 's' : ''} completed today</div>
+        <div class="highlight-stat-number">${countFinished(completed)}</div>
+        <div class="highlight-stat-label">task${countFinished(completed) !== 1 ? 's' : ''} completed today</div>
       </div>
       <div class="highlight-stat-card">
         <div class="highlight-stat-number">${totalMins}</div>
@@ -4889,7 +4994,7 @@ function checkDayRollover(){
   const y = new Date(); y.setDate(y.getDate() - 1);
   const yStr = y.getFullYear() + '-' + String(y.getMonth()+1).padStart(2,'0') + '-' + String(y.getDate()).padStart(2,'0');
   const label = openDay === yStr ? 'yesterday' : 'on ' + niceDate(openDay);
-  const n = getAllCompleted().length;
+  const n = countFinished(getAllCompleted());
   document.getElementById('rollover-title').textContent = openDay === yStr ? '☀️ How did yesterday go?' : '☀️ A new day — how did ' + niceDate(openDay) + ' go?';
   document.getElementById('rollover-sub').textContent = 'You finished ' + n + ' task' + (n === 1 ? '' : 's') + ' ' + label + ' that haven\'t been closed out. Review it, then clear the day to reset your daily tasks.';
   document.getElementById('rollover-modal').classList.remove('hidden');
