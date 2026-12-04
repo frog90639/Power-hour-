@@ -475,6 +475,7 @@
   #timer-side-row{padding:0 12px; box-sizing:border-box;}
   #timer-side-row .side-emoji{flex:1 1 0; width:auto; min-width:32px; max-width:44px;}
   .side-emoji{width:44px; height:44px; border-radius:14px !important; background:rgba(255,255,255,0.06) !important; border:1px solid rgba(255,255,255,0.10) !important; font-size:1.2rem; transition:transform .12s, background .12s;}
+  .app-clock{margin-left:auto; font-size:0.95rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--muted); letter-spacing:0.02em;}
   .side-emoji{color:var(--text);}
   :root[data-theme=light] .side-emoji{background:rgba(43,33,64,0.07) !important; border-color:rgba(43,33,64,0.14) !important;}
   :root[data-theme=light] .side-emoji:active{background:rgba(43,33,64,0.16) !important;}
@@ -527,6 +528,7 @@
 <script>window.__freshInstall = (localStorage.getItem('powerHourTasks') === null && localStorage.getItem('powerHourDayLog') === null);</script>
 <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
   <h1 style="margin:0;">⏱️ <span class="grad-text">Power Hour</span></h1>
+  <span class="app-clock" id="home-clock" title="The time the app is using (set your timezone in Settings)"></span>
   <button class="icon-btn" id="open-settings-btn" title="Settings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div class="sub" id="help-line">Choose how long you have, or open your full list.</div>
@@ -747,7 +749,7 @@
   <div class="timer-screen-header">
     <button class="icon-btn" id="minimize-btn" title="Minimise" style="width:auto; padding:0 12px; font-size:0.9rem; border-radius:20px;">⌄ Minimise</button>
     <span class="title">Power Hour</span>
-    <span style="width:40px;"></span>
+    <span class="app-clock" id="timer-clock" style="min-width:40px; text-align:right;"></span>
   </div>
   <div class="timer-screen-body">
     <div id="timer-active-view">
@@ -1968,8 +1970,11 @@ function checkMorningQuestions(){
   });
   document.getElementById('mq-later-btn').onclick = () => { t.askedOn = today; m.classList.add('hidden'); mqOpen = false; st.queue = st.queue.filter(id => id !== t.id); saveMQ(st); save(); setTimeout(checkMorningQuestions, 250); };
 }
+/* a recurring task that was due on an earlier day and still hasn't been touched: shown with ♻️ */
+function isRolledOver(t){ if(!t || !t.recurring || t.done || isScheduledForFuture(t) || hasProgressToday(t)) return false; const d = todayStr(); return !!((t.scheduledDate && t.scheduledDate < d) || (t.dueSeenOn && t.dueSeenOn < d)); }
 function escalateStaleTasks(){
   revertOneOffs();
+  { let ch = false; const d = todayStr(); tasks.forEach(t => { if(!t.recurring) return; if(t.done || isScheduledForFuture(t)){ if(t.dueSeenOn){ t.dueSeenOn = null; ch = true; } } else if(!t.dueSeenOn){ t.dueSeenOn = d; ch = true; } }); if(ch) save(); }
   const now = Date.now();
   { /* tell the person when a snoozed task wakes up (once per snooze) */
     const woke = tasks.filter(t => !t.done && t.snoozeUntil && t.snoozeUntil <= now && now - t.snoozeUntil < 12 * 3600000 && t.snoozeBackFor !== t.snoozeUntil);
@@ -2173,7 +2178,7 @@ function render(){
 /* also sweep for staleness on an hourly timer, in case the app/tab is left open for a long stretch */
 setInterval(() => { if(escalateStaleTasks()) render(); checkMorningQuestions(); }, 10 * 60 * 1000);
 /* the installed app is usually resumed, not reloaded, and iOS pauses timers while it's in the background: so check every time it comes back to the front */
-function onAppFront(){ if(document.visibilityState === 'hidden') return; if(escalateStaleTasks()) render(); setTimeout(checkMorningQuestions, 400); }
+function onAppFront(){ if(document.visibilityState === 'hidden') return; updateClocks(); if(escalateStaleTasks()) render(); setTimeout(checkMorningQuestions, 400); }
 document.addEventListener('visibilitychange', onAppFront);
 window.addEventListener('pageshow', onAppFront);
 window.addEventListener('focus', onAppFront);
@@ -3294,19 +3299,19 @@ function updateRotateUI(){
   if(!chip || !btn) return;
   const on = !!rotateIds;
   chip.classList.toggle('hidden', !on); btn.style.outline = on ? '2px solid rgba(120,200,190,0.8)' : '';
-  if(on){ const n = rotatePool().length; chip.textContent = '🔀 Rotating ' + n + (n === 1 ? ' task' : ' tasks') + ' · tap to turn off'; }
+  if(on){ const n = rotatePool().length; chip.textContent = '🔀 Rotating ' + n + (n === 1 ? ' task' : ' tasks') + ' · tap to edit'; }
 }
 function openRotatePicker(){
   if(timerState !== 'running' && timerState !== 'paused') return;
-  if(rotateIds){ stopRotation(); return; }
+  const editing = !!rotateIds;
   const cur = tasks[currentIndex];
   const sess = new Set(sessionTaskIds || []);
   const all = tasks.filter(t => !t.done && !t.microGoal && !t.autoWalk && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t))
     .sort((a, b) => (sess.has(b.id) - sess.has(a.id)) || PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
-  const picked = new Set(cur && !cur.microGoal ? [cur.id] : []);
+  const picked = new Set(editing ? rotatePool().map(i => tasks[i].id) : (cur && !cur.microGoal ? [cur.id] : []));
   const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 850;
   const card = document.createElement('div'); card.className = 'modal-card';
-  card.innerHTML = '<h3>🔀 Rotate between tasks</h3><p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">Pick 2 or more. Skip will flip between just these, and you can bank time on each. Turn it off and whatever is left goes back into the session.</p><input type="text" placeholder="🔍 Search" autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:8px; font-size:16px;"><div class="rot-list" style="max-height:38vh; overflow-y:auto;"></div><button type="button" class="add-btn rot-go" style="width:100%; margin-top:10px;"></button><button type="button" class="rot-cancel" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
+  card.innerHTML = '<h3>🔀 ' + (editing ? 'Edit your rotation' : 'Rotate between tasks') + '</h3><p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">' + (editing ? 'Tick to add a task, untick to take one out. Anything you take out goes back into the session.' : 'Pick 2 or more.') + ' Skip will flip between just these, and you can bank time on each. ' + (editing ? '' : ' Turn it off and whatever is left goes back into the session.') + '</p><input type="text" placeholder="🔍 Search" autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:8px; font-size:16px;"><div class="rot-list" style="max-height:38vh; overflow-y:auto;"></div><button type="button" class="add-btn rot-go" style="width:100%; margin-top:10px;"></button>' + (editing ? '<button type="button" class="rot-off" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Turn rotation off</button>' : '') + '<button type="button" class="rot-cancel" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
   m.appendChild(card); document.body.appendChild(m);
   const list = card.querySelector('.rot-list'), go = card.querySelector('.rot-go'), q = card.querySelector('input');
   const draw = () => {
@@ -3315,28 +3320,31 @@ function openRotatePicker(){
       const l = document.createElement('label'); l.className = 'review-item'; l.style.cursor = 'pointer';
       l.innerHTML = '<input type="checkbox"' + (picked.has(t.id) ? ' checked' : '') + '><span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span class="name"></span><span class="mins">' + remMins(t) + ' min</span>';
       l.querySelector('.name').textContent = (cur && cur.id === t.id ? '▶ ' : '') + t.name;
-      l.querySelector('input').onchange = e => { if(e.target.checked) picked.add(t.id); else picked.delete(t.id); go.disabled = picked.size < 2; go.textContent = picked.size < 2 ? 'Pick at least 2' : 'Start rotating ' + picked.size + ' tasks'; };
+      l.querySelector('input').onchange = e => { if(e.target.checked) picked.add(t.id); else picked.delete(t.id); go.disabled = picked.size < 2; go.textContent = picked.size < 2 ? 'Pick at least 2' : (editing ? 'Save rotation · ' : 'Start rotating ') + picked.size + ' tasks'; };
       list.appendChild(l);
     });
-    go.disabled = picked.size < 2; go.textContent = picked.size < 2 ? 'Pick at least 2' : 'Start rotating ' + picked.size + ' tasks';
+    go.disabled = picked.size < 2; go.textContent = picked.size < 2 ? 'Pick at least 2' : (editing ? 'Save rotation · ' : 'Start rotating ') + picked.size + ' tasks';
   };
   q.oninput = draw; draw();
   card.querySelector('.rot-cancel').onclick = () => m.remove();
+  const offBtn = card.querySelector('.rot-off'); if(offBtn) offBtn.onclick = () => { m.remove(); stopRotation(); };
   m.addEventListener('click', e => { if(e.target === m) m.remove(); });
   go.onclick = () => {
     if(picked.size < 2) return;
     const ids = all.filter(t => picked.has(t.id)).map(t => t.id);
     m.remove();
+    const removed = (rotateIds || []).filter(id => !ids.includes(id));
     rotateIds = ids;
+    if(removed.length){ sessionPartial = sessionPartial.filter(id => !removed.includes(id)); sessionDeferred = sessionDeferred.filter(id => !removed.includes(id)); sessionSkipped = sessionSkipped.filter(k => !removed.includes(k.id)); }
     if(sessionTaskIds) ids.forEach(id => { if(!sessionTaskIds.includes(id)) sessionTaskIds.push(id); });
     sessionPartial = sessionPartial.filter(id => !ids.includes(id)); sessionDeferred = sessionDeferred.filter(id => !ids.includes(id)); sessionSkipped = sessionSkipped.filter(k => !ids.includes(k.id));
     if(cur && !ids.includes(cur.id)){ sessionMinsSinceBreak += spentMins(cur); if(!sessionDeferred.includes(cur.id)) sessionDeferred.push(cur.id); advanceAfterCurrent(); }
     else { persistSession(); refreshTimerDisplays(); }
-    showToast('🔀 Rotating ' + ids.length + ' tasks. Turn it off any time.');
+    showToast(editing ? '🔀 Rotation updated: ' + ids.length + ' tasks' + (removed.length ? ', ' + removed.length + ' back in the session' : '') : '🔀 Rotating ' + ids.length + ' tasks. Turn it off any time.');
   };
 }
 document.getElementById('rotate-btn').onclick = openRotatePicker;
-document.getElementById('rotate-chip').onclick = () => stopRotation();
+document.getElementById('rotate-chip').onclick = openRotatePicker;
 function skipCurrentTask(){
   if(currentIndex === -1 || !tasks[currentIndex]) return;
   if(rotateIds && !tasks[currentIndex].microGoal){
@@ -4341,10 +4349,11 @@ function planOpen(){ return !document.getElementById('review-modal').classList.c
 function refreshReviewList(dropId, backfill){
   if(!planOpen()) return;
   const sel = new Set([...document.querySelectorAll('#review-list input:checked')].flatMap(cb => cb.dataset.group ? cb.dataset.group.split(',') : [cb.dataset.id]));
+  const wasTicked = !!dropId && sel.has(dropId);
   if(dropId){ sel.delete(dropId); reviewPending = reviewPending.filter(x => x.id !== dropId); }
   reviewPending = reviewPending.filter(x => { const t = tasks.find(y => y.id === x.id); return t && !t.done && !isScheduledForFuture(t); }).map(x => tasks.find(y => y.id === x.id));
   reviewPending.sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
-  if(backfill){ /* something left the plan: bring in the next best tasks to fill the time it freed up */
+  if(backfill && wasTicked){ /* a ticked task left the plan: bring in the next best tasks to fill the time it freed up */
     let all = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, reviewBudget)));
     if(budgetTagFilters.size > 0) all = all.filter(t => t.tag && budgetTagFilters.has(t.tag));
     const used = [...sel].reduce((m, id) => { const t = tasks.find(x => x.id === id); return m + (t ? planMins(t) : 0); }, 0);
@@ -4360,7 +4369,7 @@ async function openTaskMenu(id, fromPlan){
   const t = tasks.find(x => x.id === id); if(!t) return;
   const items = [];
   const add = (label, fn) => items.push({ label, fn });
-  if(!t.done) add('✅ Complete', () => { boardMarkDone(id); refreshReviewList(); });
+  if(!t.done) add('✅ Complete', () => { boardMarkDone(id); refreshReviewList(id, true); });
   if(t.done) add('➕ Needs more time', () => addMoreOf(t));
   add('😴 Snooze', () => snoozeFromReview(id));
   add('✏️ Edit', () => { if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
@@ -4370,9 +4379,9 @@ async function openTaskMenu(id, fromPlan){
   if(features.intentions && !t.done && star && star.day === todayStr() && star.id !== t.id){ const on = (star.also || []).includes(t.id); add(on ? '🛡 Stop protecting today' : '🛡 Make sure this happens today', () => { star.also = on ? star.also.filter(x => x !== t.id) : [...(star.also || []), t.id]; saveStar(); render(); showToast(on ? 'No longer protected' : '🛡 Protected. Use the check-in to plan around it'); }); }
   if(isSplit(t) && (t.doneMins || 0) > 0) add('↺ Start this task over', () => { t.doneMins = 0; save(); render(); refreshReviewList(); showToast('Reset to 0 / ' + t.mins + ' min: ' + t.name); });
   add('🗑 Delete', async () => {
-    if(t.recurring){ await requestDeleteTask(id); refreshReviewList(); return; }
+    if(t.recurring){ await requestDeleteTask(id); refreshReviewList(id, true); return; }
     const snap = { ...t }, at = tasks.findIndex(x => x.id === id);
-    deleteTaskById(id); refreshReviewList(); render();
+    deleteTaskById(id); refreshReviewList(id, true); render();
     showToast('🗑 Deleted', 'Undo', () => { if(!tasks.some(x => x.id === snap.id)){ tasks.splice(Math.min(at, tasks.length), 0, snap); save(); render(); refreshReviewList(); } });
   });
   const i = await askChoice(t.name.length > 40 ? t.name.slice(0, 40) + '…' : t.name, PRIORITY_LABELS[t.priority] + ' · ' + (isSplit(t) ? (t.doneMins || 0) + '/' + t.mins : t.mins) + ' min', items.map(x => x.label), items.length - 1);
@@ -4409,6 +4418,7 @@ function renderReviewList(pending, selectedIds){
   const chips = t => [
     t.mustDo ? '<span class="tag-badge" style="background:var(--danger); color:#fff;" title="Must do">must do</span>' : '',
     isRoutineMember(t) ? '<span class="tag-badge" title="Part of a do-first routine">🔁 routine</span>' : '',
+    isRolledOver(t) ? '<span class="tag-badge" title="Rolled over: not done yet from an earlier day">♻️</span>' : '',
     isMorningNow(t) ? '<span class="tag-badge" title="Morning routine: done first">🌅 morning</span>' : '',
     isBeforeEarliestTime(t) ? '<span class="tag-badge" title="Comes up once its start time arrives during the session">🌤 from ' + formatNotBeforeTime(t) + '</span>' : '',
     t.wantSoon ? '<span class="tag-badge" title="You moved this up, so it gets a place in the next plan">⭐ moved up</span>' : '',
@@ -4526,6 +4536,7 @@ document.getElementById('done-export-btn').onclick = () => {
 /* Resets a completed recurring task. Daily (every 1 day) tasks come back immediately;
    anything less frequent gets scheduled forward and stays off the board until due. */
 function resetRecurringTask(t, fromDate){
+  t = { ...t, dueSeenOn: null };
   const interval = t.recurEveryDays || 1;
   const reset = { ...t, ...(t.once || {}), once: undefined, ...(t.autoSplit ? { splittable: false, autoSplit: false, chunkMins: undefined } : {}), done: false, doneMins: 0, secsBanked: 0, createdAt: Date.now(), staleSince: Date.now(), escalated: false, mustDo: false, passedOver: 0, lastDoneAt: Date.now() };
   if(Array.isArray(t.recurDays) && t.recurDays.length){
@@ -5025,25 +5036,24 @@ function checkDayRollover(){
   resetStalePartials();
   const today = todayStr();
   if(openDay >= today) return;
-  if(timerState === 'running' || timerState === 'paused') return;
+  if(timerState === 'running' || timerState === 'paused') return; /* wait until the session ends */
   const unclosed = getAllCompleted().length > 0 || actualSteps > 0;
   if(!unclosed){ setOpenDay(today); return; }
-  if(rolloverDismissedFor === today) return;
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  const yStr = y.getFullYear() + '-' + String(y.getMonth()+1).padStart(2,'0') + '-' + String(y.getDate()).padStart(2,'0');
-  const label = openDay === yStr ? 'yesterday' : 'on ' + niceDate(openDay);
+  /* midnight is a new day: yesterday is logged and repeating tasks come back, without asking */
   const n = countFinished(getAllCompleted());
-  document.getElementById('rollover-title').textContent = openDay === yStr ? '☀️ How did yesterday go?' : '☀️ A new day — how did ' + niceDate(openDay) + ' go?';
-  document.getElementById('rollover-sub').textContent = 'You finished ' + n + ' task' + (n === 1 ? '' : 's') + ' ' + label + ' that haven\'t been closed out. Review it, then clear the day to reset your daily tasks.';
-  document.getElementById('rollover-modal').classList.remove('hidden');
+  clearDay(true, true).then(ok => { if(ok) showToast('☀️ New day: ' + n + ' logged, repeats are back'); });
 }
+/* the clock shows the time the app is actually using, and the day rolls over the moment it passes midnight */
+function updateClocks(){ const d = new Date(), t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); ['home-clock', 'timer-clock'].forEach(id => { const el = document.getElementById(id); if(el && el.textContent !== t) el.textContent = t; }); }
+function scheduleMidnight(){ const d = new Date(), n = new Date(d); n.setHours(24, 0, 2, 0); setTimeout(() => { checkDayRollover(); escalateStaleTasks(); render(); scheduleMidnight(); }, Math.max(1000, n - d)); }
+updateClocks(); setInterval(updateClocks, 10000); scheduleMidnight();
 function hideRollover(){ document.getElementById('rollover-modal').classList.add('hidden'); }
 document.getElementById('rollover-highlights-btn').onclick = () => { hideRollover(); openHighlights(); };
 document.getElementById('rollover-list-btn').onclick = () => { hideRollover(); openReportModal(); };
 document.getElementById('rollover-clear-btn').onclick = () => { hideRollover(); clearDay(true); };
 document.getElementById('rollover-later-btn').onclick = () => { rolloverDismissedFor = todayStr(); try{ localStorage.setItem('powerHourRolloverLater', rolloverDismissedFor); }catch(e){} hideRollover(); };
 
-async function clearDay(skipConfirm){
+async function clearDay(skipConfirm, quiet){
   const logDate = openDay && openDay < todayStr() ? openDay : todayStr();
   const isPast = logDate !== todayStr();
   if(skipConfirm !== true && !(await appConfirm({ title: isPast ? 'Close out ' + niceDate(logDate) + '?' : 'Clear the day?', text: isPast ? 'Completed tasks are logged under that date, and recurring ones come back fresh.' : 'Completed tasks are logged and cleared. Recurring ones come back fresh instead of being removed.', okLabel: 'Clear day' }))) return false;
@@ -5075,7 +5085,7 @@ async function clearDay(skipConfirm){
   setOpenDay(todayStr());
   if(starLog){ star = null; saveStar(); }
   save(); render();
-  if(features.intentions) setTimeout(() => openStarSet(isPast ? todayStr() : (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()), 400);
+  if(features.intentions && !quiet) setTimeout(() => openStarSet(isPast ? todayStr() : (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()), 400);
   return true;
 }
 document.getElementById('report-clear-btn').onclick = async () => {
@@ -5162,6 +5172,7 @@ function buildTaskRow(t){
         ${t.mustDo ? '<span class="tag-badge" style="background:var(--danger); color:#fff; font-weight:800; padding:0 8px;" title="Sitting at P1 too long — this needs doing">!</span>' : ''}
         ${t.timeConstraint ? `<span class="tag-badge" ${isPastTimeConstraint(t) ? 'style="background:var(--danger); color:#fff;"' : ''} title="Must be done by ${formatTimeConstraint(t)}${isPastTimeConstraint(t) ? ' — that time has passed' : ''}">${formatTimeConstraint(t)}</span>` : ''}
         ${isScheduledForFuture(t) ? `<span class="tag-badge" title="${snoozeLabel(t)}">📆${t.snoozeUntil && t.snoozeUntil > Date.now() && !(t.scheduledDate && t.scheduledDate > todayStr()) ? ' ' + clockLabel(t.snoozeUntil) : ''}</span>` : (t.scheduledDate ? `<span class="tag-badge" title="Scheduled for ${niceDate(t.scheduledDate)}">📆</span>` : '')}
+        ${isRolledOver(t) ? '<span class="tag-badge" title="Rolled over: not done yet from an earlier day">♻️</span>' : ''}
         ${t.dueDate && !t.done ? `<span class="tag-badge" ${dueState(t) === 'overdue' ? 'style="background:var(--danger); color:#fff;"' : ''} title="Must be done by ${t.dueDate}">📅 by ${dueState(t) === 'today' ? 'today' : t.dueDate.slice(5).split('-').reverse().join('/')}</span>` : ''}
         ${t.notBeforeTime ? `<span class="tag-badge" title="Won't be offered by the timer before ${formatNotBeforeTime(t)}">🌤 After ${formatNotBeforeTime(t)}</span>` : ''}
         ${(!t.escalated && t.priority !== 'p1' && ((escalationDays[t.priority] || DEFAULT_ESCALATION_DAYS[t.priority] || 14) - daysSince(t.staleSince || t.createdAt)) <= 3) ? '<span class="tag-badge" title="Will bump up in a few days if still pending">⏳</span>' : ''}
