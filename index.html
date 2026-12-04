@@ -4332,19 +4332,27 @@ async function snoozeFromReview(id){
   const live = !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
   const wasCurrent = live && tasks[currentIndex] && tasks[currentIndex].id === id;
   if(wasCurrent) advanceAfterCurrent(); else if(live){ persistSession(); refreshTimerDisplays(); }
-  const redraw = () => refreshReviewList(id);
-  redraw();
+  refreshReviewList(id, true);
   showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow'][i] + ': ' + t.name, 'Undo', () => { Object.assign(t, prev); save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
     if(planOpen() && !reviewPending.some(x => x.id === t.id)) reviewPending.push(t); refreshReviewList(); });
 }
 function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden'); }
 /* redraw the plan list after a task changed, keeping what's ticked; dropId removes a task from it */
-function refreshReviewList(dropId){
+function refreshReviewList(dropId, backfill){
   if(!planOpen()) return;
   const sel = new Set([...document.querySelectorAll('#review-list input:checked')].flatMap(cb => cb.dataset.group ? cb.dataset.group.split(',') : [cb.dataset.id]));
   if(dropId){ sel.delete(dropId); reviewPending = reviewPending.filter(x => x.id !== dropId); }
   reviewPending = reviewPending.filter(x => { const t = tasks.find(y => y.id === x.id); return t && !t.done && !isScheduledForFuture(t); }).map(x => tasks.find(y => y.id === x.id));
   reviewPending.sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
+  if(backfill){ /* something left the plan: bring in the next best tasks to fill the time it freed up */
+    let all = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, reviewBudget)));
+    if(budgetTagFilters.size > 0) all = all.filter(t => t.tag && budgetTagFilters.has(t.tag));
+    const used = [...sel].reduce((m, id) => { const t = tasks.find(x => x.id === id); return m + (t ? planMins(t) : 0); }, 0);
+    const left = reviewBudget - used;
+    if(left > 0){ const extra = pickTasksForBudget(all.filter(t => !sel.has(t.id)), left); extra.forEach(id => sel.add(id)); }
+    reviewPending = all.sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
+    lastEligibleIds = new Set(all.map(t => t.id));
+  }
   renderReviewList(reviewPending, sel); updateReviewTotal();
 }
 /* double-tap a task (plan or list) for a menu of quick actions */
@@ -4353,6 +4361,7 @@ async function openTaskMenu(id, fromPlan){
   const items = [];
   const add = (label, fn) => items.push({ label, fn });
   if(!t.done) add('✅ Complete', () => { boardMarkDone(id); refreshReviewList(); });
+  if(t.done) add('➕ Needs more time', () => addMoreOf(t));
   add('😴 Snooze', () => snoozeFromReview(id));
   add('✏️ Edit', () => { if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
   add('🎚 Priority', async () => { const k = await askChoice('Priority for “' + t.name + '”', 'Currently ' + PRIORITY_LABELS[t.priority], PRIORITIES.map(p => PRIORITY_LABELS[p]), -1); if(k >= 0){ setPriorityDirect(id, k); refreshReviewList(); } });
@@ -4579,6 +4588,21 @@ document.getElementById('pick-modal-close-btn').onclick = () => {
 /* ---------- completed report ---------- */
 /* how many tasks were actually finished: bits and banked time add minutes, but a half-done task isn't a finished one, and a task never counts twice */
 function countFinished(list){ return new Set(list.filter(t => !t.partial && t.done !== false).map(t => t.id)).size; }
+
+/* "I finished it but need to do more": add a fresh live task for the extra portion, and drop it into the running session if there is one */
+async function addMoreOf(src){
+  if(!src) return;
+  const base = (src.name || '').replace(/ \((?:\+|banked )\d+ min\)$/, '');
+  const opts = [5, 10, 15, 20, 30, 45, 60];
+  const i = await askChoice('More time on “' + base + '”', 'How long for the next portion? It becomes a new task you can do now.', opts.map(m => '➕ ' + m + ' min'), -1);
+  if(i < 0) return;
+  const t = { id: uid(), name: base, mins: opts[i], priority: src.priority || 'p3', tag: src.tag || null, steps: [], recurring: false, recurEveryDays: null, recurDays: null, doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate: null, timeConstraint: null, notBeforeTime: null, notes: src.notes || null, question: null, pin: null };
+  tasks.push(t); save();
+  const live = !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
+  if(live) bumpNoteIntoSession(t);
+  render();
+  showToast('➕ ' + opts[i] + ' min more of “' + base + '” is on your list' + (live ? ' and in this session' : ''));
+}
 function getAllCompleted(){
   return [...tasks.filter(t => t.done && !t.microGoal), ...deletedCompleted, ...chunkToday];
 }
@@ -4596,9 +4620,11 @@ function openReportModal(){
       <span class="name">${t.name}</span>
       ${t.tag ? `<span class="tag-badge">${TAG_ICONS[t.tag]}</span>` : ''}
       <span class="mins">${t.mins} min</span>
+      ${t.partial ? '' : `<button type="button" class="board-chip-btn report-more-btn" data-id="${t.id}" title="Needs more time: add another portion">➕</button>`}
       <button type="button" class="board-chip-btn report-undo-btn" data-id="${t.id}" title="Undo — mark as not done">↩</button>
     </div>
   `).join('');
+  list.querySelectorAll('.report-more-btn').forEach(btn => { btn.onclick = () => addMoreOf(getAllCompleted().find(x => x.id === btn.dataset.id)); });
   list.querySelectorAll('.report-undo-btn').forEach(btn => {
     btn.onclick = () => { undoCompletedTask(btn.dataset.id); openReportModal(); };
   });
