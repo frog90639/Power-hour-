@@ -749,7 +749,7 @@
   <div class="timer-screen-header">
     <button class="icon-btn" id="minimize-btn" title="Minimise" style="width:auto; padding:0 12px; font-size:0.9rem; border-radius:20px;">⌄ Minimise</button>
     <span class="title">Power Hour</span>
-    <span class="app-clock" id="timer-clock" style="min-width:40px; text-align:right;"></span>
+    <span class="app-clock" id="timer-now-clock" style="min-width:40px; text-align:right;"></span>
   </div>
   <div class="timer-screen-body">
     <div id="timer-active-view">
@@ -5044,7 +5044,7 @@ function checkDayRollover(){
   clearDay(true, true).then(ok => { if(ok) showToast('☀️ New day: ' + n + ' logged, repeats are back'); });
 }
 /* the clock shows the time the app is actually using, and the day rolls over the moment it passes midnight */
-function updateClocks(){ const d = new Date(), t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); ['home-clock', 'timer-clock'].forEach(id => { const el = document.getElementById(id); if(el && el.textContent !== t) el.textContent = t; }); }
+function updateClocks(){ const d = new Date(), t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); ['home-clock', 'timer-now-clock'].forEach(id => { const el = document.getElementById(id); if(el && el.textContent !== t) el.textContent = t; }); }
 function scheduleMidnight(){ const d = new Date(), n = new Date(d); n.setHours(24, 0, 2, 0); setTimeout(() => { checkDayRollover(); escalateStaleTasks(); render(); scheduleMidnight(); }, Math.max(1000, n - d)); }
 updateClocks(); setInterval(updateClocks, 10000); scheduleMidnight();
 function hideRollover(){ document.getElementById('rollover-modal').classList.add('hidden'); }
