@@ -692,6 +692,7 @@ class GiftTracker {
 
         let html = '<div style="padding: 24px;">'
             + '<h3 style="margin-bottom: 16px; color: #2D3436; font-size: 16px; font-weight: 600;">Edit Gift</h3>'
+            + ((personName && eid) ? '<button type="button" onclick="window.app.unlinkGiftFromPerson(' + gid + ', \'' + personName.replace(/'/g, "\\'") + '\', ' + eid + ')" style="width: 100%; padding: 8px; margin-bottom: 14px; border: 1px solid #EF4444; border-radius: 6px; background: white; color: #EF4444; font-size: 13px; cursor: pointer;">Unlink from ' + personName + '</button>' : '')
             + '<label style="display: block; margin-bottom: 4px; color: #636E72; font-size: 12px;">Gift name</label>'
             + '<input type="text" id="fullEditName" value="' + (g.giftName || '').replace(/"/g, '&quot;') + '" placeholder="Gift name" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #DFE6E9; border-radius: 6px; font-size: 14px; box-sizing: border-box;">'
             + '<label style="display: block; margin-bottom: 4px; color: #636E72; font-size: 12px;">Price (£)</label>'
@@ -702,7 +703,7 @@ class GiftTracker {
             + '<input type="text" id="fullEditUrl" value="' + (g.url || '').replace(/"/g, '&quot;') + '" placeholder="URL" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #DFE6E9; border-radius: 6px; font-size: 14px; box-sizing: border-box;">'
             + '<label style="display: block; margin-bottom: 4px; color: #636E72; font-size: 12px;">Notes</label>'
             + '<textarea id="fullEditNotes" rows="2" placeholder="Notes" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #DFE6E9; border-radius: 6px; font-size: 14px; box-sizing: border-box;">' + (g.notes || '') + '</textarea>'
-            + this.renderSplitSection('fullEditSplits', 'fullEditPrice', g.splits || [])
+            + this.renderSplitSection('fullEditSplits', 'fullEditPrice', (g.splits && g.splits.length) ? g.splits : ((this.splitCtx.personName && this.splitCtx.eventId) ? [{ eventId: this.splitCtx.eventId, personName: this.splitCtx.personName, amount: g.price }] : []))
             + '<label style="display: block; margin-bottom: 4px; color: #636E72; font-size: 12px;">Status</label>'
             + '<select id="fullEditStatus" style="width: 100%; padding: 10px; margin-bottom: 4px; border: 1px solid #DFE6E9; border-radius: 6px; font-size: 14px; box-sizing: border-box;">' + statuses.map(s => '<option value="' + s + '"' + (s === g.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>').join('') + '</select>'
             + '</div>';
@@ -882,12 +883,46 @@ class GiftTracker {
             if (!ev.giftIds.includes(g.id)) ev.giftIds.push(g.id);
         });
     }
+    unlinkGiftFromPerson(gid, personName, eid) {
+        if (!confirm('Unlink this gift from ' + personName + '?')) return;
+        const g = this.gifts.find(x => x.id === gid);
+        const e = this.events.find(x => x.id === eid);
+        if (!g || !e) return;
+        e.giftAssignments = (e.giftAssignments || []).filter(ga => !(ga.giftId === gid && ga.personName === personName));
+        if (!e.giftAssignments.some(ga => ga.giftId === gid)) e.giftIds = (e.giftIds || []).filter(id => id !== gid);
+        if (g.splits && g.splits.length) {
+            const removed = g.splits.filter(sp => sp.eventId === eid && sp.personName === personName);
+            const rest = g.splits.filter(sp => !(sp.eventId === eid && sp.personName === personName));
+            const freed = Math.round(removed.reduce((a, sp) => a + (sp.amount || 0), 0) * 100);
+            if (rest.length) {
+                const each = Math.floor(freed / rest.length);
+                const extra = freed - each * rest.length;
+                rest.forEach((sp, i) => { sp.amount = Math.round(((sp.amount || 0) * 100) + each + (i === 0 ? extra : 0)) / 100; });
+                g.splits = rest;
+                g.eventId = rest[0].eventId;
+                g.personName = rest[0].personName;
+                if (rest.length === 1) delete g.splits;
+            } else {
+                delete g.splits;
+                g.eventId = null;
+                g.personName = '';
+            }
+        } else if (g.eventId === eid && g.personName === personName) {
+            g.eventId = null;
+            g.personName = '';
+        }
+        this.expandedEvent = eid;
+        const overlay = document.querySelector('[data-modal-overlay]');
+        if (overlay) overlay.remove();
+        this.saveData();
+        this.render();
+    }
     saveGiftFullEdit(gid, expandedEventId) {
         const nameEl = document.getElementById('fullEditName');
         if (!nameEl || !nameEl.value.trim()) { alert('Enter a gift name'); return; }
         const newPrice = parseFloat(document.getElementById('fullEditPrice').value) || 0;
         const rows = this.readSplitRows('fullEditSplits').filter(r => r.eventId && r.personName).map(r => ({ eventId: r.eventId, personName: r.personName, amount: parseFloat(r.amount) || 0 }));
-        if (rows.length) {
+        if (rows.length > 1) {
             const sum = rows.reduce((a, r) => a + r.amount, 0);
             if (Math.abs(sum - newPrice) > 0.01) { alert('Split amounts (£' + sum.toFixed(2) + ') must add up to the price (£' + newPrice.toFixed(2) + ')'); return; }
         }
@@ -900,7 +935,12 @@ class GiftTracker {
             status: document.getElementById('fullEditStatus').value
         });
         const gg = this.gifts.find(x => x.id === gid);
-        if (gg && (rows.length || (gg.splits && gg.splits.length))) { this.applyGiftSplits(gg, rows); this.saveData(); }
+        if (gg) {
+            const hadSplits = gg.splits && gg.splits.length;
+            if (rows.length > 1) { this.applyGiftSplits(gg, rows); this.saveData(); }
+            else if (rows.length === 1 && (hadSplits || rows[0].eventId !== gg.eventId || rows[0].personName !== gg.personName)) { this.applyGiftSplits(gg, rows); delete gg.splits; this.saveData(); }
+            else if (rows.length === 0 && hadSplits) { this.applyGiftSplits(gg, rows); this.saveData(); }
+        }
         this.expandedEvent = expandedEventId;
         const overlay = document.querySelector('[data-modal-overlay]');
         if (overlay) overlay.remove();
