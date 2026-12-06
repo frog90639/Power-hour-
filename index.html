@@ -1511,7 +1511,7 @@ function isSplit(t){ return !!(t && t.splittable && t.mins > (t.chunkMins || 5))
 function chunkLen(t){ const c = t.chunkMins || 5, r = Math.max(0, t.mins - (t.doneMins || 0)); return Math.min(c, r); }
 function remMins(t){ return isSplit(t) ? Math.max(0, t.mins - (t.doneMins || 0)) : t.mins; }
 /* time already banked in seconds (rotation mode) is taken off the next run, so nothing is lost or counted twice */
-function startSecs(t){ return Math.max(1, runMins(t) * 60 - ((t && t.secsBanked) || 0)); }
+function startSecs(t){ return Math.max(1, runMins(t) * 60); }
 function runMins(t){ if(!t) return 0; if(isSplit(t)){ const rem = Math.max(1, remMins(t)); return Math.min((sessionPlan && sessionPlan[t.id]) || chunkLen(t), rem); /* never longer than what's left */ } return t.mins; }
 function creditChunk(t, add){
   add = Math.max(0, Math.min(add, remMins(t)));
@@ -3227,7 +3227,7 @@ function bumpNoteIntoSession(t){
 function bankCurrentTask(){
   const t = tasks[currentIndex];
   if(currentIndex === -1 || !t || t.microGoal || timerState === 'done') return;
-  const secs = Math.max(0, Math.round(runMins(t) * 60 - secondsLeft));
+  const secs = Math.max(0, Math.round(runMins(t) * 60 - secondsLeft)) + (t.secsBanked || 0); /* this run plus the loose seconds already banked */
   const precise = !!rotateIds; /* in rotation mode every second counts; otherwise whole minutes */
   const spent = precise ? secs / 60 : Math.round(secs / 60);
   if(precise ? secs < 1 : spent < 1){ showToast(precise ? 'No time spent yet, so there is nothing to bank.' : 'Less than a minute spent, so there is nothing to bank yet.'); return; }
@@ -3664,7 +3664,7 @@ function refreshTimerDisplays(){
   document.getElementById('timer-priority-badge').classList.remove('hidden');
   document.getElementById('timer-priority-badge').textContent = PRIORITY_LABELS[t.priority];
   document.getElementById('timer-priority-badge').style.setProperty('--dot', `var(--${t.priority})`);
-  { const tc = document.getElementById('timer-current'); tc.textContent = isSplit(t) ? `✂️ ${runMins(t)}-min bit (${t.doneMins || 0}/${t.mins} done)` : ''; tc.style.display = tc.textContent ? '' : 'none'; }
+  { const tc = document.getElementById('timer-current'); tc.textContent = isSplit(t) ? `✂️ ${runMins(t)}-min bit (${t.doneMins || 0}${t.secsBanked ? ' min ' + t.secsBanked + ' s' : ''}/${t.mins} done)` : ''; tc.style.display = tc.textContent ? '' : 'none'; }
   document.getElementById('timer-task').textContent = t.name; document.getElementById('timer-task').dataset.taskId = t.id;
   if(lastMotivationTaskId !== t.id){
     lastMotivationTaskId = t.id;
