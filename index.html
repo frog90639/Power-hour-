@@ -1976,7 +1976,9 @@ function checkMorningQuestions(){
   document.getElementById('mq-later-btn').onclick = () => { t.askedOn = today; m.classList.add('hidden'); mqOpen = false; st.queue = st.queue.filter(id => id !== t.id); saveMQ(st); save(); setTimeout(checkMorningQuestions, 250); };
 }
 /* a recurring task that was due on an earlier day and still hasn't been touched: shown with ♻️ */
-function isRolledOver(t){ if(!t || !t.recurring || t.done || isScheduledForFuture(t) || hasProgressToday(t)) return false; const d = todayStr(); return !!((t.scheduledDate && t.scheduledDate < d) || (t.dueSeenOn && t.dueSeenOn < d)); }
+function isRolledOver(t){ if(!t || !t.recurring || t.done || isScheduledForFuture(t) || hasProgressToday(t)) return false; const d = todayStr();
+  if(t.lastDoneAt){ const x = new Date(t.lastDoneAt), ds = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); if(ds >= d) return false; } /* it came back (reset) today, so it's not rolled over */
+  return !!((t.scheduledDate && t.scheduledDate < d) || (t.dueSeenOn && t.dueSeenOn < d)); }
 function escalateStaleTasks(){
   revertOneOffs();
   { let ch = false; const d = todayStr(); tasks.forEach(t => { if(!t.recurring) return; if(t.done || isScheduledForFuture(t)){ if(t.dueSeenOn){ t.dueSeenOn = null; ch = true; } } else if(!t.dueSeenOn){ t.dueSeenOn = d; ch = true; } }); if(ch) save(); }
@@ -5033,7 +5035,7 @@ function resetStalePartials(){
   if(last === today) return false;
   try{ localStorage.setItem('powerHourPartialDay', today); }catch(e){}
   let n = 0; const rid = currentTaskId();
-  tasks = tasks.map(t => { if(t.recurring && !t.done && !t.microGoal && ((t.doneMins || 0) > 0 || t.once || t.autoSplit) && t.partialOn !== today){ n++; return resetRecurringTask(t); } return t; });
+  tasks = tasks.map(t => { if(t.recurring && !t.done && !t.microGoal && ((t.doneMins || 0) > 0 || (t.secsBanked || 0) > 0 || t.once || t.autoSplit) && t.partialOn !== today){ n++; return resetRecurringTask(t); } return t; });
   if(n){ reanchor(rid); save(); render(); }
   return n > 0;
 }
