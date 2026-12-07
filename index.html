@@ -4425,12 +4425,15 @@ async function snoozeFromReview(id){
   const wasCurrent = live && tasks[currentIndex] && tasks[currentIndex].id === id;
   if(wasCurrent) advanceAfterCurrent(); else if(live){ persistSession(); refreshTimerDisplays(); }
   refreshReviewList(id, true);
-  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow'][i] + ': ' + t.name, 'Undo', () => { Object.assign(t, prev); save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
+  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow'][i] + ': ' + t.name + '.' + backfillNote(), 'Undo', () => { Object.assign(t, prev); save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
     if(planOpen() && !reviewPending.some(x => x.id === t.id)) reviewPending.push(t); refreshReviewList(); });
 }
 function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden'); }
 /* redraw the plan list after a task changed, keeping what's ticked; dropId removes a task from it */
+let backfillAdded = []; /* tasks the last backfill pulled into the plan, so the person can be told clearly */
+function backfillNote(){ const a = backfillAdded; backfillAdded = []; return a.length ? ' ➕ Added to your plan: ' + a.map(t => t.name + ' (' + planMins(t) + ' min)').join(', ') : ''; }
 function refreshReviewList(dropId, backfill){
+  backfillAdded = [];
   if(!planOpen()) return;
   const sel = new Set([...document.querySelectorAll('#review-list input:checked')].flatMap(cb => cb.dataset.group ? cb.dataset.group.split(',') : [cb.dataset.id]));
   const wasTicked = !!dropId && sel.has(dropId);
@@ -4442,11 +4445,12 @@ function refreshReviewList(dropId, backfill){
     if(budgetTagFilters.size > 0) all = all.filter(t => tagHit(t, budgetTagFilters));
     const used = [...sel].reduce((m, id) => { const t = tasks.find(x => x.id === id); return m + (t ? planMins(t) : 0); }, 0);
     const left = reviewBudget - used;
-    if(left > 0){ const extra = pickTasksForBudget(all.filter(t => !sel.has(t.id)), left); extra.forEach(id => sel.add(id)); }
+    if(left > 0){ const extra = pickTasksForBudget(all.filter(t => !sel.has(t.id)), left); extra.forEach(id => sel.add(id)); backfillAdded = [...extra].map(id => tasks.find(x => x.id === id)).filter(Boolean); }
     reviewPending = all.sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
     lastEligibleIds = new Set(all.map(t => t.id));
   }
   renderReviewList(reviewPending, sel); updateReviewTotal();
+  backfillAdded.forEach(t => { const cbx = document.querySelector('#review-list input[data-id="' + t.id + '"]'), r = cbx ? cbx.closest('.review-item') : null; if(r){ r.style.outline = '2px solid var(--accent, #7aa2f7)'; r.style.borderRadius = '10px'; const b = document.createElement('span'); b.textContent = '➕ added'; b.style.cssText = 'font-size:0.7rem; margin-left:6px; opacity:.85;'; const nm = r.querySelector('.name'); if(nm) nm.after(b); setTimeout(() => { r.style.outline = ''; b.remove(); }, 6000); } });
 }
 /* double-tap a task (plan or list) for a menu of quick actions */
 async function openTaskMenu(id, fromPlan){
@@ -4466,7 +4470,7 @@ async function openTaskMenu(id, fromPlan){
     if(t.recurring){ await requestDeleteTask(id); refreshReviewList(id, true); return; }
     const snap = { ...t }, at = tasks.findIndex(x => x.id === id);
     deleteTaskById(id); refreshReviewList(id, true); render();
-    showToast('🗑 Deleted', 'Undo', () => { if(!tasks.some(x => x.id === snap.id)){ tasks.splice(Math.min(at, tasks.length), 0, snap); save(); render(); refreshReviewList(); } });
+    showToast('🗑 Deleted.' + backfillNote(), 'Undo', () => { if(!tasks.some(x => x.id === snap.id)){ tasks.splice(Math.min(at, tasks.length), 0, snap); save(); render(); refreshReviewList(); } });
   });
   const i = await askChoice(t.name.length > 40 ? t.name.slice(0, 40) + '…' : t.name, PRIORITY_LABELS[t.priority] + ' · ' + (isSplit(t) ? (t.doneMins || 0) + '/' + t.mins : t.mins) + ' min', items.map(x => x.label), items.length - 1);
   if(i >= 0) items[i].fn();
