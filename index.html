@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-06 -->
+<!-- Power Hour · build 2026-12-07 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -2749,6 +2749,11 @@ document.getElementById('edit-save-btn').onclick = async () => {
       if(c === 0){ onceSnap = Object.assign({}, t.once || {}); changed.forEach(k => { if(!(k in onceSnap)) onceSnap[k] = t[k] === undefined ? null : t[k]; }); }
     }
   }
+  let growth = 0, wasRun = 0;
+  const liveSess = !!(sessionTaskIds && (timerState === 'running' || timerState === 'paused'));
+  const isCur = !!(t && liveSess && tasks[currentIndex] && tasks[currentIndex].id === t.id && !t.microGoal);
+  const inSess = !!(t && liveSess && (isCur || sessionPendingTasks().some(x => x.id === t.id)));
+  if(inSess) wasRun = runMins(t);
   if(t){
     const newName = document.getElementById('edit-name-input').value.trim();
     if(newName) t.name = newName;
@@ -2795,9 +2800,12 @@ document.getElementById('edit-save-btn').onclick = async () => {
       t.escalated = false;
       t.mustDo = false;
     }
+    if(inSess){ if(isSplit(t) && sessionPlan[t.id]) delete sessionPlan[t.id]; growth = runMins(t) - wasRun;
+      if(isCur && growth){ /* the running timer follows the edit */ const d = Math.max(growth * 60, -Math.max(0, secondsLeft - 1)); secondsLeft += d; taskEndTime += d * 1000; persistSession(); } }
     save(); refreshTimerDisplays();
   }
   editModal.classList.add('hidden'); editTaskId = null;
+  if(growth > 0) makeRoomAfterEdit(t, growth);
   if(editOpenedFromReview){
     editOpenedFromReview = false; keepPickSeed = true;
     openReviewModal(reviewBudget); // re-filters and re-runs the picker, so a priority/date/tag change is reflected immediately
@@ -3000,10 +3008,9 @@ function completeCurrentTask(){
     const ct = tasks[currentIndex], spent = spentMins(ct), add = creditChunk(ct, runMins(ct));
     sessionMinsSinceBreak += spent;
     sessionCompleted.push({ ...ct, mins: add, name: ct.done ? ct.name : ct.name + ' (' + add + ' min bit)' });
-    if(!ct.done){ sessionPartial.push(ct.id); if(ct.autoSplit) ct.chunkMins = Math.max(1, remMins(ct)); showToast('✂️ ' + ct.name + ': ' + ct.doneMins + ' of ' + ct.mins + ' min done'); }
+    delete sessionPlan[ct.id]; if(!ct.done){ sessionPartial.push(ct.id); if(ct.autoSplit) ct.chunkMins = Math.max(1, remMins(ct)); showToast('✂️ ' + ct.name + ': ' + ct.doneMins + ' of ' + ct.mins + ' min done'); }
     save(); advanceAfterCurrent();
-    if(!ct.done && ct.recurring) askRestOfRecurring(ct.id);
-    return;
+    return; /* finishing a planned bit is not a reason to ask again: the rest waits for its own turn */
   }
   sessionMinsSinceBreak += spentMins(tasks[currentIndex]);
   tasks[currentIndex].done = true;
@@ -3182,27 +3189,94 @@ function openSessionSearch(){
 document.getElementById('search-session-btn').onclick = openSessionSearch;
 
 /* ---------- a part-done task that keeps its priority gets its place back in the running session, bumping lower priorities ---------- */
-function rejoinWithBump(t){
+/* pick which waiting tasks to move out of the session to make room (resolves with the tasks, or null if cancelled) */
+function pickToMoveOut(t, need){
+  return new Promise(resolve => {
+    const cur = tasks[currentIndex];
+    const items = sessionPendingTasks().filter(x => x.id !== t.id && (!cur || x.id !== cur.id) && !x.mustDo && !x.timeConstraint && !x.autoWalk && !sessionTimedIds.includes(x.id))
+      .sort((a, b) => PRIORITIES.indexOf(b.priority) - PRIORITIES.indexOf(a.priority));
+    const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 860;
+    const card = document.createElement('div'); card.className = 'modal-card';
+    card.innerHTML = '<h3>Move out to make room</h3><p class="mo-sub" style="color:var(--muted); font-size:0.85rem; margin-top:-6px;"></p><div class="mo-list" style="max-height:40vh; overflow-y:auto;"></div><button type="button" class="add-btn mo-go" style="width:100%; margin-top:10px;"></button><button type="button" class="mo-cancel" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
+    m.appendChild(card); document.body.appendChild(m);
+    const picked = new Set(), list = card.querySelector('.mo-list'), go = card.querySelector('.mo-go'), sub = card.querySelector('.mo-sub');
+    const upd = () => { const f = items.filter(x => picked.has(x.id)).reduce((n, x) => n + runMins(x), 0); sub.textContent = '“' + t.name + '” needs ' + need + ' min. Freed so far: ' + f + ' min.'; go.textContent = picked.size ? 'Move out ' + picked.size + (picked.size === 1 ? ' task' : ' tasks') : 'Pick at least one'; go.disabled = !picked.size; };
+    items.forEach(x => { const l = document.createElement('label'); l.className = 'review-item'; l.style.cursor = 'pointer';
+      l.innerHTML = '<input type="checkbox"><span class="priority-badge" style="color:var(--' + x.priority + ')">' + PRIORITY_LABELS[x.priority] + '</span><span class="name"></span><span class="mins">' + runMins(x) + ' min</span>';
+      l.querySelector('.name').textContent = x.name; l.querySelector('input').onchange = e => { if(e.target.checked) picked.add(x.id); else picked.delete(x.id); upd(); }; list.appendChild(l); });
+    if(!items.length) list.innerHTML = '<div class="empty">Nothing here can be moved out.</div>';
+    upd();
+    const done = v => { m.remove(); resolve(v); };
+    card.querySelector('.mo-cancel').onclick = () => done(null);
+    m.addEventListener('click', e => { if(e.target === m) done(null); });
+    go.onclick = () => done(items.filter(x => picked.has(x.id)));
+  });
+}
+async function rejoinWithBump(t){
   if(!sessionTaskIds || !(timerState === 'running' || timerState === 'paused')) return;
-  const snap = { ids: sessionTaskIds.slice(), part: sessionPartial.slice(), plan: Object.assign({}, sessionPlan), next: sessionNextId };
   const cur = tasks[currentIndex], rank = p => PRIORITIES.indexOf(p);
-  sessionPartial = sessionPartial.filter(x => x !== t.id);
-  if(!sessionTaskIds.includes(t.id)) sessionTaskIds.push(t.id);
-  const need = remMins(t) > 0 ? Math.min(runMins(t), remMins(t)) : 0;
+  const whole = Math.max(0, remMins(t));
   const cands = sessionPendingTasks().filter(x => x.id !== t.id && (!cur || x.id !== cur.id) && !x.mustDo && !x.timeConstraint && !x.autoWalk && rank(x.priority) > rank(t.priority) && !sessionTimedIds.includes(x.id))
     .sort((a, b) => rank(b.priority) - rank(a.priority) || runMins(b) - runMins(a));
-  let freed = 0; const out = [];
-  for(const x of cands){ if(freed >= need) break; out.push(x); freed += runMins(x); }
+  const take = need => { const out = []; let freed = 0; for(const x of cands){ if(freed >= need) break; out.push(x); freed += runMins(x); } return { out, freed }; };
+  /* the next bit: the person's own bit size, else 5 min (an auto-split task's stored bit is just "the rest") */
+  const bitSize = t.splittable && !t.autoSplit && t.chunkMins ? t.chunkMins : 5;
+  const bit = Math.min(bitSize, whole);
+  const plan = need => { const r = take(need); return { out: r.out, short: Math.max(0, need - r.freed) }; };
+  const desc = (need, p) => (p.out.length ? 'moves out ' + p.out.map(x => x.name).join(', ') : 'nothing moved out') + (p.short > 0 ? '; session ' + p.short + ' min longer' : '');
+  const pAll = plan(whole), pBit = plan(bit);
+  const opts = [['all', 'All ' + whole + ' min (' + desc(whole, pAll) + ')']];
+  if(bit < whole && isSplit(t)) opts.push(['bit', 'Next ' + bit + ' min only (' + desc(bit, pBit) + '), the rest later']);
+  opts.push(['pick', 'Choose what to move out'], ['later', 'Save the rest for later']);
+  const ci = await askChoice(whole + ' min of “' + t.name + '” still to do', 'How much should come back into this session?', opts.map(o => o[1]), opts.length - 1);
+  const c = ci < 0 ? 'cancel' : opts[ci][0];
+  if(c === 'cancel' || c === 'later') return;
+  let out = pAll.out, short = pAll.short, addMins = whole;
+  if(c === 'bit'){ out = pBit.out; short = pBit.short; addMins = bit; }
+  else if(c === 'pick'){ const picked = await pickToMoveOut(t, whole); if(!picked) return; out = picked; short = Math.max(0, whole - picked.reduce((n, x) => n + runMins(x), 0)); }
+  const snap = { ids: sessionTaskIds.slice(), part: sessionPartial.slice(), plan: Object.assign({}, sessionPlan), next: sessionNextId };
+  sessionPartial = sessionPartial.filter(x => x !== t.id);
+  if(!sessionTaskIds.includes(t.id)) sessionTaskIds.push(t.id);
   out.forEach(x => { sessionTaskIds = sessionTaskIds.filter(id => id !== x.id); });
+  if(isSplit(t)) sessionPlan[t.id] = addMins; else delete sessionPlan[t.id]; /* explicit, so "all" really runs all of it */
   sessionNextId = t.id;
   persistSession(); refreshTimerDisplays();
   const names = out.map(x => x.name);
-  showToast('“' + t.name + '” is back in' + (names.length ? ', bumped: ' + names.join(', ') : ''), 'Undo', () => {
+  showToast('“' + t.name + '” is back in' + (names.length ? ', bumped: ' + names.join(', ') : '') + (short > 0 ? '. Session is now ' + short + ' min longer' : ''), 'Undo', () => {
     sessionTaskIds = snap.ids; sessionPartial = snap.part; sessionPlan = snap.plan; sessionNextId = snap.next;
     persistSession(); refreshTimerDisplays();
   });
 }
-
+/* a live-session edit made a waiting task longer: offer to move lower-priority work out to cover it */
+async function makeRoomAfterEdit(t, need){
+  if(!sessionTaskIds || !(timerState === 'running' || timerState === 'paused')) return;
+  const cur = tasks[currentIndex], rank = p => PRIORITIES.indexOf(p);
+  const cands = sessionPendingTasks().filter(x => x.id !== t.id && (!cur || x.id !== cur.id) && !x.mustDo && !x.timeConstraint && !x.autoWalk && rank(x.priority) > rank(t.priority) && !sessionTimedIds.includes(x.id))
+    .sort((a, b) => rank(b.priority) - rank(a.priority) || runMins(b) - runMins(a));
+  const out = []; let freed = 0; for(const x of cands){ if(freed >= need) break; out.push(x); freed += runMins(x); }
+  const short = Math.max(0, need - freed);
+  const opts = [];
+  if(out.length) opts.push(['move', 'Move out ' + out.map(x => x.name).join(', ') + ' (' + freed + ' min)' + (short ? '; session ' + short + ' min longer' : '')]);
+  opts.push(['keep', 'Keep everything (session ' + need + ' min longer)'], ['pick', 'Choose what to move out']);
+  const ci = await askChoice('“' + t.name + '” now takes ' + need + ' min more', 'Make room in this session?', opts.map(o => o[1]), -1);
+  if(ci < 0) return;
+  let chosen = [];
+  const c = opts[ci][0];
+  if(c === 'move') chosen = out;
+  else if(c === 'pick'){ const p = await pickToMoveOut(t, need); if(!p) return; chosen = p; }
+  if(!chosen.length) { showToast('Session is now ' + need + ' min longer'); return; }
+  const snap = sessionTaskIds.slice();
+  chosen.forEach(x => { sessionTaskIds = sessionTaskIds.filter(id => id !== x.id); });
+  persistSession(); refreshTimerDisplays();
+  const f = chosen.reduce((n, x) => n + runMins(x), 0);
+  showToast('Moved out: ' + chosen.map(x => x.name).join(', ') + (f < need ? '. Session is now ' + (need - f) + ' min longer' : ''), 'Undo', () => { sessionTaskIds = snap; persistSession(); refreshTimerDisplays(); });
+}
+/* banked part of a one-off task: the same choice repeating tasks get (default: the rest waits for later) */
+async function askRestOfPartial(id){
+  const t = tasks.find(x => x.id === id);
+  if(!t || t.done || t.recurring || !(timerState === 'running' || timerState === 'paused')) return;
+  rejoinWithBump(t); /* its prompt already offers "save for later" */
+}
 
 /* a note turned into a task mid-session: it joins the running session if it outranks something still waiting, bumping lower priorities */
 function bumpNoteIntoSession(t){
@@ -3239,8 +3313,9 @@ function bankCurrentTask(){
   if(add >= 1){
     if(!wasSplit){ t.splittable = true; t.autoSplit = true; t.chunkMins = 1; }
     add = creditChunk(t, add);
-    if(!wasSplit) t.chunkMins = Math.max(1, t.mins - (t.doneMins || 0));
+    if(!wasSplit || t.autoSplit) t.chunkMins = Math.max(1, t.mins - (t.doneMins || 0));
   }
+  delete sessionPlan[t.id]; /* the old plan for this run is spent */
   t.secsBanked = precise ? extra : 0; t.partialOn = todayStr(); t.staleSince = Date.now(); t.passedOver = 0;
   const label = precise ? (add ? add + ' min ' : '') + (extra ? extra + ' s' : '') : add + ' min';
   sessionMinsSinceBreak += secs / 60;
@@ -3250,7 +3325,7 @@ function bankCurrentTask(){
   save();
   showToast('⏳ Banked ' + label.trim() + ' on ' + t.name + '. ' + (left || '<1') + ' min left for later.', 'Tomorrow', () => snoozeTask(id));
   advanceAfterCurrent();
-  if(t.recurring) askRestOfRecurring(id);
+  if(!rotateIds){ if(t.recurring) askRestOfRecurring(id); else askRestOfPartial(id); } /* in a rotation the task simply stays in the rotation */
 }
 document.getElementById('bank-btn').onclick = bankCurrentTask;
 /* this task needs longer than estimated: grow its total, then either keep going now or do the extra later */
@@ -3265,7 +3340,7 @@ async function needsLongerCurrent(){
   if(wi < 0) return;
   if(t.recurring){ t.once = Object.assign({}, t.once || {}); if(!('mins' in t.once)) t.once.mins = t.mins; t.partialOn = todayStr(); } /* recurring: this time only, it goes back to its normal length next time */
   if(wi === 0){
-    t.mins += add;
+    t.mins += add; if(t.autoSplit && t.splittable) t.chunkMins = Math.max(1, t.mins - (t.doneMins || 0));
     if(isSplit(t)) sessionPlan[t.id] = (sessionPlan[t.id] || runMins(t)) + add;
     taskEndTime += add * 60000; secondsLeft += add * 60;
     save(); persistSession(); refreshTimerDisplays();
@@ -3273,7 +3348,8 @@ async function needsLongerCurrent(){
   } else {
     const spent = Math.round((runMins(t) * 60 - secondsLeft) / 60);
     if(spent < 1){ showToast('Spend a minute on it first, then I can bank it and plan the rest.'); return; }
-    t.mins += add; if(!isSplit(t)) secondsLeft += add * 60; // keeps 'time spent' unchanged for the banking maths
+    t.mins += add; if(t.autoSplit && t.splittable) t.chunkMins = Math.max(1, t.mins - (t.doneMins || 0));
+    if(!isSplit(t)) secondsLeft += add * 60; // keeps 'time spent' unchanged for the banking maths
     bankCurrentTask();
   }
 }
