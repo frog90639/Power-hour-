@@ -692,6 +692,10 @@
 <div class="modal hidden" id="pick-modal">
   <div class="modal-card">
     <h3>Pick tasks for my time</h3>
+    <div id="mode-toggle" style="display:flex; gap:6px; margin-bottom:12px;">
+      <button type="button" class="tag-btn mode-opt selected" data-mode="power" style="flex:1; padding:10px 6px;"><b>⏱ Power Hour</b><div style="font-size:0.72rem; font-weight:400;">tasks that fit in full</div></button>
+      <button type="button" class="tag-btn mode-opt" data-mode="quick" style="flex:1; padding:10px 6px;"><b>⚡ Quick fire</b><div style="font-size:0.72rem; font-weight:400;">more tasks, less time each</div></button>
+    </div>
     <div class="modal-row budget-row">
       <span style="color:var(--muted); font-size:0.85rem;">Filter:</span>
       <div class="tag-picker" id="budget-tag-picker"></div>
@@ -1464,6 +1468,28 @@
 </div>
 
 <!-- review selection modal -->
+<!-- quick fire: its own selection screen -->
+<div class="modal hidden" id="qf-modal">
+  <div class="modal-card" style="max-height:84vh; overflow-y:auto;">
+    <div style="position:sticky; top:0; z-index:3; background:var(--card); padding:16px 0 8px;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h3 style="margin:0;">⚡ Quick fire</h3>
+        <button id="qf-x-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem;">✕</button>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0 6px; font-size:0.9rem;">
+        <span>I have</span><input type="number" id="qf-window" min="5" step="5" style="width:70px; padding:8px;"><span>min. Squeeze tasks to no less than</span>
+        <select id="qf-ratio" style="padding:8px;"></select>
+      </div>
+      <p id="qf-total" style="font-size:0.88rem; margin:4px 0 4px; color:var(--muted);"></p>
+      <p id="qf-warn" style="font-size:0.82rem; margin:0 0 8px; color:var(--danger); display:none;"></p>
+      <div class="modal-actions review-actions-top" style="margin:0;">
+        <button id="qf-cancel-btn" class="review-action-compact">Cancel</button>
+        <button id="qf-start-btn" class="review-action-compact review-action-compact-accent">▶ Start</button>
+      </div>
+    </div>
+    <div id="qf-list"></div>
+  </div>
+</div>
 <div class="modal hidden" id="review-modal">
   <div class="modal-card" style="max-height:80vh; overflow-y:auto;">
     <div class="review-head" style="position:sticky; top:0; z-index:3; background:var(--card); padding:16px 0 8px;">
@@ -1505,6 +1531,8 @@ let sessionDeferred = [], lastFinishedId = null;
 let currentIndex = -1, secondsLeft = 0, timerInterval = null, sessionTaskIds = null, sessionCompleted = [], sessionSkipped = [];
 /* ---------- tasks done in bits ("splittable"): one task, worked on in chunks until its total is reached ---------- */
 let sessionPlan = {}, sessionPartial = [], lastPickPlan = new Map(), lastEligibleIds = new Set();
+/* quick fire sessions: every task gets an allotted time that adds up to the window; kept apart from the normal plan */
+let sessionMode = 'power', quickAlloc = {}, quickOrig = {}, quickLocked = {};
 let chunkToday = (() => { try{ return JSON.parse(localStorage.getItem('powerHourChunkToday') || '[]') || []; }catch(e){ return []; } })();
 function saveChunkToday(){ try{ localStorage.setItem('powerHourChunkToday', JSON.stringify(chunkToday)); }catch(e){} }
 function isSplit(t){ return !!(t && t.splittable && t.mins > (t.chunkMins || 5)); }
@@ -1513,7 +1541,7 @@ function chunkLen(t){ const c = t.chunkMins || 5, r = Math.max(0, t.mins - (t.do
 function remMins(t){ return isSplit(t) ? Math.max(0, t.mins - (t.doneMins || 0)) : t.mins; }
 /* time already banked in seconds (rotation mode) is taken off the next run, so nothing is lost or counted twice */
 function startSecs(t){ return Math.max(1, runMins(t) * 60); }
-function runMins(t){ if(!t) return 0; if(isSplit(t)){ const rem = Math.max(1, remMins(t)); return Math.min((sessionPlan && sessionPlan[t.id]) || chunkLen(t), rem); /* never longer than what's left */ } return t.mins; }
+function runMins(t){ if(!t) return 0; if(sessionMode === 'quick' && quickAlloc && quickAlloc[t.id] != null){ const a = Math.max(1, quickAlloc[t.id]); return isSplit(t) ? Math.min(a, Math.max(1, remMins(t))) : a; } if(isSplit(t)){ const rem = Math.max(1, remMins(t)); return Math.min((sessionPlan && sessionPlan[t.id]) || chunkLen(t), rem); /* never longer than what's left */ } return t.mins; }
 function creditChunk(t, add){
   add = Math.max(0, Math.min(add, remMins(t)));
   t.doneMins = (t.doneMins || 0) + add; t.lastChunkAdd = add; t.partialOn = todayStr();
@@ -3121,7 +3149,7 @@ function buildWrapBy(){
     grid.appendChild(b);
   }
 }
-document.getElementById('reduce-time-btn').onclick = () => { buildWrapBy(); document.getElementById('reduce-time-modal').classList.remove('hidden'); };
+document.getElementById('reduce-time-btn').onclick = () => { if(sessionMode === 'quick'){ qfAdjust(-1); return; } buildWrapBy(); document.getElementById('reduce-time-modal').classList.remove('hidden'); };
 document.getElementById('reduce-time-cancel-btn').onclick = () => document.getElementById('reduce-time-modal').classList.add('hidden');
 document.querySelectorAll('.reduce-time-opt').forEach(b => b.onclick = () => {
   reduceNeed = parseInt(b.dataset.m); reducePicks = {}; reduceLabel = '';
@@ -3334,7 +3362,7 @@ function bankCurrentTask(){
   save();
   showToast('⏳ Banked ' + label.trim() + ' on ' + t.name + '. ' + (left || '<1') + ' min left for later.', 'Tomorrow', () => snoozeTask(id));
   advanceAfterCurrent();
-  if(!rotateIds){ if(t.recurring) askRestOfRecurring(id); else askRestOfPartial(id); } /* in a rotation the task simply stays in the rotation */
+  if(!rotateIds && sessionMode !== 'quick'){ if(t.recurring) askRestOfRecurring(id); else askRestOfPartial(id); } /* in a rotation the task simply stays in the rotation */
 }
 document.getElementById('bank-btn').onclick = bankCurrentTask;
 /* this task needs longer than estimated: grow its total, then either keep going now or do the extra later */
@@ -3497,7 +3525,7 @@ function persistSession(){
   const activeTaskId = (currentIndex !== -1 && tasks[currentIndex]) ? tasks[currentIndex].id : null;
   localStorage.setItem('powerHourSession', JSON.stringify({
     timerState, activeTaskId, taskEndTime, secondsLeft,
-    sessionTaskIds, sessionCompleted, sessionSkipped, view: currentView, sessionMoveAround, sessionMinsSinceBreak, sessionPlan, sessionPartial, sessionDeferred, sessionTagFilters, rotateIds
+    sessionTaskIds, sessionCompleted, sessionSkipped, view: currentView, sessionMoveAround, sessionMinsSinceBreak, sessionPlan, sessionPartial, sessionDeferred, sessionTagFilters, rotateIds, sessionMode, quickAlloc, quickOrig, quickLocked
   }));
 }
 
@@ -3511,6 +3539,7 @@ function restoreSession(){
   sessionSkipped = raw.sessionSkipped || [];
   currentView = raw.view === 'minimized' ? 'minimized' : 'maximized';
   sessionMoveAround = !!raw.sessionMoveAround; sessionMinsSinceBreak = raw.sessionMinsSinceBreak || 0;
+  sessionMode = raw.sessionMode === 'quick' ? 'quick' : 'power'; quickAlloc = raw.quickAlloc || {}; quickOrig = raw.quickOrig || {}; quickLocked = raw.quickLocked || {};
   sessionPlan = raw.sessionPlan || {}; sessionPartial = raw.sessionPartial || []; sessionDeferred = raw.sessionDeferred || []; sessionTagFilters = raw.sessionTagFilters || []; rotateIds = Array.isArray(raw.rotateIds) && raw.rotateIds.length ? raw.rotateIds : null;
 
   if(raw.timerState === 'done'){
@@ -3753,7 +3782,10 @@ function refreshTimerDisplays(){
   document.getElementById('timer-priority-badge').classList.remove('hidden');
   document.getElementById('timer-priority-badge').textContent = PRIORITY_LABELS[t.priority];
   document.getElementById('timer-priority-badge').style.setProperty('--dot', `var(--${t.priority})`);
-  { const tc = document.getElementById('timer-current'); tc.textContent = isSplit(t) ? `✂️ ${runMins(t)}-min bit (${t.doneMins || 0}${t.secsBanked ? ' min ' + t.secsBanked + ' s' : ''}/${t.mins} done)` : ''; tc.style.display = tc.textContent ? '' : 'none'; }
+  { const tc = document.getElementById('timer-current'); tc.textContent = isSplit(t) ? `✂️ ${runMins(t)}-min bit (${t.doneMins || 0}${t.secsBanked ? ' min ' + t.secsBanked + ' s' : ''}/${t.mins} done)` : ''; tc.style.display = tc.textContent ? '' : 'none';
+    if(sessionMode === 'quick'){ tc.textContent = '⚡ Quick fire' + (quickOrig[t.id] && quickOrig[t.id] !== runMins(t) ? ' · ' + quickOrig[t.id] + ' → ' + runMins(t) + ' min' : '') + (isSplit(t) ? ' · ✂️ bit' : ''); tc.style.display = ''; }
+    const qa = document.getElementById('add-time-btn'), qr = document.getElementById('reduce-time-btn');
+    if(qa && qr){ qa.dataset.name = sessionMode === 'quick' ? '+1 min for this task' : 'Add tasks'; qr.dataset.name = sessionMode === 'quick' ? '−1 min for this task' : 'Less time'; } }
   document.getElementById('timer-task').textContent = t.name; document.getElementById('timer-task').dataset.taskId = t.id;
   if(lastMotivationTaskId !== t.id){
     lastMotivationTaskId = t.id;
@@ -3798,7 +3830,7 @@ function showMinimized(){
 function closeTimerFully(){
   releaseWake();
   clearInterval(timerInterval);
-  timerState = 'idle'; currentIndex = -1; secondsLeft = 0; sessionTaskIds = null; taskEndTime = null; sessionPlan = {}; sessionPartial = []; sessionDeferred = []; rotateIds = null; window.__confettiDone = false;
+  timerState = 'idle'; currentIndex = -1; secondsLeft = 0; sessionTaskIds = null; taskEndTime = null; sessionPlan = {}; sessionPartial = []; sessionDeferred = []; rotateIds = null; sessionMode = 'power'; quickAlloc = {}; quickOrig = {}; quickLocked = {}; window.__confettiDone = false;
   timerScreen.classList.add('hidden');
   miniBar.classList.add('hidden');
   document.getElementById('pause-btn').classList.remove('hidden');
@@ -3976,11 +4008,13 @@ function buildBudgetPresets(){
   });
 }
 buildBudgetPresets();
+let pickMode = 'power'; /* which kind of session the picker builds: 'power' (existing) or 'quick' (quick fire) */
+document.querySelectorAll('.mode-opt').forEach(b => b.onclick = () => { pickMode = b.dataset.mode; document.querySelectorAll('.mode-opt').forEach(x => x.classList.toggle("selected", x === b)); document.getElementById('budget-build-btn').textContent = pickMode === 'quick' ? 'Pick quick fire tasks' : 'Pick tasks'; });
 document.getElementById('budget-build-btn').onclick = () => {
   const budget = parseInt(document.getElementById('budget-input').value);
   if(!budget || budget <= 0) return;
   document.getElementById('pick-modal').classList.add('hidden');
-  openReviewModal(budget);
+  if(pickMode === 'quick') openQuickFire(budget); else openReviewModal(budget);
 };
 
 function isWrongTimeOfDay(t){
@@ -4013,11 +4047,13 @@ function formatNotBeforeTime(t){
 
 function openReviewModal(budget){
   reviewBudget = budget; reviewLeftOpen = false;
+  if(!keepPickSeed) reviewManual.clear();
   if(!keepPickSeed) pickSeed = String(Math.random()); // a fresh shuffle for every new plan; edits made inside the plan keep it steady
   keepPickSeed = false;
   let pending = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget))); // current order reflects whichever quick sort is active
   if(budgetTagFilters.size > 0) pending = pending.filter(t => tagHit(t, budgetTagFilters));
   const selected = pickTasksForBudget(pending, budget);
+  reviewManual.forEach((v, id) => { if(pending.some(x => x.id === id)){ if(v) selected.add(id); else selected.delete(id); } });
   lastEligibleIds = new Set(pending.map(t => t.id));
   renderReviewList(pending, selected);
   { const old = document.getElementById('review-split-nudge'); if(old) old.remove();
@@ -4374,6 +4410,7 @@ function moveInReview(id, up){
   const t = reviewPending.find(x => x.id === id); if(!t) return;
   const sel = new Set([...document.querySelectorAll('#review-list input:checked')].flatMap(cb => cb.dataset.group ? cb.dataset.group.split(',') : [cb.dataset.id]));
   if(up){ sel.add(id); t.wantSoon = true; } else { sel.delete(id); t.wantSoon = false; }
+  reviewManual.set(id, !!up);
   save();
   renderReviewList(reviewPending, sel); updateReviewTotal();
   if(features.learn) askWhy(t, up);
@@ -4477,6 +4514,7 @@ async function snoozeFromReview(id){
 }
 function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden'); }
 /* redraw the plan list after a task changed, keeping what's ticked; dropId removes a task from it */
+const reviewManual = new Map(); /* id -> true/false: ticks the person set by hand in the plan, which stick */
 let backfillAdded = []; /* tasks the last backfill pulled into the plan, so the person can be told clearly */
 function backfillNote(){ const a = backfillAdded; backfillAdded = []; return a.length ? ' ➕ Added to your plan: ' + a.map(t => t.name + ' (' + planMins(t) + ' min)').join(', ') : ''; }
 function refreshReviewList(dropId, backfill){
@@ -4487,6 +4525,10 @@ function refreshReviewList(dropId, backfill){
   if(dropId){ sel.delete(dropId); reviewPending = reviewPending.filter(x => x.id !== dropId); }
   reviewPending = reviewPending.filter(x => { const t = tasks.find(y => y.id === x.id); return t && !t.done && !isScheduledForFuture(t); }).map(x => tasks.find(y => y.id === x.id));
   reviewPending.sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
+  if(!dropId && !backfill){ /* priorities or details changed: work out the ticks again from the order, keeping only what was ticked or unticked by hand */
+    const fresh = pickTasksForBudget(reviewPending, reviewBudget); sel.clear(); fresh.forEach(id => sel.add(id));
+    reviewManual.forEach((v, id) => { if(reviewPending.some(x => x.id === id)){ if(v) sel.add(id); else sel.delete(id); } });
+  }
   if(backfill && wasTicked){ /* a ticked task left the plan: bring in the next best tasks to fill the time it freed up */
     let all = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, reviewBudget)));
     if(budgetTagFilters.size > 0) all = all.filter(t => tagHit(t, budgetTagFilters));
@@ -4662,6 +4704,104 @@ document.getElementById('review-start-btn').onclick = () => {
   beginRun();
 };
 
+/* ---------- ⚡ quick fire ---------- */
+let quickRatio = parseInt(localStorage.getItem('powerHourQuickRatio') || '50') || 50, qfBudget = 0, qfManual = new Map(), qfItems = [];
+const QF_MIN = 3, QF_SQUEEZE = { p1: 1, p2: 2, p3: 3, p4: 4, p5: 5 }; /* how hard each priority is squeezed: P1 least, P5 most */
+/* shrink the originals so the allotted times add up to exactly the window; weighted by priority, 3-min floor */
+function qfAllocate(items, budget){
+  const floor = it => Math.min(QF_MIN, it.orig), sw = it => QF_SQUEEZE[it.pri] || 3;
+  const alloc = {}; items.forEach(it => alloc[it.id] = it.orig);
+  const sumO = items.reduce((n, it) => n + it.orig, 0);
+  if(sumO <= budget) return { alloc, over: false, squeezed: false, total: sumO };
+  const minSum = items.reduce((n, it) => n + floor(it), 0);
+  if(minSum >= budget){ items.forEach(it => alloc[it.id] = floor(it)); return { alloc, over: minSum > budget, squeezed: true, total: minSum }; }
+  const real = {}, fixed = new Set(); items.forEach(it => real[it.id] = it.orig);
+  for(let g = 0; g < 30; g++){
+    const free = items.filter(it => !fixed.has(it.id));
+    const fixedSum = items.filter(it => fixed.has(it.id)).reduce((n, it) => n + real[it.id], 0);
+    const D = free.reduce((n, it) => n + it.orig, 0) + fixedSum - budget, W = free.reduce((n, it) => n + it.orig * sw(it), 0);
+    free.forEach(it => { real[it.id] = it.orig - D * it.orig * sw(it) / W; });
+    let hit = false; free.forEach(it => { if(real[it.id] < floor(it)){ real[it.id] = floor(it); fixed.add(it.id); hit = true; } });
+    if(!hit) break;
+  }
+  items.forEach(it => alloc[it.id] = Math.max(floor(it), Math.floor(real[it.id])));
+  let tot = items.reduce((n, it) => n + alloc[it.id], 0);
+  const byFrac = items.slice().sort((a, b) => (real[b.id] - Math.floor(real[b.id])) - (real[a.id] - Math.floor(real[a.id])));
+  for(let i = 0; tot < budget && i < 200; i++){ const it = byFrac[i % byFrac.length]; if(alloc[it.id] < it.orig){ alloc[it.id]++; tot++; } }
+  const lowFirst = items.slice().sort((a, b) => (QF_SQUEEZE[b.pri] || 3) - (QF_SQUEEZE[a.pri] || 3));
+  for(let i = 0; tot > budget && i < 200; i++){ const it = lowFirst[i % lowFirst.length]; if(alloc[it.id] > floor(it)){ alloc[it.id]--; tot--; } }
+  return { alloc, over: false, squeezed: true, total: tot };
+}
+/* the suggestion: tick from the top while, on average, tasks keep at least the chosen share of their usual time (30 min at 50% suggests about 60 min of work) */
+function qfSuggest(items, budget, ratio){
+  const picked = [];
+  for(const it of items){
+    const trial = picked.concat([it]), r = qfAllocate(trial, budget), work = trial.reduce((n, x) => n + x.orig, 0);
+    if(r.over || budget / work < ratio / 100 - 1e-9) break; /* on average nobody gets less than the chosen share of their usual time */
+    picked.push(it);
+  }
+  return new Set(picked.map(x => x.id));
+}
+function qfEligible(budget){
+  let pending = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget)) && !(isSplit(t) && remMins(t) <= 0));
+  if(budgetTagFilters.size > 0) pending = pending.filter(t => tagHit(t, budgetTagFilters));
+  return pending.map((t, i) => ({ t, i })).sort((a, b) => (PRIORITIES.indexOf(a.t.priority) - PRIORITIES.indexOf(b.t.priority)) || (a.i - b.i)).map(x => ({ id: x.t.id, orig: Math.max(1, isSplit(x.t) ? chunkLen(x.t) : x.t.mins), pri: x.t.priority, t: x.t }));
+}
+function qfTicked(suggested){ return qfItems.filter(it => qfManual.has(it.id) ? qfManual.get(it.id) : suggested.has(it.id)); }
+function openQuickFire(budget){
+  qfBudget = budget; qfManual = new Map(); qfItems = qfEligible(budget);
+  document.getElementById('qf-window').value = budget;
+  const sel = document.getElementById('qf-ratio'); sel.innerHTML = '';
+  [20, 30, 40, 50, 60, 70, 80, 100].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v + '% of usual time'; sel.appendChild(o); });
+  sel.value = String(quickRatio); if(sel.value !== String(quickRatio)) sel.value = '50';
+  document.getElementById('qf-modal').classList.remove('hidden');
+  renderQuickFire();
+}
+function renderQuickFire(){
+  const list = document.getElementById('qf-list'); list.innerHTML = '';
+  const sugg = qfSuggest(qfItems, qfBudget, quickRatio), ticked = qfTicked(sugg), res = qfAllocate(ticked, qfBudget), tickedIds = new Set(ticked.map(x => x.id));
+  const work = ticked.reduce((n, x) => n + x.orig, 0);
+  document.getElementById('qf-total').textContent = ticked.length ? res.total + ' / ' + qfBudget + ' min · ' + ticked.length + (ticked.length === 1 ? ' task' : ' tasks') + ' (' + work + ' min of work squeezed to fit)' : 'Tick the tasks you want to fire through.';
+  const w = document.getElementById('qf-warn');
+  if(res.over){ w.textContent = 'Even at 3 minutes each these need ' + res.total + ' min. Untick a task or lengthen the window.'; w.style.display = ''; } else w.style.display = 'none';
+  document.getElementById('qf-start-btn').disabled = !ticked.length;
+  if(!qfItems.length){ list.innerHTML = '<div class="empty">No open tasks to pick from.</div>'; return; }
+  qfItems.forEach(it => {
+    const on = tickedIds.has(it.id), row = document.createElement('div'); row.className = 'review-item';
+    const nm = it.t.name.replace(/</g, '&lt;');
+    row.innerHTML = '<input type="checkbox" ' + (on ? 'checked' : '') + '><span class="priority-badge" style="color:var(--' + it.pri + ')">' + PRIORITY_LABELS[it.pri] + '</span><span class="name">' + nm + (isSplit(it.t) ? ' ✂️' : '') + (qfManual.has(it.id) ? ' <span title="You chose this, so it stays" style="font-size:0.7rem;">🔒</span>' : '') + '</span><span class="mins">' + (on ? (res.alloc[it.id] !== it.orig ? it.orig + ' → ' + res.alloc[it.id] : it.orig) : it.orig) + ' min</span>';
+    row.querySelector('input').onchange = e => { qfManual.set(it.id, e.target.checked); renderQuickFire(); };
+    list.appendChild(row);
+  });
+}
+document.getElementById('qf-window').onchange = e => { const v = parseInt(e.target.value); if(v > 0){ qfBudget = v; qfItems = qfEligible(v); renderQuickFire(); } };
+document.getElementById('qf-ratio').onchange = e => { quickRatio = parseInt(e.target.value) || 50; try{ localStorage.setItem('powerHourQuickRatio', String(quickRatio)); }catch(err){} renderQuickFire(); };
+const qfClose = () => document.getElementById('qf-modal').classList.add('hidden');
+document.getElementById('qf-cancel-btn').onclick = qfClose; document.getElementById('qf-x-btn').onclick = qfClose;
+document.getElementById('qf-start-btn').onclick = () => {
+  const ticked = qfTicked(qfSuggest(qfItems, qfBudget, quickRatio)); if(!ticked.length) return;
+  const res = qfAllocate(ticked, qfBudget);
+  sessionMode = 'quick'; quickAlloc = Object.assign({}, res.alloc); quickOrig = {}; quickLocked = {}; ticked.forEach(it => quickOrig[it.id] = it.orig);
+  sessionTaskIds = ticked.map(x => x.id); sessionTimedIds = sessionTaskIds.filter(id => { const t = tasks.find(x => x.id === id); return t && isBeforeEarliestTime(t); });
+  sessionPlan = {}; sessionMoveAround = budgetTagFilters.has('movearound'); sessionTagFilters = [...budgetTagFilters]; sessionMinsSinceBreak = loadBreakAcc();
+  qfClose(); beginRun();
+};
+/* in a quick fire session: ±1 min on the task you're on; the minute moves to or from another task so the total stays put */
+function qfAdjust(delta){
+  const t = tasks[currentIndex]; if(!t || sessionMode !== 'quick') return;
+  if(delta < 0 && (secondsLeft || 0) <= 90){ showToast('Already at the minimum for this task'); return; }
+  const others = sessionPendingTasks().filter(x => x.id !== t.id && !quickLocked[x.id]);
+  const rank = x => PRIORITIES.indexOf(x.priority);
+  let other = null;
+  if(delta > 0) other = others.filter(x => runMins(x) > Math.min(QF_MIN, quickOrig[x.id] || QF_MIN)).sort((a, b) => rank(b) - rank(a) || runMins(b) - runMins(a))[0] || null;
+  else { const c = others.slice().sort((a, b) => rank(a) - rank(b)); other = c.find(x => runMins(x) < (quickOrig[x.id] || 0)) || c[0] || null; }
+  quickAlloc[t.id] = Math.max(1, runMins(t) + delta); quickLocked[t.id] = true;
+  secondsLeft = Math.max(1, (secondsLeft || 0) + delta * 60); if(taskEndTime) taskEndTime += delta * 60000;
+  if(other){ quickAlloc[other.id] = Math.max(1, runMins(other) - delta); showToast((delta > 0 ? '＋1 min for ' : '−1 min for ') + t.name + '. ' + (delta > 0 ? 'Taken from ' : 'Given to ') + other.name + ' (now ' + runMins(other) + ' min)'); }
+  else showToast((delta > 0 ? '＋1 min' : '−1 min') + ' for ' + t.name + '. No other task could ' + (delta > 0 ? 'give' : 'take') + ' a minute, so the session is ' + (delta > 0 ? 'longer' : 'shorter'));
+  persistSession(); refreshTimerDisplays();
+}
+
 /* ---------- session completion actions ---------- */
 document.getElementById('done-export-btn').onclick = () => {
   const lines = sessionCompleted.map(t => `[x] ${t.name}, ${t.mins}, ${t.priority}${t.tag ? ', ' + t.tag : ''}${t.steps ? ', ' + t.steps + ' steps' : ''}`);
@@ -4718,7 +4858,7 @@ function addMoreTime(mins){
 document.querySelectorAll('.more-time-opt').forEach(b => b.onclick = () => addMoreTime(parseInt(b.dataset.m)));
 document.getElementById('more-time-close-btn').onclick = () => document.getElementById('more-time-modal').classList.add('hidden');
 function openMoreTime(){ document.getElementById('more-time-msg').textContent = ''; document.getElementById('more-time-modal').classList.remove('hidden'); }
-document.getElementById('add-time-btn').onclick = openMoreTime;
+document.getElementById('add-time-btn').onclick = () => { if(sessionMode === 'quick'){ qfAdjust(1); return; } openMoreTime(); };
 document.getElementById('done-more-btn').onclick = openMoreTime;
 document.getElementById('done-eod-btn').onclick = () => { closeTimerFully(); openReportChoice(); };
 
