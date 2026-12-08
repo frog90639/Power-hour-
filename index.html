@@ -3017,8 +3017,10 @@ function completeCurrentTask(){
   sessionMinsSinceBreak += spentMins(tasks[currentIndex]);
   tasks[currentIndex].done = true;
   sessionCompleted.push({ ...tasks[currentIndex] });
+  const doneId = tasks[currentIndex].id, doneName = tasks[currentIndex].name;
   save();
   advanceAfterCurrent();
+  showToast('✓ Done: ' + doneName, 'Undo', () => undoCompletedTask(doneId));
 }
 /* moves on WITHOUT marking the current task done — it stays pending, and gets asked about at session end */
 /* ---------- reduce time: cut tasks down or drop them from this session ---------- */
@@ -3288,15 +3290,16 @@ function bumpNoteIntoSession(t){
   const waiting = sessionPendingTasks().filter(x => x.id !== t.id && (!cur || x.id !== cur.id));
   const lower = waiting.filter(x => rank(x.priority) > rank(t.priority) && !x.mustDo && !x.timeConstraint && !x.autoWalk && !sessionTimedIds.includes(x.id))
     .sort((a, b) => rank(b.priority) - rank(a.priority) || runMins(b) - runMins(a));
-  if(!lower.length){ showToast('📝 “' + t.name + '” added to your list for later'); return; }
   const snap = { ids: sessionTaskIds.slice(), next: sessionNextId };
   const need = runMins(t); let freed = 0; const out = [];
   for(const x of lower){ if(freed >= need) break; out.push(x); freed += runMins(x); }
   sessionTaskIds = sessionTaskIds.filter(id => !out.some(x => x.id === id));
   sessionTaskIds.push(t.id);
-  if(waiting.every(x => rank(x.priority) >= rank(t.priority))) sessionNextId = t.id;
+  const goesNext = waiting.every(x => rank(x.priority) >= rank(t.priority));
+  if(goesNext) sessionNextId = t.id;
   persistSession(); refreshTimerDisplays();
-  showToast('📝 “' + t.name + '” joined, bumped: ' + out.map(x => x.name).join(', '), 'Undo', () => { sessionTaskIds = snap.ids; sessionNextId = snap.next; persistSession(); refreshTimerDisplays(); });
+  const longer = Math.max(0, need - freed);
+  showToast('📝 “' + t.name + '” is in this session' + (goesNext ? ', up next' : ', after the higher-priority ones') + (out.length ? '. Bumped: ' + out.map(x => x.name).join(', ') : '') + (longer ? '. Session is ' + longer + ' min longer' : ''), 'Undo', () => { sessionTaskIds = snap.ids; sessionNextId = snap.next; persistSession(); refreshTimerDisplays(); });
 }
 
 /* interrupted: keep the minutes already spent, and the rest goes back in the pool to be planned later */
@@ -3657,7 +3660,11 @@ function renderHabitTracker(list){
   }).join('');
 }
 
-function getCelebration(count, mins){
+function getCelebration(count, mins, worked){
+  if(count === 0 && mins > 0){ /* only parts of tasks were done: that is still progress */
+    const h = ['Real progress made!', 'Good steady work!', 'Every bit counts!'];
+    return { emoji: '🌱', headline: h[Math.floor(Math.random() * h.length)], detail: (worked || 1) + ' task' + ((worked || 1) > 1 ? 's' : '') + ' moved forward • ' + mins + ' min of progress. What’s left is saved for later.' };
+  }
   let tier = CELEBRATION_TIERS[0];
   for(const t of CELEBRATION_TIERS){ if(count >= t.min) tier = t; }
   const headline = tier.headlines[Math.floor(Math.random() * tier.headlines.length)];
@@ -3674,7 +3681,7 @@ function refreshTimerDisplays(){
     document.getElementById('timer-done-view').classList.remove('hidden');
     const completed = sessionCompleted;
     const totalMins = completed.reduce((s, t) => s + t.mins, 0);
-    const celebration = getCelebration(countFinished(completed), totalMins);
+    const celebration = getCelebration(countFinished(completed), totalMins, new Set(completed.map(t => t.id)).size);
     if(completed.length > 0 && !window.__confettiDone){ window.__confettiDone = true; confetti(70); } else if(completed.length === 0) window.__confettiDone = false;
     document.getElementById('done-emoji').textContent = celebration.emoji;
     document.getElementById('done-headline').textContent = celebration.headline;
@@ -4742,7 +4749,7 @@ function getAllCompleted(){
 function openReportModal(){
   const completed = getAllCompleted();
   const totalMins = completed.reduce((s, t) => s + t.mins, 0);
-  const celebration = getCelebration(countFinished(completed), totalMins);
+  const celebration = getCelebration(countFinished(completed), totalMins, new Set(completed.map(t => t.id)).size);
   document.getElementById('report-headline').textContent = completed.length === 0 ? '📋 Completed report' : `${celebration.emoji} ${celebration.headline}`;
   document.getElementById('report-summary').textContent = completed.length === 0 ? 'Nothing completed yet — get started!' : celebration.detail;
   const list = document.getElementById('report-list');
@@ -4784,7 +4791,7 @@ document.getElementById('report-choice-highlights-btn').onclick = () => {
 function openHighlights(){
   const completed = getAllCompleted();
   const totalMins = completed.reduce((s, t) => s + t.mins, 0);
-  const celebration = getCelebration(countFinished(completed), totalMins);
+  const celebration = getCelebration(countFinished(completed), totalMins, new Set(completed.map(t => t.id)).size);
   const content = document.getElementById('highlights-content');
 
   if(completed.length === 0){
@@ -4886,6 +4893,7 @@ function undoCompletedTask(id){
     live.staleSince = Date.now();
     const idx = sessionCompleted.findIndex(x => x.id === id);
     if(idx !== -1) sessionCompleted.splice(idx, 1);
+    if(sessionTaskIds && (timerState === 'running' || timerState === 'paused')){ sessionPartial = sessionPartial.filter(x => x !== id); if(!sessionTaskIds.includes(id)) sessionTaskIds.push(id); sessionNextId = id; persistSession(); refreshTimerDisplays(); } /* bring it back as the next thing to do */
     save(); render();
     return;
   }
