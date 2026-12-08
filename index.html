@@ -3032,8 +3032,26 @@ function finishGoalBreak(done){
 }
 
 /* marks the current task done, records it for the session summary, and advances — only from an explicit Done action */
+/* quick fire: a task finished early hands its spare whole minutes to the others, favouring higher priority, never past their usual time */
+function qfBumpAfterEarly(early, doneId){
+  if(sessionMode !== 'quick' || early < 1) return '';
+  const pool = sessionPendingTasks().filter(x => x.id !== doneId && !quickLocked[x.id]);
+  const gave = {}; let left = early;
+  while(left > 0){
+    const c = pool.filter(x => runMins(x) < (quickOrig[x.id] || 0)).sort((a, b) => ((quickOrig[b.id] - runMins(b)) * (6 - (QF_SQUEEZE[b.priority] || 3))) - ((quickOrig[a.id] - runMins(a)) * (6 - (QF_SQUEEZE[a.priority] || 3))))[0];
+    if(!c) break;
+    quickAlloc[c.id] = runMins(c) + 1; gave[c.id] = (gave[c.id] || 0) + 1; left--;
+  }
+  const names = Object.keys(gave).map(id => '+' + gave[id] + ' ' + tasks.find(x => x.id === id).name);
+  const used = early - left;
+  if(!names.length) return ' ⚡ ' + early + ' min early, nothing needed it.';
+  return ' ⚡ Finished ' + early + ' min early: ' + names.join(', ') + (left ? '. ' + left + ' min left over, so the session ends sooner.' : '.');
+}
 function completeCurrentTask(){
   if(currentIndex === -1 || !tasks[currentIndex]) return;
+  const qfEarly = (sessionMode === 'quick' && (timerState === 'running' || timerState === 'paused')) ? Math.floor((secondsLeft || 0) / 60) : 0;
+  const qfSnap = sessionMode === 'quick' ? Object.assign({}, quickAlloc) : null;
+  let qfNote = '';
   tasks[currentIndex].secsBanked = 0;
   confetti(tasks[currentIndex].microGoal ? 10 : 18);
   lastFinishedId = tasks[currentIndex].id;
@@ -3043,6 +3061,7 @@ function completeCurrentTask(){
     sessionMinsSinceBreak += spent;
     sessionCompleted.push({ ...ct, mins: add, name: ct.done ? ct.name : ct.name + ' (' + add + ' min bit)' });
     delete sessionPlan[ct.id]; if(!ct.done){ sessionPartial.push(ct.id); if(ct.autoSplit) ct.chunkMins = Math.max(1, remMins(ct)); showToast('✂️ ' + ct.name + ': ' + ct.doneMins + ' of ' + ct.mins + ' min done'); }
+    qfNote = qfBumpAfterEarly(qfEarly, ct.id); if(qfNote) showToast('✓ Bit done.' + qfNote);
     save(); advanceAfterCurrent();
     return; /* finishing a planned bit is not a reason to ask again: the rest waits for its own turn */
   }
@@ -3050,9 +3069,10 @@ function completeCurrentTask(){
   tasks[currentIndex].done = true;
   sessionCompleted.push({ ...tasks[currentIndex] });
   const doneId = tasks[currentIndex].id, doneName = tasks[currentIndex].name;
+  qfNote = qfBumpAfterEarly(qfEarly, doneId);
   save();
   advanceAfterCurrent();
-  showToast('✓ Done: ' + doneName, 'Undo', () => undoCompletedTask(doneId));
+  showToast('✓ Done: ' + doneName + '.' + qfNote, 'Undo', () => { if(qfSnap){ quickAlloc = qfSnap; persistSession(); } undoCompletedTask(doneId); });
 }
 /* moves on WITHOUT marking the current task done — it stays pending, and gets asked about at session end */
 /* ---------- reduce time: cut tasks down or drop them from this session ---------- */
