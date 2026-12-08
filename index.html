@@ -557,7 +557,7 @@
 <div class="modal hidden" id="reduce-time-modal">
   <div class="modal-card">
     <h3>－ Reduce time</h3>
-    <p style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;">How many minutes do you need to free up?</p>
+    <p style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;"><b style="color:var(--text);">Free up</b> how many minutes?</p>
     <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
       <button class="settings-item reduce-time-opt" data-m="5" style="text-align:center; flex:1;">5</button>
       <button class="settings-item reduce-time-opt" data-m="10" style="text-align:center; flex:1;">10</button>
@@ -579,7 +579,7 @@
     <div id="reduce-cut-list"></div>
     <div class="opt-head">🗑 Remove from this session</div>
     <div id="reduce-remove-list"></div>
-    <div style="color:var(--muted); font-size:0.78rem; margin-top:10px;">Changes apply to this session only. Anything left over stays on your list, and a recurring task still repeats as normal.</div>
+    <div style="color:var(--muted); font-size:0.78rem; margin-top:10px;"><b style="color:var(--text);">This session only.</b> Anything left over stays on your list, and a recurring task still repeats as normal.</div>
     <div class="modal-actions"><button id="reduce-cancel-btn">Cancel</button><button id="reduce-apply-btn" class="add-btn">Apply</button></div>
   </div>
 </div>
@@ -588,7 +588,7 @@
 <div class="modal hidden" id="more-time-modal">
   <div class="modal-card">
     <h3>＋ Add more time</h3>
-    <p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">Pick more tasks to fit extra minutes. They're added after what's already planned.</p>
+    <p style="color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;"><b style="color:var(--text);">Add tasks</b> to fit extra minutes. They go after what's already planned.</p>
     <div style="display:flex; gap:8px; margin-bottom:10px;">
       <button class="settings-item more-time-opt" data-m="10" style="text-align:center;">10 min</button>
       <button class="settings-item more-time-opt" data-m="20" style="text-align:center;">20 min</button>
@@ -779,6 +779,7 @@
       <div id="session-panel">
         <div class="sp-label">Session time left</div>
         <div class="sp-time" id="session-remaining">00:00</div>
+        <div id="session-finish-by" style="color:var(--muted); font-size:0.85rem; margin-top:2px;"></div>
         <div class="sp-next" id="up-next"></div>
       </div>
       <button id="close-timer-btn" class="eod-link" style="margin-top:6px;">Finish session</button>
@@ -1041,7 +1042,7 @@
 <div class="modal hidden" id="tidy-modal" style="z-index:630;">
   <div class="modal-card" style="max-height:80vh; overflow-y:auto;">
     <h3>🏷️ Quick tidy</h3>
-    <p id="tidy-sub" style="color:var(--muted); font-size:0.85rem; margin-top:-6px;"></p>
+    <p id="tidy-sub" style="color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;"></p>
     <div id="tidy-list"></div>
     <button id="tidy-done-btn" class="add-btn" style="width:100%; margin-top:14px; padding:12px; border-radius:10px; border:none; font-weight:600; cursor:pointer;">Done</button>
   </div>
@@ -1051,7 +1052,7 @@
 <div class="modal hidden" id="dup-modal" style="z-index:620;">
   <div class="modal-card">
     <h3>👀 Already on your list?</h3>
-    <p style="color:var(--muted); font-size:0.88rem; margin-top:-6px;">This looks a lot like:</p>
+    <p style="color:var(--muted); font-size:0.88rem; margin:0 0 12px;">This looks a lot like:</p>
     <div id="dup-matches" style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;"></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
       <button id="dup-open-btn" style="width:100%; padding:12px; border-radius:10px; border:none; font-weight:600; cursor:pointer; background:var(--btn); color:var(--text);">Open the existing one</button>
@@ -1065,7 +1066,7 @@
 <div class="modal hidden" id="goals-modal" style="z-index:650;">
   <div class="modal-card" style="max-height:85vh; overflow-y:auto;">
     <h3>💧 Daily goal nudges</h3>
-    <p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">Optional. While you run a timer with <b>Move around</b> selected, and once your P1s are done, a surprise 1-minute goal break is slipped in between tasks. It won't be in your plan, and it's deliberately hard to skip.</p>
+    <p style="color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;">Optional. While you run a timer with <b>Move around</b> selected, and once your P1s are done, a surprise 1-minute goal break is slipped in between tasks. It won't be in your plan, and it's deliberately hard to skip.</p>
     <label class="modal-row recurring-toggle"><input type="checkbox" id="goals-enabled"><span>Turn nudges on</span></label>
     <div class="modal-row budget-row">
       <span style="color:var(--muted); font-size:0.85rem;">One break about every</span>
@@ -1085,7 +1086,7 @@
 <div class="modal hidden" id="backup-modal" style="z-index:650;">
   <div class="modal-card">
     <h3>💾 Backup code</h3>
-    <p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">Everything — tasks, ages, recurring settings, day log, habits and settings — as one block of text. Copy it here, paste it into the same screen in another copy of the app, and tap Restore.</p>
+    <p style="color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;">Everything — tasks, ages, recurring settings, day log, habits and settings — as one block of text. Copy it here, paste it into the same screen in another copy of the app, and tap Restore.</p>
     <textarea id="backup-textarea" autocapitalize="off" autocorrect="off" spellcheck="false" rows="5" style="width:100%; font-size:0.75rem;" placeholder="Paste a backup code here to restore"></textarea>
     <div style="display:flex; gap:10px; margin-top:10px;">
       <button id="backup-copy-btn" class="add-btn" style="flex:1; padding:12px; border-radius:10px; border:none; font-weight:600; cursor:pointer;">Copy this device's code</button>
@@ -1101,7 +1102,7 @@
   <div class="modal-card">
     <h3>☁️ Cloud backup</h3>
     <div style="color:var(--muted); font-size:0.7rem; margin-top:-8px;">version <span class="app-version-label"></span></div>
-    <p id="sync-status" style="color:var(--muted); font-size:0.88rem; margin-top:-6px;"></p>
+    <p id="sync-status" style="color:var(--muted); font-size:0.88rem; margin:0 0 12px;"></p>
     <div id="sync-choice" style="display:none; flex-direction:column; gap:10px; margin:8px 0;">
       <button id="sync-merge-btn" class="add-btn" style="width:100%; padding:13px; border-radius:10px; border:none; font-weight:600; cursor:pointer;">Combine both (recommended)</button>
       <button id="sync-keep-local-btn" style="width:100%; padding:12px; border-radius:10px; border:none; font-weight:600; cursor:pointer; background:var(--btn); color:var(--text);">Keep this device only</button>
@@ -2596,9 +2597,12 @@ function askChoice(title, text, labels, dangerIdx){
     const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 850;
     const card = document.createElement('div'); card.className = 'modal-card';
     const h = document.createElement('h3'); h.textContent = title; card.appendChild(h);
-    if(text){ const p = document.createElement('p'); p.style.cssText = 'color:var(--muted); font-size:0.85rem; margin-top:-6px;'; p.textContent = text; card.appendChild(p); }
+    if(text){ const p = document.createElement('p'); p.style.cssText = 'color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;'; p.textContent = text; card.appendChild(p); }
     const done = v => { m.remove(); resolve(v); };
-    labels.forEach((l, i) => { const b = document.createElement('button'); b.className = 'settings-item'; b.textContent = l; if(i === dangerIdx) b.style.color = 'var(--danger)'; b.onclick = () => done(i); card.appendChild(b); });
+    labels.forEach((l, i) => { const b = document.createElement('button'); b.className = 'settings-item'; b.style.textAlign = 'left';
+      const sp = String(l).split('||'); /* "Bold word||then the explanation" */
+      if(sp.length > 1){ const lead = document.createElement('b'); lead.textContent = sp[0]; lead.style.cssText = 'display:block; font-size:1.02rem;'; const det = document.createElement('span'); det.textContent = sp[1]; det.style.cssText = 'display:block; color:var(--muted); font-size:0.86rem; font-weight:400; margin-top:2px; line-height:1.35;'; b.appendChild(lead); b.appendChild(det); } else b.textContent = l;
+      if(i === dangerIdx) b.style.color = 'var(--danger)'; b.onclick = () => done(i); card.appendChild(b); });
     const c = document.createElement('button'); c.textContent = 'Cancel'; c.style.cssText = 'width:100%; margin-top:10px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px; cursor:pointer;'; c.onclick = () => done(-1); card.appendChild(c);
     m.appendChild(card); m.addEventListener('click', e => { if(e.target === m) done(-1); });
     document.body.appendChild(m);
@@ -2620,7 +2624,7 @@ function skipOccurrence(id){
 async function requestDeleteTask(id){
   const t = tasks.find(x => x.id === id); if(!t) return false;
   if(t.recurring){
-    const c = await askChoice('Delete a recurring task', '“' + t.name + '” repeats. What should happen?', ['Just this once (it comes back next time)', 'Delete it for good'], 1);
+    const c = await askChoice('Delete a recurring task', '“' + t.name + '” repeats. What should happen?', ['Just this once||it comes back next time', 'Delete for good||remove it from every day'], 1);
     if(c === -1) return false;
     if(c === 0){ skipOccurrence(id); return true; }
   }
@@ -2746,7 +2750,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
       timeConstraint: editTimeLimit === 'specific' ? (document.getElementById('edit-time-specific-input').value || null) : editTimeLimit, notBeforeTime: document.getElementById('edit-not-before-input').value || null };
     const changed = Object.keys(nowVals).filter(k => (t[k] || null) !== (nowVals[k] || null));
     if(changed.length){
-      const c = await askChoice('Change a recurring task', 'Apply these changes to “' + t.name + '”:', ['Just this once', 'Every time']);
+      const c = await askChoice('Change a recurring task', 'Apply these changes to “' + t.name + '”:', ['Just this once||only for today, then back to normal', 'Every time||change the task itself']);
       if(c === -1) return;
       if(c === 0){ onceSnap = Object.assign({}, t.once || {}); changed.forEach(k => { if(!(k in onceSnap)) onceSnap[k] = t[k] === undefined ? null : t[k]; }); }
     }
@@ -3140,7 +3144,7 @@ async function askRestOfRecurring(id){
   const t = tasks.find(x => x.id === id);
   if(!t || t.done || !t.recurring) return;
   const left = remMins(t), lower = PRIORITIES.slice(PRIORITIES.indexOf(t.priority) + 1);
-  const labels = ['Keep the rest as planned'].concat(lower.map(p => 'Lower it to ' + PRIORITY_LABELS[p])).concat(['Cancel the rest (that was enough)']);
+  const labels = ['Keep it||bring the rest back into this session'].concat(lower.map(p => 'Lower to ' + PRIORITY_LABELS[p] + '||do the rest later, at lower priority')).concat(['Cancel the rest||that was enough for this time']);
   const c = await askChoice(left + ' min of “' + t.name + '” still to do', 'This is for this time only. It repeats as normal next time.', labels, labels.length - 1);
   if(c < 0) return;
   if(c === 0){ rejoinWithBump(t); return; }
@@ -3201,7 +3205,7 @@ function pickToMoveOut(t, need){
       .sort((a, b) => PRIORITIES.indexOf(b.priority) - PRIORITIES.indexOf(a.priority));
     const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 860;
     const card = document.createElement('div'); card.className = 'modal-card';
-    card.innerHTML = '<h3>Move out to make room</h3><p class="mo-sub" style="color:var(--muted); font-size:0.85rem; margin-top:-6px;"></p><div class="mo-list" style="max-height:40vh; overflow-y:auto;"></div><button type="button" class="add-btn mo-go" style="width:100%; margin-top:10px;"></button><button type="button" class="mo-cancel" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
+    card.innerHTML = '<h3>Move out to make room</h3><p class="mo-sub" style="color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;"></p><div class="mo-list" style="max-height:40vh; overflow-y:auto;"></div><button type="button" class="add-btn mo-go" style="width:100%; margin-top:10px;"></button><button type="button" class="mo-cancel" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
     m.appendChild(card); document.body.appendChild(m);
     const picked = new Set(), list = card.querySelector('.mo-list'), go = card.querySelector('.mo-go'), sub = card.querySelector('.mo-sub');
     const upd = () => { const f = items.filter(x => picked.has(x.id)).reduce((n, x) => n + runMins(x), 0); sub.textContent = '“' + t.name + '” needs ' + need + ' min. Freed so far: ' + f + ' min.'; go.textContent = picked.size ? 'Move out ' + picked.size + (picked.size === 1 ? ' task' : ' tasks') : 'Pick at least one'; go.disabled = !picked.size; };
@@ -3229,9 +3233,9 @@ async function rejoinWithBump(t){
   const plan = need => { const r = take(need); return { out: r.out, short: Math.max(0, need - r.freed) }; };
   const desc = (need, p) => (p.out.length ? 'moves out ' + p.out.map(x => x.name).join(', ') : 'nothing moved out') + (p.short > 0 ? '; session ' + p.short + ' min longer' : '');
   const pAll = plan(whole), pBit = plan(bit);
-  const opts = [['all', 'All ' + whole + ' min (' + desc(whole, pAll) + ')']];
-  if(bit < whole && isSplit(t)) opts.push(['bit', 'Next ' + bit + ' min only (' + desc(bit, pBit) + '), the rest later']);
-  opts.push(['pick', 'Choose what to move out'], ['later', 'Save the rest for later']);
+  const opts = [['all', 'All ' + whole + ' min||' + desc(whole, pAll)]];
+  if(bit < whole && isSplit(t)) opts.push(['bit', 'Next ' + bit + ' min only||' + desc(bit, pBit) + '; the rest later']);
+  opts.push(['pick', 'Choose||pick which tasks to move out'], ['later', 'Save for later||leave the rest out of this session']);
   const ci = await askChoice(whole + ' min of “' + t.name + '” still to do', 'How much should come back into this session?', opts.map(o => o[1]), opts.length - 1);
   const c = ci < 0 ? 'cancel' : opts[ci][0];
   if(c === 'cancel' || c === 'later') return;
@@ -3260,8 +3264,8 @@ async function makeRoomAfterEdit(t, need){
   const out = []; let freed = 0; for(const x of cands){ if(freed >= need) break; out.push(x); freed += runMins(x); }
   const short = Math.max(0, need - freed);
   const opts = [];
-  if(out.length) opts.push(['move', 'Move out ' + out.map(x => x.name).join(', ') + ' (' + freed + ' min)' + (short ? '; session ' + short + ' min longer' : '')]);
-  opts.push(['keep', 'Keep everything (session ' + need + ' min longer)'], ['pick', 'Choose what to move out']);
+  if(out.length) opts.push(['move', 'Move out||' + out.map(x => x.name).join(', ') + ' (' + freed + ' min)' + (short ? '; session ' + short + ' min longer' : '')]);
+  opts.push(['keep', 'Keep everything||the session gets ' + need + ' min longer'], ['pick', 'Choose||pick which tasks to move out']);
   const ci = await askChoice('“' + t.name + '” now takes ' + need + ' min more', 'Make room in this session?', opts.map(o => o[1]), -1);
   if(ci < 0) return;
   let chosen = [];
@@ -3341,7 +3345,7 @@ async function needsLongerCurrent(){
   const ai = await askChoice('“' + t.name + '” needs longer', 'How much more time does it need in total?', amts.map(m => '＋' + m + ' min'), -1);
   if(ai < 0) return;
   const add = amts[ai];
-  const wi = await askChoice('When do you want the extra ' + add + ' min?', 'Either way the task is now ' + (t.mins + add) + ' min long' + (t.recurring ? ', just this time. It goes back to ' + t.mins + ' next time.' : '.'), ['Keep going now (extend the timer)', 'Later: bank what I\'ve done, plan the rest another time'], -1);
+  const wi = await askChoice('When do you want the extra ' + add + ' min?', 'Either way the task is now ' + (t.mins + add) + ' min long' + (t.recurring ? ', just this time. It goes back to ' + t.mins + ' next time.' : '.'), ['Extend||keep going now and lengthen the timer', 'Later||bank what I\'ve done and plan the rest another time'], -1);
   if(wi < 0) return;
   if(t.recurring){ t.once = Object.assign({}, t.once || {}); if(!('mins' in t.once)) t.once.mins = t.mins; t.partialOn = todayStr(); } /* recurring: this time only, it goes back to its normal length next time */
   if(wi === 0){
@@ -3400,7 +3404,7 @@ function openRotatePicker(){
   const picked = new Set(editing ? rotatePool().map(i => tasks[i].id) : (cur && !cur.microGoal ? [cur.id] : []));
   const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 850;
   const card = document.createElement('div'); card.className = 'modal-card';
-  card.innerHTML = '<h3>🔀 ' + (editing ? 'Edit your rotation' : 'Rotate between tasks') + '</h3><p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">' + (editing ? 'Tick to add a task, untick to take one out. Anything you take out goes back into the session.' : 'Pick 2 or more.') + ' Skip will flip between just these, and you can bank time on each. ' + (editing ? '' : ' Turn it off and whatever is left goes back into the session.') + '</p><input type="text" placeholder="🔍 Search" autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:8px; font-size:16px;"><div class="rot-list" style="max-height:38vh; overflow-y:auto;"></div><button type="button" class="add-btn rot-go" style="width:100%; margin-top:10px;"></button>' + (editing ? '<button type="button" class="rot-off" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Turn rotation off</button>' : '') + '<button type="button" class="rot-cancel" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
+  card.innerHTML = '<h3>🔀 ' + (editing ? 'Edit your rotation' : 'Rotate between tasks') + '</h3><p style="color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;">' + (editing ? 'Tick to add a task, untick to take one out. Anything you take out goes back into the session.' : 'Pick 2 or more.') + ' Skip will flip between just these, and you can bank time on each. ' + (editing ? '' : ' Turn it off and whatever is left goes back into the session.') + '</p><input type="text" placeholder="🔍 Search" autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:8px; font-size:16px;"><div class="rot-list" style="max-height:38vh; overflow-y:auto;"></div><button type="button" class="add-btn rot-go" style="width:100%; margin-top:10px;"></button>' + (editing ? '<button type="button" class="rot-off" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Turn rotation off</button>' : '') + '<button type="button" class="rot-cancel" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
   m.appendChild(card); document.body.appendChild(m);
   const list = card.querySelector('.rot-list'), go = card.querySelector('.rot-go'), q = card.querySelector('input');
   const draw = () => {
@@ -3763,7 +3767,9 @@ function refreshTimerDisplays(){
   const nextIdx = findNextIndex(currentIndex + 1);
   { const sessIds = sessionTaskIds || tasks.map(x => x.id);
     const restMins = tasks.filter(x => sessIds.includes(x.id) && !x.done && !x.microGoal && x.id !== t.id && !sessionPartial.includes(x.id) && !sessionSkipped.some(k => k.id === x.id)).reduce((m, x) => m + runMins(x), 0);
-    document.getElementById('session-remaining').textContent = fmtLong((secondsLeft || 0) + restMins * 60); }
+    const sessSecs = sessionRemainingSecs(); /* same maths everywhere: snoozed and moved-out tasks don't count */
+    document.getElementById('session-remaining').textContent = fmtLong(sessSecs);
+    { const fb = document.getElementById('session-finish-by'); if(fb){ const end = new Date(Date.now() + sessSecs * 1000); fb.textContent = timerState === 'paused' ? 'Paused: finish time moves while paused' : 'Finishing at ' + clockLabel(end.getTime()); } } }
   { const un = document.getElementById('up-next');
     if(nextIdx === -1){ un.innerHTML = '<div class="sp-next-label">Last task 🎯</div>'; }
     else { un.innerHTML = '<div class="sp-next-label">Up next</div><div class="sp-next-name"></div><div class="sp-next-time">' + formatTime(runMins(tasks[nextIdx]) * 60) + '</div>'; un.querySelector('.sp-next-name').textContent = tasks[nextIdx].name; } }
@@ -4031,7 +4037,7 @@ function openReviewModal(budget){
       box.appendChild(more);
       const sizes = [5, 10, 15, 20, 30].filter(m => m < cand.mins);
       const openOpts = async () => {
-        const labels = sizes.map(m => '✂️ Do it in ' + m + '-min bits').concat(['🤫 Hide this suggestion for today', '🗓 Hide it for a week', '🚫 Never suggest this for this task']);
+        const labels = sizes.map(m => 'Do it in ' + m + '-min bits||✂️ the suggestion becomes ' + m + '-minute pieces').concat(['Hide for today||stop suggesting it until tomorrow', 'Hide for a week||no suggestion for 7 days', 'Never suggest||stop suggesting this for this task']);
         const i = await askChoice('“' + cand.name + '”', 'Pick a bit size, or just hide the suggestion. The task itself stays as it is.', labels);
         if(i < 0) return;
         if(i < sizes.length) return useChunk(sizes[i]);
@@ -4425,7 +4431,7 @@ function askCustomSnooze(name){
   return new Promise(resolve => {
     const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 870;
     const card = document.createElement('div'); card.className = 'modal-card';
-    card.innerHTML = '<h3></h3><p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">Snooze for how long?</p><div style="display:flex; gap:8px;"><select class="cs-n" style="flex:1; padding:10px; font-size:1rem;"></select><select class="cs-u" style="flex:1; padding:10px; font-size:1rem;"><option value="h">hours</option><option value="d" selected>days</option></select></div><button type="button" class="add-btn cs-go" style="width:100%; margin-top:12px;"></button><button type="button" class="cs-x" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
+    card.innerHTML = '<h3></h3><p style="color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;">Snooze for how long?</p><div style="display:flex; gap:8px;"><select class="cs-n" style="flex:1; padding:10px; font-size:1rem;"></select><select class="cs-u" style="flex:1; padding:10px; font-size:1rem;"><option value="h">hours</option><option value="d" selected>days</option></select></div><button type="button" class="add-btn cs-go" style="width:100%; margin-top:12px;"></button><button type="button" class="cs-x" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
     card.querySelector('h3').textContent = 'Snooze “' + name + '”';
     m.appendChild(card); document.body.appendChild(m);
     const nSel = card.querySelector('.cs-n'), uSel = card.querySelector('.cs-u'), go = card.querySelector('.cs-go');
@@ -4442,7 +4448,7 @@ async function snoozeFromReview(id){
   const t = tasks.find(x => x.id === id); if(!t) return;
   const now = Date.now(), h1 = now + 3600000, h5 = now + 5 * 3600000;
   const lab = ms => clockLabel(ms) + (new Date(ms).toDateString() !== new Date().toDateString() ? ' tomorrow' : '');
-  const i = await askChoice('Snooze “' + t.name + '”', 'It will come back after:', ['1 hour (' + lab(h1) + ')', '5 hours (' + lab(h5) + ')', 'Tomorrow', '⏱ Longer… (pick hours or days)'], -1);
+  const i = await askChoice('Snooze “' + t.name + '”', 'It will come back after:', ['1 hour||back at ' + lab(h1), '5 hours||back at ' + lab(h5), 'Tomorrow||back on tomorrow’s list', 'Longer…||pick any number of hours or days'], -1);
   if(i < 0) return;
   let custom = null;
   if(i === 3){ custom = await askCustomSnooze(t.name); if(!custom) return; }
