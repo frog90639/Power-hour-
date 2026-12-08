@@ -1971,6 +1971,8 @@ function checkMorningQuestions(){
       if(a === 'mustdo' && !t.mustDo){ Object.assign(o(), { mustdo: true, prevMust: false }); t.mustDo = true; }
       if(a === 'skip'){ const d = new Date(); d.setDate(d.getDate() + 1); t.scheduledDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); t.scheduleArrived = false; }
       finish();
+      const msg = { normal: 'No change', first: '🥇 Will be done first today', urgent: '⚡ Treated as P1 today', mustdo: '❗ Must-do today', last: 'Will be done last today', skip: '😴 Snoozed to tomorrow' }[a];
+      if(msg) setTimeout(() => showToast(msg + ': ' + t.name), 300);
     };
     box.appendChild(btn);
   });
@@ -4138,7 +4140,7 @@ function pickTasksForBudget(pendingOrig, budget){
     claimed.add(t.id); rleft -= sz(t);
   }
   // tasks you've moved up on the plan screen get their place first, whatever their priority
-  pendingOrig.filter(t => t.wantSoon && !claimed.has(t.id)).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).forEach(t => {
+  pendingOrig.filter(t => (t.wantSoon || (t.oneOff && t.oneOff.day === todayStr() && (t.oneOff.pin === 'first' || t.oneOff.urgent))) && !claimed.has(t.id)).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).forEach(t => {
     const pre = getPrereq(t);
     if((pre && !pre.done && !claimed.has(pre.id)) || sz(t) > rleft) return;
     claimed.add(t.id); rleft -= sz(t);
@@ -4411,21 +4413,43 @@ function attachReviewSwipe(row, id){
     row.addEventListener('pointermove', mv); row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
   });
 }
+/* "how long?" picker: a number dropdown plus an hours/days dropdown. Resolves { n, unit } or null */
+function askCustomSnooze(name){
+  return new Promise(resolve => {
+    const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 870;
+    const card = document.createElement('div'); card.className = 'modal-card';
+    card.innerHTML = '<h3></h3><p style="color:var(--muted); font-size:0.85rem; margin-top:-6px;">Snooze for how long?</p><div style="display:flex; gap:8px;"><select class="cs-n" style="flex:1; padding:10px; font-size:1rem;"></select><select class="cs-u" style="flex:1; padding:10px; font-size:1rem;"><option value="h">hours</option><option value="d" selected>days</option></select></div><button type="button" class="add-btn cs-go" style="width:100%; margin-top:12px;"></button><button type="button" class="cs-x" style="width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px;">Cancel</button>';
+    card.querySelector('h3').textContent = 'Snooze “' + name + '”';
+    m.appendChild(card); document.body.appendChild(m);
+    const nSel = card.querySelector('.cs-n'), uSel = card.querySelector('.cs-u'), go = card.querySelector('.cs-go');
+    const fill = () => { const max = uSel.value === 'h' ? 48 : 60, keep = parseInt(nSel.value) || (uSel.value === 'h' ? 2 : 3); nSel.innerHTML = ''; for(let i = 1; i <= max; i++){ const o = document.createElement('option'); o.value = i; o.textContent = i; nSel.appendChild(o); } nSel.value = Math.min(keep, max); upd(); };
+    const upd = () => { const n = parseInt(nSel.value), u = uSel.value, when = new Date(u === 'h' ? Date.now() + n * 3600000 : Date.now() + n * 86400000); go.textContent = 'Snooze until ' + (u === 'h' ? clockLabel(when.getTime()) + (when.toDateString() !== new Date().toDateString() ? ' ' + when.toLocaleDateString(undefined, { weekday: 'short' }) : '') : when.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })); };
+    uSel.onchange = fill; nSel.onchange = upd; fill();
+    const done = v => { m.remove(); resolve(v); };
+    go.onclick = () => done({ n: parseInt(nSel.value), unit: uSel.value });
+    card.querySelector('.cs-x').onclick = () => done(null);
+    m.addEventListener('click', e => { if(e.target === m) done(null); });
+  });
+}
 async function snoozeFromReview(id){
   const t = tasks.find(x => x.id === id); if(!t) return;
   const now = Date.now(), h1 = now + 3600000, h5 = now + 5 * 3600000;
   const lab = ms => clockLabel(ms) + (new Date(ms).toDateString() !== new Date().toDateString() ? ' tomorrow' : '');
-  const i = await askChoice('Snooze “' + t.name + '”', 'It will come back after:', ['1 hour (' + lab(h1) + ')', '5 hours (' + lab(h5) + ')', 'Tomorrow'], -1);
+  const i = await askChoice('Snooze “' + t.name + '”', 'It will come back after:', ['1 hour (' + lab(h1) + ')', '5 hours (' + lab(h5) + ')', 'Tomorrow', '⏱ Longer… (pick hours or days)'], -1);
   if(i < 0) return;
+  let custom = null;
+  if(i === 3){ custom = await askCustomSnooze(t.name); if(!custom) return; }
   const prev = { scheduledDate: t.scheduledDate || null, scheduleArrived: t.scheduleArrived, snoozeUntil: t.snoozeUntil || null };
-  if(i === 2){ const d = new Date(); d.setDate(d.getDate() + 1); t.scheduledDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); t.scheduleArrived = false; t.snoozeUntil = null; }
+  if(i === 3 && custom.unit === 'h'){ t.snoozeUntil = now + custom.n * 3600000; }
+  else if(i === 3){ const d = new Date(); d.setDate(d.getDate() + custom.n); t.scheduledDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); t.scheduleArrived = false; t.snoozeUntil = null; }
+  else if(i === 2){ const d = new Date(); d.setDate(d.getDate() + 1); t.scheduledDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); t.scheduleArrived = false; t.snoozeUntil = null; }
   else t.snoozeUntil = i === 0 ? h1 : h5;
   save(); render();
   const live = !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
   const wasCurrent = live && tasks[currentIndex] && tasks[currentIndex].id === id;
   if(wasCurrent) advanceAfterCurrent(); else if(live){ persistSession(); refreshTimerDisplays(); }
   refreshReviewList(id, true);
-  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow'][i] + ': ' + t.name + '.' + backfillNote(), 'Undo', () => { Object.assign(t, prev); save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
+  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow', custom ? (custom.unit === 'h' ? 'until ' + lab(now + custom.n * 3600000) : 'for ' + custom.n + (custom.n === 1 ? ' day' : ' days')) : ''][i] + ': ' + t.name + '.' + backfillNote(), 'Undo', () => { Object.assign(t, prev); save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
     if(planOpen() && !reviewPending.some(x => x.id === t.id)) reviewPending.push(t); refreshReviewList(); });
 }
 function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden'); }
@@ -5387,7 +5411,7 @@ function shiftScheduleDate(id, dir){ // dir: -1 = earlier/up, +1 = later/down
 const GESTURE_ACTIONS = {
   complete: { label: '✓ Complete', run: (id) => boardMarkDone(id) },
   delete: { label: '🗑 Delete', run: (id) => { requestDeleteTask(id); } },
-  snooze: { label: '📆 Snooze', run: (id) => snoozeTask(id) },
+  snooze: { label: '📆 Snooze', run: (id) => snoozeFromReview(id) },
   priorityUp: { label: '⬆ Priority up', run: (id) => bumpPriority(id, -1) },
 };
 
