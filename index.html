@@ -242,7 +242,8 @@
     border:1px solid var(--accent); border-radius:14px; padding:12px 16px; display:flex;
     align-items:center; justify-content:space-between; gap:10px; z-index:400; box-shadow:0 6px 20px rgba(0,0,0,0.4);
   }
-  .undo-toast span{font-size:0.88rem; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .undo-toast span{font-size:0.92rem; line-height:1.4; flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere; max-height:38vh; overflow-y:auto;}
+  .undo-toast .toast-x{background:none; color:var(--muted); padding:6px 8px; font-size:1rem; font-weight:400;}
   .undo-toast button{
     flex-shrink:0; background:var(--accent); color:#0f1115; border:none; padding:8px 16px;
     border-radius:8px; font-weight:700; font-size:0.85rem; cursor:pointer;
@@ -3823,7 +3824,7 @@ function refreshTimerDisplays(){
     const restMins = tasks.filter(x => sessIds.includes(x.id) && !x.done && !x.microGoal && x.id !== t.id && !sessionPartial.includes(x.id) && !sessionSkipped.some(k => k.id === x.id)).reduce((m, x) => m + runMins(x), 0);
     const sessSecs = sessionRemainingSecs(); /* same maths everywhere: snoozed and moved-out tasks don't count */
     document.getElementById('session-remaining').textContent = fmtLong(sessSecs);
-    { const fb = document.getElementById('session-finish-by'); if(fb){ const end = new Date(Date.now() + sessSecs * 1000); fb.textContent = timerState === 'paused' ? 'Paused: finish time moves while paused' : 'Finishing at ' + clockLabel(end.getTime()); } } }
+    { const fb = document.getElementById('session-finish-by'); if(fb){ const end = new Date(Date.now() + sessSecs * 1000); fb.textContent = timerState === 'paused' ? 'Paused' : 'Finishing at ' + clockLabel(end.getTime()); } } }
   { const un = document.getElementById('up-next');
     if(nextIdx === -1){ un.innerHTML = '<div class="sp-next-label">Last task 🎯</div>'; }
     else { un.innerHTML = '<div class="sp-next-label">Up next</div><div class="sp-next-name"></div><div class="sp-next-time">' + formatTime(runMins(tasks[nextIdx]) * 60) + '</div>'; un.querySelector('.sp-next-name').textContent = tasks[nextIdx].name; } }
@@ -5576,7 +5577,13 @@ function showToast(message, actionLabel, actionFn, bodyFn){
   }
   document.getElementById('undo-toast').classList.remove('hidden');
   clearTimeout(appToastTimer);
-  appToastTimer = setTimeout(() => { document.getElementById('undo-toast').classList.add('hidden'); }, 4500);
+  /* long messages stay longer (about 1 s per 14 characters, 6 to 20 s), and touching the toast holds it open */
+  const toastEl = document.getElementById('undo-toast'), ms = Math.min(20000, Math.max(6000, 3500 + message.length * 70) + (actionLabel ? 1500 : 0));
+  let xb = toastEl.querySelector('.toast-x');
+  if(!xb){ xb = document.createElement('button'); xb.type = 'button'; xb.className = 'toast-x'; xb.textContent = '✕'; xb.setAttribute('aria-label', 'Dismiss'); xb.onclick = () => { clearTimeout(appToastTimer); toastEl.classList.add('hidden'); }; toastEl.appendChild(xb); }
+  const arm = t => { clearTimeout(appToastTimer); appToastTimer = setTimeout(() => toastEl.classList.add('hidden'), t); };
+  toastEl.onpointerdown = () => clearTimeout(appToastTimer); toastEl.onpointerup = toastEl.onpointercancel = () => arm(4000);
+  arm(ms);
 }
 
 /* ---------- configurable gestures: swipe left/right, long-press + vertical drag ---------- */
