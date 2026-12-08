@@ -2769,6 +2769,7 @@ document.getElementById('edit-cancel-btn').onclick = () => {
     editOpenedFromReview = false; keepPickSeed = true;
     openReviewModal(reviewBudget);
   }
+  if(editOpenedFromQF){ editOpenedFromQF = false; qfReopen(); }
 };
 document.getElementById('edit-save-btn').onclick = async () => {
   const t = tasks.find(t => t.id === editTaskId);
@@ -2844,6 +2845,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
     editOpenedFromReview = false; keepPickSeed = true;
     openReviewModal(reviewBudget); // re-filters and re-runs the picker, so a priority/date/tag change is reflected immediately
   }
+  if(editOpenedFromQF){ editOpenedFromQF = false; qfReopen(); }
 };
 
 /* ---------- timer ---------- */
@@ -4316,7 +4318,7 @@ function pickCore(pending, budget, claimed){
   return selected;
 }
 
-let editOpenedFromReview = false;
+let editOpenedFromReview = false, editOpenedFromQF = false;
 const MUSTDO_NAG_MESSAGES = [
   "You've been putting this off — are you sure you can't do this?",
   "This one's waited long enough. Really can't tackle it now?",
@@ -4532,7 +4534,8 @@ async function snoozeFromReview(id){
   showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow', custom ? (custom.unit === 'h' ? 'until ' + lab(now + custom.n * 3600000) : 'for ' + custom.n + (custom.n === 1 ? ' day' : ' days')) : ''][i] + ': ' + t.name + '.' + backfillNote() + (liveAdded.length ? ' ➕ Added to your session: ' + liveAdded.map(x => x.name + ' (' + runMins(x) + ' min)').join(', ') : ''), 'Undo', () => { Object.assign(t, prev); if(liveSnap){ sessionTaskIds = liveSnap.ids; sessionPlan = liveSnap.plan; } save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
     if(planOpen() && !reviewPending.some(x => x.id === t.id)) reviewPending.push(t); refreshReviewList(); });
 }
-function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden'); }
+function qfOpen(){ return !document.getElementById('qf-modal').classList.contains('hidden'); }
+function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden') || qfOpen(); }
 /* redraw the plan list after a task changed, keeping what's ticked; dropId removes a task from it */
 const reviewManual = new Map(); /* id -> true/false: ticks the person set by hand in the plan, which stick */
 let backfillAdded = []; /* tasks the last backfill pulled into the plan, so the person can be told clearly */
@@ -4540,6 +4543,7 @@ function backfillNote(){ const a = backfillAdded; backfillAdded = []; return a.l
 function refreshReviewList(dropId, backfill){
   backfillAdded = [];
   if(!planOpen()) return;
+  if(qfOpen()){ qfItems = qfEligible(qfBudget); renderQuickFire(); return; } /* quick fire keeps its own list: rebuild it, your hand-set ticks stay */
   const sel = new Set([...document.querySelectorAll('#review-list input:checked')].flatMap(cb => cb.dataset.group ? cb.dataset.group.split(',') : [cb.dataset.id]));
   const wasTicked = !!dropId && sel.has(dropId);
   if(dropId){ sel.delete(dropId); reviewPending = reviewPending.filter(x => x.id !== dropId); }
@@ -4569,7 +4573,7 @@ async function openTaskMenu(id, fromPlan){
   if(!t.done) add('✅ Complete', () => { boardMarkDone(id); refreshReviewList(id, true); });
   if(t.done) add('➕ Needs more time', () => addMoreOf(t));
   add('😴 Snooze', () => snoozeFromReview(id));
-  add('✏️ Edit', () => { if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
+  add('✏️ Edit', () => { if(fromPlan && qfOpen()){ editOpenedFromQF = true; document.getElementById('qf-modal').classList.add('hidden'); } else if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
   add('🎚 Priority', async () => { const k = await askChoice('Priority for “' + t.name + '”', 'Currently ' + PRIORITY_LABELS[t.priority], PRIORITIES.map(p => PRIORITY_LABELS[p]), -1); if(k >= 0){ setPriorityDirect(id, k); refreshReviewList(); } });
   if(!t.done) add(t.wantSoon ? '↩︎ Stop moving to the front' : '⏫ Do it first next session', () => { t.wantSoon = !t.wantSoon; save(); render(); refreshReviewList(); showToast(t.wantSoon ? '⏫ Will be planned first: ' + t.name : 'Back to normal order: ' + t.name); });
   if(features.intentions && !t.done) add('⭐ Make it my star task', () => { const d = new Date(); d.setDate(d.getDate() + 1); const tomorrow = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); star = { day: (star && star.day > todayStr()) ? star.day : todayStr(), id: t.id, name: t.name }; saveStar(); render(); showToast('⭐ Star task: ' + t.name); });
@@ -4725,6 +4729,7 @@ document.getElementById('review-start-btn').onclick = () => {
 };
 
 /* ---------- ⚡ quick fire ---------- */
+let qfLaterOpen = false, qfInelOpen = false;
 let quickRatio = parseInt(localStorage.getItem('powerHourQuickRatio') || '50') || 50, qfBudget = 0, qfManual = new Map(), qfItems = [];
 const QF_MIN = 3, QF_SQUEEZE = { p1: 1, p2: 2, p3: 3, p4: 4, p5: 5 }; /* how hard each priority is squeezed: P1 least, P5 most */
 /* shrink the originals so the allotted times add up to exactly the window; weighted by priority, 3-min floor */
@@ -4768,8 +4773,10 @@ function qfEligible(budget){
   return pending.map((t, i) => ({ t, i })).sort((a, b) => (PRIORITIES.indexOf(a.t.priority) - PRIORITIES.indexOf(b.t.priority)) || (a.i - b.i)).map(x => ({ id: x.t.id, orig: Math.max(1, isSplit(x.t) ? chunkLen(x.t) : x.t.mins), pri: x.t.priority, t: x.t }));
 }
 function qfTicked(suggested){ return qfItems.filter(it => qfManual.has(it.id) ? qfManual.get(it.id) : suggested.has(it.id)); }
+/* back to the quick fire screen after an edit, keeping window and hand-set ticks */
+function qfReopen(){ qfItems = qfEligible(qfBudget); document.getElementById('qf-modal').classList.remove('hidden'); renderQuickFire(); }
 function openQuickFire(budget){
-  qfBudget = budget; qfManual = new Map(); qfItems = qfEligible(budget);
+  qfBudget = budget; qfManual = new Map(); qfItems = qfEligible(budget); qfLaterOpen = false; qfInelOpen = false;
   document.getElementById('qf-window').value = budget;
   const sel = document.getElementById('qf-ratio'); sel.innerHTML = '';
   [20, 30, 40, 50, 60, 70, 80, 100].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v + '% of usual time'; sel.appendChild(o); });
@@ -4785,14 +4792,34 @@ function renderQuickFire(){
   const w = document.getElementById('qf-warn');
   if(res.over){ w.textContent = 'Even at 3 minutes each these need ' + res.total + ' min. Untick a task or lengthen the window.'; w.style.display = ''; } else w.style.display = 'none';
   document.getElementById('qf-start-btn').disabled = !ticked.length;
-  if(!qfItems.length){ list.innerHTML = '<div class="empty">No open tasks to pick from.</div>'; return; }
-  qfItems.forEach(it => {
+  if(!qfItems.length){ list.innerHTML = '<div class="empty">No open tasks to pick from.</div>'; }
+  const addRow = (parent, it) => {
     const on = tickedIds.has(it.id), row = document.createElement('div'); row.className = 'review-item';
     const nm = it.t.name.replace(/</g, '&lt;');
-    row.innerHTML = '<input type="checkbox" ' + (on ? 'checked' : '') + '><span class="priority-badge" style="color:var(--' + it.pri + ')">' + PRIORITY_LABELS[it.pri] + '</span><span class="name">' + nm + (isSplit(it.t) ? ' ✂️' : '') + (qfManual.has(it.id) ? ' <span title="You chose this, so it stays" style="font-size:0.7rem;">🔒</span>' : '') + '</span><span class="mins">' + (on ? (res.alloc[it.id] !== it.orig ? it.orig + ' → ' + res.alloc[it.id] : it.orig) : it.orig) + ' min</span>';
+    row.innerHTML = '<input type="checkbox" ' + (on ? 'checked' : '') + '><span class="priority-badge" style="color:var(--' + it.pri + ')">' + PRIORITY_LABELS[it.pri] + '</span><span class="name">' + nm + (isSplit(it.t) ? ' ✂️' : '') + (qfManual.has(it.id) ? ' <span title="You chose this, so it stays" style="font-size:0.7rem;">🔒</span>' : '') + (on ? '' : '<div style="color:var(--muted); font-size:0.75rem; font-weight:400;">not ticked for this window</div>') + '</span>' + (isBeforeEarliestTime(it.t) ? '<span class="tag-badge" title="Comes up once its start time arrives">🌤 from ' + formatNotBeforeTime(it.t) + '</span>' : '') + '<span class="mins">' + (on ? (res.alloc[it.id] !== it.orig ? it.orig + ' → ' + res.alloc[it.id] : it.orig) : it.orig) + ' min</span>';
     row.querySelector('input').onchange = e => { qfManual.set(it.id, e.target.checked); renderQuickFire(); };
-    list.appendChild(row);
-  });
+    row.querySelector('.name').style.cursor = 'pointer';
+    tapOrDouble(row, 'input, button', e => { if(e && e.target.closest('.name')){ editOpenedFromQF = true; qfClose(); openEditModal(it.id); } }, () => openTaskMenu(it.id, true));
+    parent.appendChild(row);
+  };
+  const hdr = (text, open, onTog) => { const h = document.createElement('button'); h.type = 'button'; h.style.cssText = 'display:block; width:100%; text-align:left; background:none; border:none; border-top:1px solid var(--hairline); color:var(--muted); font-size:0.88rem; padding:14px 2px 8px; margin-top:12px; cursor:pointer;'; h.textContent = text; h.onclick = onTog; return h; };
+  qfItems.filter(it => tickedIds.has(it.id)).forEach(it => addRow(list, it));
+  const later = qfItems.filter(it => !tickedIds.has(it.id));
+  if(later.length){
+    const box = document.createElement('div'); box.style.display = qfLaterOpen ? '' : 'none';
+    const h = hdr('', false, () => { qfLaterOpen = !qfLaterOpen; box.style.display = qfLaterOpen ? '' : 'none'; h.textContent = '🌙 ' + later.length + ' saved for later ' + (qfLaterOpen ? '▴' : '(tap to see) ▾'); });
+    h.textContent = '🌙 ' + later.length + ' saved for later ' + (qfLaterOpen ? '▴' : '(tap to see) ▾');
+    list.appendChild(h); list.appendChild(box); later.forEach(it => addRow(box, it));
+  }
+  const inel = tasks.filter(t => !t.done && !t.microGoal && !qfItems.some(x => x.id === t.id));
+  if(inel.length){
+    const why = t => isScheduledForFuture(t) ? '📆 ' + (typeof snoozeLabel === 'function' && snoozeLabel(t) ? snoozeLabel(t) : 'scheduled for later') : isWrongTimeOfDay(t) ? '🕒 not the right time of day' : isBeforeEarliestTime(t) ? '🌤 not before ' + formatNotBeforeTime(t) : '🏷 outside your filter';
+    const box = document.createElement('div'); box.style.display = qfInelOpen ? '' : 'none';
+    const lab = () => '🙈 ' + inel.length + ' not eligible right now ' + (qfInelOpen ? '▴' : '(tap to see) ▾');
+    const h = hdr(lab(), false, () => { qfInelOpen = !qfInelOpen; box.style.display = qfInelOpen ? '' : 'none'; h.textContent = lab(); });
+    inel.forEach(t => { const r = document.createElement('div'); r.className = 'review-item'; r.style.opacity = '0.75'; r.innerHTML = '<span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span class="name"><span class="nm"></span><div style="color:var(--muted); font-size:0.75rem; font-weight:400;"></div></span><span class="mins">' + t.mins + ' min</span>'; r.querySelector('.nm').textContent = t.name; r.querySelector('.name div').textContent = why(t); box.appendChild(r); });
+    list.appendChild(h); list.appendChild(box);
+  }
 }
 document.getElementById('qf-window').onchange = e => { const v = parseInt(e.target.value); if(v > 0){ qfBudget = v; qfItems = qfEligible(v); renderQuickFire(); } };
 document.getElementById('qf-ratio').onchange = e => { quickRatio = parseInt(e.target.value) || 50; try{ localStorage.setItem('powerHourQuickRatio', String(quickRatio)); }catch(err){} renderQuickFire(); };
@@ -5966,6 +5993,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
   if(!(await requestDeleteTask(id))) return;
   editModal.classList.add('hidden'); editTaskId = null;
   if(editOpenedFromReview){ editOpenedFromReview = false; keepPickSeed = true; openReviewModal(reviewBudget); }
+  if(editOpenedFromQF){ editOpenedFromQF = false; qfReopen(); }
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
