@@ -4447,9 +4447,19 @@ async function snoozeFromReview(id){
   save(); render();
   const live = !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
   const wasCurrent = live && tasks[currentIndex] && tasks[currentIndex].id === id;
+  let liveAdded = [], liveSnap = null;
+  if(live && sessionTaskIds.includes(id)){ /* a live session: fill the freed time with the next best waiting tasks, and say which */
+    const freed = wasCurrent ? Math.max(1, Math.floor((secondsLeft || 0) / 60)) : runMins(t);
+    liveSnap = { ids: sessionTaskIds.slice(), plan: Object.assign({}, sessionPlan) };
+    const inSess = new Set(sessionTaskIds);
+    const pool = tasks.filter(x => !inSess.has(x.id) && x.id !== id && !x.done && !x.microGoal && !isScheduledForFuture(x) && !isWrongTimeOfDay(x) && !isBeforeEarliestTime(x) && !(x.snoozeUntil && x.snoozeUntil > Date.now()));
+    const picked = pool.length ? pickTasksForBudget(pool, freed) : new Set();
+    liveAdded = [...picked].map(pid => tasks.find(x => x.id === pid)).filter(Boolean);
+    liveAdded.forEach(x => { sessionTaskIds.push(x.id); if(isSplit(x)) sessionPlan[x.id] = Math.min(chunkLen(x), freed); });
+  }
   if(wasCurrent) advanceAfterCurrent(); else if(live){ persistSession(); refreshTimerDisplays(); }
   refreshReviewList(id, true);
-  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow', custom ? (custom.unit === 'h' ? 'until ' + lab(now + custom.n * 3600000) : 'for ' + custom.n + (custom.n === 1 ? ' day' : ' days')) : ''][i] + ': ' + t.name + '.' + backfillNote(), 'Undo', () => { Object.assign(t, prev); save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
+  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow', custom ? (custom.unit === 'h' ? 'until ' + lab(now + custom.n * 3600000) : 'for ' + custom.n + (custom.n === 1 ? ' day' : ' days')) : ''][i] + ': ' + t.name + '.' + backfillNote() + (liveAdded.length ? ' ➕ Added to your session: ' + liveAdded.map(x => x.name + ' (' + runMins(x) + ' min)').join(', ') : ''), 'Undo', () => { Object.assign(t, prev); if(liveSnap){ sessionTaskIds = liveSnap.ids; sessionPlan = liveSnap.plan; } save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
     if(planOpen() && !reviewPending.some(x => x.id === t.id)) reviewPending.push(t); refreshReviewList(); });
 }
 function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden'); }
