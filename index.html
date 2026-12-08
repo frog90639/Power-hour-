@@ -130,7 +130,12 @@
 
   .review-item{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--btn);}
   .review-item input[type=checkbox]{width:19px; height:19px; flex-shrink:0;}
-  .review-item .name{flex:1; font-size:0.9rem;}
+  .review-item .name{flex:1; font-size:0.95rem; line-height:1.3;}
+  .review-item .name-col{flex:1; min-width:0;}
+  .review-item .name-col .name{display:block;}
+  .review-item .chips-line{display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; align-items:center;}
+  .review-item .mins{white-space:nowrap; font-size:0.88rem; color:var(--muted); flex-shrink:0;}
+  .review-item .priority-badge{flex-shrink:0; min-width:1.6em;}
   #review-total{font-weight:600;}
 
   .add-btn{padding:12px 18px; border-radius:10px; border:none; background:var(--accent); color:#0f1115; font-weight:600; cursor:pointer; font-size:1rem;}
@@ -1495,10 +1500,11 @@
   <div class="modal-card" style="max-height:80vh; overflow-y:auto;">
     <div class="review-head" style="position:sticky; top:0; z-index:3; background:var(--card); padding:16px 0 8px;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0;">⏱ Your Power Hour</h3>
+        <h3 style="margin:0;">⏱ Your Power Hour <button id="review-rules-btn" type="button" aria-label="How this plan works" style="background:none; border:1px solid var(--muted); color:var(--muted); border-radius:50%; width:24px; height:24px; font-size:0.8rem; margin-left:6px; cursor:pointer; vertical-align:middle;">i</button></h3>
         <button id="review-x-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem;">✕</button>
       </div>
       <p id="review-total" style="font-size:0.85rem; margin:4px 0 10px; color:var(--muted);">0 of 0 min planned</p>
+      <div id="review-rules" class="hidden" style="font-size:0.84rem; line-height:1.45; background:var(--btn); border-radius:12px; padding:10px 14px; margin:0 0 10px; max-height:30vh; overflow-y:auto;"></div>
       <div class="modal-actions review-actions-top" style="margin:0;">
         <button id="review-cancel-btn" class="review-action-compact">Cancel</button>
         <button id="review-start-btn" class="review-action-compact review-action-compact-accent">▶ Start</button>
@@ -4603,7 +4609,7 @@ function tapOrDouble(el, ignore, single, double){
 }
 let reviewLeftOpen = false;
 function renderReviewList(pending, selectedIds){
-  reviewPending = pending;
+  reviewPending = pending; document.getElementById('review-rules').classList.add('hidden');
   const list = document.getElementById('review-list');
   list.innerHTML = '';
   if(pending.length === 0){
@@ -4644,10 +4650,9 @@ function renderReviewList(pending, selectedIds){
       row.innerHTML = `
         <input type="checkbox" data-id="${t.id}" ${isIn ? 'checked' : ''}>
         <span class="priority-badge" style="color:var(--${t.priority})">${PRIORITY_LABELS[t.priority]}</span>
-        <span class="name review-edit-trigger" data-id="${t.id}" style="cursor:pointer;">${t.name}${isSplit(t) ? ' ✂️' : ''}
+        <span class="name-col"><span class="name review-edit-trigger" data-id="${t.id}" style="cursor:pointer;">${t.name}${isSplit(t) ? ' ✂️' : ''}
           ${isIn ? '' : '<div style="color:var(--muted); font-size:0.75rem; font-weight:400;">' + reasonFor(t) + '</div>'}</span>
-        ${isIn ? chips(t) : ''}
-        ${t.tag ? `<span class="tag-badge">${TAG_ICONS[t.tag]}</span>` : ''}${t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''}
+        ${(() => { const c = (isIn ? chips(t) : '') + (t.tag ? `<span class="tag-badge">${TAG_ICONS[t.tag]}</span>` : '') + (t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''); return c ? '<span class="chips-line">' + c + '</span>' : ''; })()}</span>
         <span class="mins">${planMins(t)} min</span>
         <span class="drag-handle" ${features.planMove ? '' : 'hidden'} aria-hidden="true" style="cursor:grab; color:var(--muted); padding:0 4px; user-select:none;">⠿</span>
       `;
@@ -4706,6 +4711,24 @@ function renderReviewList(pending, selectedIds){
   });
 }
 
+/* the rules that apply to what's in this plan right now, shown from the (i) button */
+function buildPlanRules(){
+  const ids = [...document.querySelectorAll('#review-list input:checked')].flatMap(cb => cb.dataset.group ? cb.dataset.group.split(',') : [cb.dataset.id]);
+  const ts = ids.map(id => tasks.find(x => x.id === id)).filter(Boolean), any = f => ts.some(f);
+  const r = ['<b>Order:</b> highest priority first. The plan fills your time from the top.'];
+  if(any(isMorningNow)) r.push('<b>🌅 Morning tasks</b> run before everything else.');
+  if(any(isRoutineMember)) r.push('<b>🔁 Routine tasks</b> run before everything else, whatever their priority, in routine order.');
+  if(any(t => t.pin === 'first' || t.wantSoon)) r.push('<b>⏫ Do-first and moved-up tasks</b> jump the queue.');
+  if(any(t => t.mustDo)) r.push('<b>must do</b> tasks get a big boost when the plan is chosen.');
+  if(any(t => t.timeConstraint && isUrgentSlot(t))) r.push('<b>⏰ Tasks with a closing time slot</b> come next, soonest first.');
+  if(any(t => sessionTimedIds.includes(t.id) || isBeforeEarliestTime(t))) r.push('<b>🌤 Tasks with a start time</b> come up once that time arrives.');
+  if(any(t => getPrereq(t))) r.push('<b>⏳ Tasks waiting on another</b> stay behind it.');
+  if(any(isSplit)) r.push('<b>✂️ Split tasks</b> are planned one bit at a time.');
+  if(any(t => t.pin === 'last')) r.push('<b>Do-last tasks</b> only come up when nothing else is left.');
+  r.push('<b>Your own ticks</b> stick. Double-tap a task for its menu.');
+  return r.map(x => '<div style="margin:3px 0;">' + x + '</div>').join('');
+}
+document.getElementById('review-rules-btn').onclick = () => { const p = document.getElementById('review-rules'); if(p.classList.contains('hidden')){ p.innerHTML = buildPlanRules(); p.classList.remove('hidden'); } else p.classList.add('hidden'); };
 function updateReviewTotal(){
   const checked = [...document.querySelectorAll('#review-list input:checked')];
   const total = checked.flatMap(cb => cb.dataset.group ? cb.dataset.group.split(',') : [cb.dataset.id]).reduce((sum, id) => {
