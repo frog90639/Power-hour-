@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-07 -->
+<!-- Power Hour · build 2026-12-09 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1490,7 +1490,7 @@
         <input type="date" id="dp-date" style="padding:7px; font-size:0.9rem; flex:1; min-width:130px;">
       </div>
       <div style="display:flex; gap:6px; align-items:center; font-size:0.85rem; color:var(--muted); margin-bottom:6px;">
-        <span>Day runs</span><input type="time" id="dp-from" step="1800" style="padding:6px;"><span>to</span><input type="time" id="dp-to" step="1800" style="padding:6px;">
+        <span>☀️ Wake up</span><input type="time" id="dp-from" step="900" style="padding:6px;"><span>🌙 Bed time</span><input type="time" id="dp-to" step="900" style="padding:6px;">
       </div>
       <div id="dp-summary" style="font-size:0.88rem; margin:2px 0;"></div>
       <div id="dp-warn" style="font-size:0.8rem; color:var(--danger); margin:2px 0 4px;"></div>
@@ -4834,10 +4834,10 @@ function dpRender(scrollTo){
     const t = b.type === 'task' ? tasks.find(x => x.id === b.taskId) : null, el = document.createElement('div'); el.className = 'dp-block';
     const n = b.__n || 1, w = (100 - 0) / n, top = (b.start - start) / 30 * DP_ROW, h = Math.max(DP_MINV, b.mins) / 30 * DP_ROW - 2, short = b.mins < 30;
     const col = b.type === 'task' && t ? 'var(--' + t.priority + ')' : (b.type === 'break' ? '#3DDC97' : 'var(--muted)');
-    el.style.cssText = 'position:absolute; left:calc(58px + (100% - 58px) * ' + (cols[b.id] / n) + '); width:calc((100% - 58px) / ' + n + ' - 3px); top:' + top + 'px; height:' + h + 'px; background:var(--btn); border-left:4px solid ' + col + '; border-radius:8px; padding:3px 7px; overflow:hidden; font-size:0.82rem; line-height:1.25; cursor:pointer; box-sizing:border-box;' + (over.has(b.id) ? ' outline:2px solid var(--danger);' : '') + (t && t.done && !t.recurring ? ' opacity:.55;' : '');
+    const bad = dpCheck(b, d); el.style.cssText = 'position:absolute; left:calc(58px + (100% - 58px) * ' + (cols[b.id] / n) + '); width:calc((100% - 58px) / ' + n + ' - 3px); top:' + top + 'px; height:' + h + 'px; background:var(--btn); border-left:4px solid ' + col + '; border-radius:8px; padding:3px 7px; overflow:hidden; font-size:0.82rem; line-height:1.25; cursor:pointer; box-sizing:border-box;' + (over.has(b.id) ? ' outline:2px solid var(--danger);' : (bad.length ? ' outline:2px solid #F5A623;' : '')) + (t && t.done && !t.recurring ? ' opacity:.55;' : '');
     const name = b.type === 'task' ? (t ? t.name : '(deleted task)') : (b.type === 'break' ? '☕ ' + (b.label || 'Break') : '📌 ' + (b.label || 'Fixed'));
     el.innerHTML = short ? '<b style="font-size:0.8rem;"></b> <span style="color:var(--muted); font-size:0.7rem;">' + mLabel(b.start) + ' · ' + durLabel(b.mins) + '</span>' : '<b></b><div style="color:var(--muted); font-size:0.72rem;">' + mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · ' + durLabel(b.mins) + '</div>'; if(short) el.style.whiteSpace = 'nowrap'; if(short) el.style.padding = '2px 7px';
-    el.querySelector('b').textContent = (t && t.done && !t.recurring ? '✓ ' : '') + name;
+    el.querySelector('b').textContent = (bad.length ? '⚠️ ' : '') + (t && t.done && !t.recurring ? '✓ ' : '') + name;
     el.onclick = ev => { ev.stopPropagation(); dpBlockSheet(b.id); };
     grid.appendChild(el);
   });
@@ -4849,7 +4849,8 @@ function dpRender(scrollTo){
   const must = un.filter(t => t.mustDo || t.priority === 'p1' || (t.dueDate && t.dueDate <= d));
   if(must.length) w.push('⚠️ ' + must.length + ' important task' + (must.length > 1 ? 's' : '') + ' not placed yet: ' + must.slice(0, 3).map(t => t.name).join(', ') + (must.length > 3 ? '…' : ''));
   if(over.size) w.push('⚠️ ' + over.size + ' blocks overlap');
-  if(blocks.some(b => b.start < start || b.start + b.mins > end)) w.push('⚠️ some blocks sit outside your day');
+  blocks.forEach(b => { const c = dpCheck(b, d); if(c.length && w.length < 7){ const t = tasks.find(x => x.id === b.taskId); w.push('⚠️ ' + (t ? t.name : 'Task') + ' ' + c[0]); } });
+  if(blocks.some(b => b.start < start || b.start + b.mins > end)) w.push('⚠️ some blocks sit outside wake up and bed time');
   if(planned > end - start) w.push('⚠️ you’ve planned more than the day holds');
   document.getElementById('dp-warn').innerHTML = w.join('<br>');
   if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = blocks.length ? Math.min(...blocks.map(b => b.start)) : (isToday ? Math.max(start, nowM - 30) : start); sc.scrollTop = Math.max(0, (first - start) / 30 * DP_ROW - 20); }
@@ -4892,26 +4893,115 @@ function dpBlockSheet(id){
     const adj = n => () => { b.mins = Math.max(5, b.mins + n); upd(); dpSave(); dpRender(); };
     card.querySelector('.dpb-m15').onclick = adj(-15); card.querySelector('.dpb-m5').onclick = adj(-5); card.querySelector('.dpb-p5').onclick = adj(5); card.querySelector('.dpb-p15').onclick = adj(15);
     tm.onchange = () => { const v = s2m(tm.value); if(v != null){ b.start = v; upd(); dpSave(); dpRender(); } };
+    if(b.type === 'task' && t){
+      const chk = dpCheck(b, dpDate); if(chk.length){ const wp = document.createElement('p'); wp.style.cssText = 'color:#F5A623; font-size:0.82rem; margin:0 0 10px;'; wp.textContent = '⚠️ ' + chk.join('; '); card.querySelector('.dpb-sub').after(wp); }
+      const mv = document.createElement('button'); mv.type = 'button'; mv.className = 'settings-item'; mv.innerHTML = '<b>↪ Move to the next slot that works</b>';
+      mv.onclick = () => { const o = { excl: b, mins: b.mins, minStart: b.start + 5 }; const r = dpFindSlot(t, dpDate, null, o); if(!r){ showToast('No valid slot found in the next 3 weeks.'); return; } const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b); dpSave(); close(); dpRender(); showToast('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.'); };
+      card.querySelector('.dpb-done').before(mv);
+    }
     card.querySelector('.dpb-done').onclick = close;
     card.querySelector('.dpb-rm').onclick = () => { const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x.id !== id); dpSave(); close(); dpRender(); };
   });
 }
-/* fill the free gaps with what hasn't been placed, important things first, respecting start times and am/pm */
+/* ---------- rules: the same ones the rest of the app uses ---------- */
+const dpAddDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const dpDayName = d => d === todayStr() ? 'today' : d === dpOffsetStr(1) ? 'tomorrow' : new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const dpBlocksOn = (day, tmp) => tmp && tmp[day] ? tmp[day] : (dayPlans[day] ? dayPlans[day].blocks : []);
+/* the task this one must come after, if it still applies on that day */
+function dpPre(t, day){
+  const pre = t.afterId ? tasks.find(x => x.id === t.afterId) : null; if(!pre) return null;
+  if(day === todayStr()) return getPrereq(t);
+  if(pre.done && !(pre.recurring && dpRecursOn(pre, day))) return null;
+  return pre;
+}
+/* where the prerequisite sits relative to this day: same day (its end), an earlier day (0), or nowhere (null) */
+function dpPreEnd(pre, day, tmp, excl){
+  let r = null;
+  const days = new Set(Object.keys(dayPlans)); if(tmp) Object.keys(tmp).forEach(k => days.add(k));
+  days.forEach(dy => { if(dy > day) return; dpBlocksOn(dy, tmp).forEach(b => { if(b !== excl && b.type === 'task' && b.taskId === pre.id){ const e = dy === day ? b.start + b.mins : 0; if(r == null || e > r) r = e; } }); });
+  return r == null ? null : { end: r };
+}
+function dpEarliest(t, day){
+  let lo = dpHours.start, hi = dpHours.end;
+  if(day === todayStr()){ const n = new Date(); lo = Math.max(lo, Math.ceil((n.getHours() * 60 + n.getMinutes()) / 5) * 5); }
+  const nb = s2m(t.notBeforeTime); if(nb != null) lo = Math.max(lo, nb);
+  if(t.timeConstraint === 'pm') lo = Math.max(lo, 720); else if(t.timeConstraint === 'am') hi = Math.min(hi, 720); else { const tc = s2m(t.timeConstraint); if(tc != null) hi = Math.min(hi, tc); }
+  return { lo, hi };
+}
+/* first valid start on one day, or why not */
+function dpSlotFor(t, day, tmp, o){
+  o = o || {};
+  if(t.scheduledDate && t.scheduledDate > day) return { why: 'can’t start before ' + dpDayName(t.scheduledDate) };
+  const { lo: l0, hi } = dpEarliest(t, day); let lo = l0;
+  if(o.minStart != null) lo = Math.max(lo, o.minStart);
+  const pre = dpPre(t, day);
+  if(pre){ const pe = dpPreEnd(pre, day, tmp, o.excl); if(!pe) return { why: 'waiting for “' + pre.name + '” to be planned first' }; lo = Math.max(lo, pe.end); }
+  const blocks = dpBlocksOn(day, tmp).filter(b => b !== o.excl);
+  if(t.pin === 'last') blocks.filter(b => b.type === 'task').forEach(b => { lo = Math.max(lo, b.start + b.mins); });
+  const mins = o.mins || dpTaskMins(t), busy = blocks.slice().sort((a, b) => a.start - b.start); let at = Math.ceil(lo / 5) * 5;
+  for(const b of busy){ if(b.start + b.mins <= at) continue; if(b.start >= at + mins) break; at = Math.ceil((b.start + b.mins) / 5) * 5; }
+  return at + mins <= hi ? { start: at } : { why: 'no room' };
+}
+/* next valid slot from a given day on, not past its due date (unless nothing else is possible) */
+function dpFindSlot(t, fromDay, tmp, o){
+  for(const ignoreDue of [false, true]) for(let i = 0; i < 21; i++){
+    const day = dpAddDays(fromDay, i);
+    if(!ignoreDue && t.dueDate && t.dueDate >= fromDay && day > t.dueDate) break;
+    if(!dpEligible(day).includes(t) && !(o && o.excl && day === fromDay)) continue;
+    const r = dpSlotFor(t, day, tmp, o); if(r.start != null) return { day, start: r.start, late: !!(t.dueDate && day > t.dueDate) };
+  }
+  return null;
+}
+function dpOrder(list, d){
+  const grp = t => (routineRoot(t) || (t.morning && features.morningRoutine)) ? 0 : (t.pin === 'last' ? 2 : 1);
+  const key = t => [grp(t), (t.dueDate && t.dueDate <= d) ? 0 : 1, t.mustDo ? 0 : 1, PRIORITIES.indexOf(t.priority), String(t.dueDate || '9')];
+  const cmp = (a, b) => { const x = key(a), y = key(b); for(let i = 0; i < x.length; i++){ if(x[i] < y[i]) return -1; if(x[i] > y[i]) return 1; } return routineDepth(a) - routineDepth(b); };
+  const rem = list.slice().sort(cmp), ids = new Set(rem.map(t => t.id)), out = [];
+  while(rem.length){ let i = rem.findIndex(t => { const p = dpPre(t, d); return !p || !ids.has(p.id); }); if(i < 0) i = 0; const t = rem.splice(i, 1)[0]; ids.delete(t.id); out.push(t); }
+  return out;
+}
+/* what breaks the rules for a block that is already on the day */
+function dpCheck(b, day){
+  if(b.type !== 'task') return [];
+  const t = tasks.find(x => x.id === b.taskId); if(!t) return [];
+  const r = [], end = b.start + b.mins;
+  const nb = s2m(t.notBeforeTime); if(nb != null && b.start < nb) r.push('can’t be done before ' + mLabel(nb));
+  if(t.timeConstraint === 'pm' && b.start < 720) r.push('is an afternoon task'); if(t.timeConstraint === 'am' && end > 720) r.push('should finish by midday');
+  { const tc = s2m(t.timeConstraint); if(tc != null && end > tc) r.push('needs to be done by ' + mLabel(tc)); }
+  if(t.scheduledDate && t.scheduledDate > day) r.push('can’t start until ' + dpDayName(t.scheduledDate));
+  if(t.dueDate && t.dueDate < day) r.push('was due ' + new Date(t.dueDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }));
+  const pre = dpPre(t, day);
+  if(pre){ const pe = dpPreEnd(pre, day, null, b); if(!pe) r.push('must come after “' + pre.name + '”, which isn’t planned'); else if(pe.end > b.start) r.push('must come after “' + pre.name + '” (ends ' + mLabel(pe.end) + ')'); }
+  tasks.filter(x => x.afterId === t.id && !x.done).forEach(x => { dpBlocksOn(day).forEach(o => { if(o.type === 'task' && o.taskId === x.id && o.start < end) r.push('“' + x.name + '” must come after this'); }); });
+  if(b.start < dpHours.start) r.push('starts before you wake up'); if(end > dpHours.end) r.push('runs past bed time');
+  return r;
+}
+/* fill the free gaps in rule order; anything that can't fit gets a suggested later slot */
 function dpAutoFill(){
-  const d = dpDate, plan = dpPlan(d), start = dpHours.start, end = dpHours.end;
-  const isToday = d === todayStr(), nowM = new Date().getHours() * 60 + new Date().getMinutes(), floorM = isToday ? Math.max(start, Math.ceil(nowM / 5) * 5) : start;
+  const d = dpDate, plan = dpPlan(d), elsewhere = new Set();
+  Object.keys(dayPlans).forEach(k => { if(k !== d && k >= todayStr()) dayPlans[k].blocks.forEach(b => { if(b.type === 'task') elsewhere.add(b.taskId); }); });
+  const list = dpOrder(dpUnplaced(d).filter(t => !elsewhere.has(t.id)), d);
+  const tmp = {}; tmp[d] = plan.blocks;
   let placedN = 0; const left = [];
-  dpUnplaced(d).forEach(t => {
-    const mins = dpTaskMins(t); let lo = floorM, hi = end;
-    const nb = s2m(t.notBeforeTime); if(nb != null) lo = Math.max(lo, nb);
-    if(t.timeConstraint === 'pm') lo = Math.max(lo, 720); if(t.timeConstraint === 'am') hi = Math.min(hi, 720);
-    const busy = plan.blocks.slice().sort((a, b) => a.start - b.start); let at = lo, ok = false;
-    for(const b of busy){ if(b.start + b.mins <= at) continue; if(b.start >= at + mins) break; at = Math.max(at, b.start + b.mins); }
-    if(at + mins <= hi){ ok = !busy.some(b => b.start < at + mins && b.start + b.mins > at); }
-    if(ok){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins }); placedN++; } else left.push(t);
-  });
+  list.forEach(t => { const r = dpSlotFor(t, d, tmp); if(r.start != null){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t) }); placedN++; } else left.push({ t, why: r.why }); });
   dpSave(); dpRender();
-  showToast(placedN ? '✨ Placed ' + placedN + (placedN > 1 ? ' tasks' : ' task') + (left.length ? '. ' + left.length + ' didn’t fit and are still waiting.' : '. Everything fits.') : 'Nothing more fits in the free time.');
+  if(!left.length){ showToast(placedN ? '✨ Placed ' + placedN + (placedN > 1 ? ' tasks' : ' task') + ', everything fits.' : 'Nothing more to place.'); return; }
+  const tmp2 = {}; Object.keys(dayPlans).forEach(k => { tmp2[k] = dayPlans[k].blocks.slice(); });
+  const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(d, 1), tmp2); if(slot){ (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); } return { t: x.t, why: x.why, slot }; });
+  dpSuggestSheet(sugg, placedN, tmp2);
+}
+function dpSuggestSheet(sugg, placedN, tmp2){
+  dpSheet((card, close) => {
+    card.innerHTML = '<h3 style="margin:12px 0 4px;"></h3><p style="color:var(--muted); font-size:0.85rem; margin:0 0 8px;">These don’t fit here. This is the next place each one can go without breaking its rules.</p><div class="dpg-list" style="max-height:44vh; overflow-y:auto;"></div><button type="button" class="add-btn dpg-go" style="width:100%; margin:10px 0 6px;">Move them there</button><button type="button" class="settings-item dpg-no" style="margin-bottom:14px;"><b>Leave them for now</b></button>';
+    card.querySelector('h3').textContent = (placedN ? '✨ Placed ' + placedN + '. ' : '') + sugg.length + ' didn’t fit';
+    const list = card.querySelector('.dpg-list'); let movable = 0;
+    sugg.forEach(x => { const row = document.createElement('div'); row.style.cssText = 'padding:8px 0; border-top:1px solid var(--btn); font-size:0.88rem;'; const nm = document.createElement('b'); nm.textContent = x.t.name; const sub = document.createElement('div'); sub.style.cssText = 'color:var(--muted); font-size:0.8rem;';
+      if(x.slot){ movable++; sub.textContent = '→ ' + dpDayName(x.slot.day) + ' at ' + mLabel(x.slot.start) + (x.slot.late ? ' ⚠️ after its due date' : '') + ' (' + (x.why || 'no room') + ' here)'; } else sub.textContent = 'No valid slot in the next 3 weeks' + (x.why ? ' (' + x.why + ')' : '');
+      row.appendChild(nm); row.appendChild(sub); list.appendChild(row); });
+    const go = card.querySelector('.dpg-go'); if(!movable) go.style.display = 'none';
+    go.onclick = () => { sugg.forEach(x => { if(x.slot){ const p = dpPlan(x.slot.day); p.blocks.push({ id: uid(), type: 'task', taskId: x.t.id, start: x.slot.start, mins: dpTaskMins(x.t) }); } }); dpSave(); close(); dpRender(); showToast('Moved ' + movable + ' to later slots.'); };
+    card.querySelector('.dpg-no').onclick = close;
+  });
 }
 function dpUpdateNext(){
   const el = document.getElementById('dp-next'); if(!el) return;
