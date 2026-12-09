@@ -1478,19 +1478,22 @@
 <!-- review selection modal -->
 <!-- day planner -->
 <div class="modal hidden" id="dp-modal">
-  <div class="modal-card" style="height:92vh; height:92dvh; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
-    <div style="padding:14px 0 6px; flex:none;">
+  <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
+    <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0;">🗓 Plan your day</h3>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Plan your day</h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:auto;">▶ Play</button>
+        <button id="dp-fold-btn" class="icon-btn" aria-label="Show or hide options" style="font-size:1.1rem; margin-left:6px;">▴</button>
         <button id="dp-x-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem;">✕</button>
       </div>
+      <div id="dp-top">
       <div style="display:flex; gap:6px; margin:10px 0 6px; align-items:center; flex-wrap:wrap;">
         <button type="button" class="tag-btn dp-day" data-off="0" style="padding:8px 12px;">Today</button>
         <button type="button" class="tag-btn dp-day" data-off="1" style="padding:8px 12px;">Tomorrow</button>
         <input type="date" id="dp-date" style="padding:7px; font-size:0.9rem; flex:1; min-width:130px;">
       </div>
-      <div style="display:flex; gap:6px; align-items:center; font-size:0.85rem; color:var(--muted); margin-bottom:6px;">
-        <span>☀️ Wake up</span><input type="time" id="dp-from" step="900" style="padding:6px;"><span>🌙 Bed time</span><input type="time" id="dp-to" step="900" style="padding:6px;">
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:0.85rem; color:var(--muted); margin-bottom:6px;">
+        <span>☀️ Wake up</span><input type="time" id="dp-from" step="900" style="padding:6px;"><span>🌙 Bed time</span><input type="time" id="dp-to" step="900" style="padding:6px;"><span style="flex-basis:100%; height:0;"></span><span>↔ Breathing room between tasks</span><select id="dp-gap" style="padding:6px;"><option value="0">None</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select>
       </div>
       <div id="dp-summary" style="font-size:0.88rem; margin:2px 0;"></div>
       <div id="dp-warn" style="font-size:0.8rem; color:var(--danger); margin:2px 0 4px;"></div>
@@ -1498,8 +1501,9 @@
         <button type="button" id="dp-fill-btn" class="review-action-compact review-action-compact-accent" style="flex:1;">✨ Fill the gaps for me</button>
         <button type="button" id="dp-clear-btn" class="review-action-compact" style="flex:none;">Clear</button>
       </div>
+      </div>
     </div>
-    <div id="dp-scroll" style="flex:1; overflow-y:auto; overscroll-behavior:contain; padding-bottom:30px; position:relative;"><div id="dp-grid" style="position:relative;"></div></div>
+    <div id="dp-scroll" style="flex:1; overflow-y:auto; overscroll-behavior:contain; padding-bottom:60px; position:relative; touch-action:pan-y;"><div id="dp-grid" style="position:relative;"></div></div>
   </div>
 </div>
 <!-- quick fire: its own selection screen -->
@@ -1563,6 +1567,7 @@ let pendingSelfcare = false, editSelfcare = false;
 let pendingMins = 5, pendingPriority = 'p3', pendingTag = null, pendingRecurring = false, pendingTimeLimit = null;
 let editMins = 5, editPriority = 'p3', editTag = null, editRecurring = false, editTaskId = null, editTimeLimit = null;
 let sessionDeferred = [], lastFinishedId = null;
+let dayRun = null; /* ids in planned order while a session was started from the day plan */
 let currentIndex = -1, secondsLeft = 0, timerInterval = null, sessionTaskIds = null, sessionCompleted = [], sessionSkipped = [];
 /* ---------- tasks done in bits ("splittable"): one task, worked on in chunks until its total is reached ---------- */
 let sessionPlan = {}, sessionPartial = [], lastPickPlan = new Map(), lastEligibleIds = new Set();
@@ -2940,6 +2945,7 @@ function findNextCore(from, withDeferred, only){
   const ok = i => (only === undefined || i === only) && (withDeferred || !sessionDeferred.includes(tasks[i].id)) && !tasks[i].done && !sessionPartial.includes(tasks[i].id) && !sessionSkipped.some(s => s.id === tasks[i].id) && !isScheduledForFuture(tasks[i]) && (!sessionTaskIds || sessionTaskIds.includes(tasks[i].id)) && !isHeldBack(tasks[i]) && !(holdTimed && timedWaiting(tasks[i]));
   const free = i => i !== currentIndex && !sessionSkipped.some(s => s.id === tasks[i].id) && ok(i);
   if(sessionNextId){ const ni = tasks.findIndex(t => t.id === sessionNextId); if(ni !== -1 && free(ni)) return ni; }
+  if(dayRun){ for(const id of dayRun){ const di = tasks.findIndex(t => t.id === id); if(di !== -1 && free(di) && !getPrereq(tasks[di])) return di; } }
   if(lastFinishedId){ const di = tasks.findIndex(t => t.afterDirect && t.afterId === lastFinishedId && free(tasks.indexOf(t))); if(di !== -1) return di; }
   // "do first" tasks jump the queue; "do last" tasks only come up when nothing else is left
   for(let i = 0; i < tasks.length; i++) if(isMorningNow(tasks[i]) && free(i)) return i; // the morning routine goes before everything else
@@ -3582,7 +3588,7 @@ function persistSession(){
   const activeTaskId = (currentIndex !== -1 && tasks[currentIndex]) ? tasks[currentIndex].id : null;
   localStorage.setItem('powerHourSession', JSON.stringify({
     timerState, activeTaskId, taskEndTime, secondsLeft,
-    sessionTaskIds, sessionCompleted, sessionSkipped, view: currentView, sessionMoveAround, sessionMinsSinceBreak, sessionPlan, sessionPartial, sessionDeferred, sessionTagFilters, rotateIds, sessionMode, quickAlloc, quickOrig, quickLocked
+    sessionTaskIds, sessionCompleted, sessionSkipped, view: currentView, sessionMoveAround, sessionMinsSinceBreak, sessionPlan, sessionPartial, sessionDeferred, sessionTagFilters, rotateIds, sessionMode, quickAlloc, quickOrig, quickLocked, dayRun
   }));
 }
 
@@ -3597,7 +3603,7 @@ function restoreSession(){
   currentView = raw.view === 'minimized' ? 'minimized' : 'maximized';
   sessionMoveAround = !!raw.sessionMoveAround; sessionMinsSinceBreak = raw.sessionMinsSinceBreak || 0;
   sessionMode = raw.sessionMode === 'quick' ? 'quick' : 'power'; quickAlloc = raw.quickAlloc || {}; quickOrig = raw.quickOrig || {}; quickLocked = raw.quickLocked || {};
-  sessionPlan = raw.sessionPlan || {}; sessionPartial = raw.sessionPartial || []; sessionDeferred = raw.sessionDeferred || []; sessionTagFilters = raw.sessionTagFilters || []; rotateIds = Array.isArray(raw.rotateIds) && raw.rotateIds.length ? raw.rotateIds : null;
+  dayRun = Array.isArray(raw.dayRun) ? raw.dayRun : null; sessionPlan = raw.sessionPlan || {}; sessionPartial = raw.sessionPartial || []; sessionDeferred = raw.sessionDeferred || []; sessionTagFilters = raw.sessionTagFilters || []; rotateIds = Array.isArray(raw.rotateIds) && raw.rotateIds.length ? raw.rotateIds : null;
 
   if(raw.timerState === 'done'){
     timerState = 'done'; currentIndex = -1; taskEndTime = null;
@@ -3887,7 +3893,7 @@ function showMinimized(){
 function closeTimerFully(){
   releaseWake();
   clearInterval(timerInterval);
-  timerState = 'idle'; currentIndex = -1; secondsLeft = 0; sessionTaskIds = null; taskEndTime = null; sessionPlan = {}; sessionPartial = []; sessionDeferred = []; rotateIds = null; sessionMode = 'power'; quickAlloc = {}; quickOrig = {}; quickLocked = {}; window.__confettiDone = false;
+  dayRun = null; timerState = 'idle'; currentIndex = -1; secondsLeft = 0; sessionTaskIds = null; taskEndTime = null; sessionPlan = {}; sessionPartial = []; sessionDeferred = []; rotateIds = null; sessionMode = 'power'; quickAlloc = {}; quickOrig = {}; quickLocked = {}; window.__confettiDone = false;
   timerScreen.classList.add('hidden');
   miniBar.classList.add('hidden');
   document.getElementById('pause-btn').classList.remove('hidden');
@@ -4781,9 +4787,9 @@ document.getElementById('review-start-btn').onclick = () => {
 };
 
 /* ---------- 🗓 day planner: lay a day out hour by hour ---------- */
-const DP_ROW = 48, DP_MINV = 15; /* px per half hour; blocks shorter than 15 min are drawn 15 min tall so they stay readable */
+let DP_ROW = Math.min(160, Math.max(22, +localStorage.getItem('powerHourDpRow') || 48)); const DP_MINV = 15; /* px per half hour; blocks shorter than 15 min are drawn 15 min tall so they stay readable */
 let dayPlans = (() => { try{ return JSON.parse(localStorage.getItem('powerHourDayPlans') || '{}') || {}; }catch(e){ return {}; } })();
-let dpHours = (() => { try{ return Object.assign({ start: 420, end: 1260 }, JSON.parse(localStorage.getItem('powerHourDayHours') || '{}')); }catch(e){ return { start: 420, end: 1260 }; } })();
+let dpHours = (() => { try{ return Object.assign({ start: 420, end: 1260, gap: 0 }, JSON.parse(localStorage.getItem('powerHourDayHours') || '{}')); }catch(e){ return { start: 420, end: 1260 }; } })();
 let dpDate = null;
 const dpSave = () => { try{ const keep = todayStr(); Object.keys(dayPlans).forEach(d => { if(d < keep && daysBetweenStr(d, keep) > 2) delete dayPlans[d]; }); localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); }catch(e){} };
 const dpSaveHours = () => { try{ localStorage.setItem('powerHourDayHours', JSON.stringify(dpHours)); }catch(e){} };
@@ -4806,8 +4812,8 @@ const dpTaskMins = t => Math.max(5, planMins(t) || t.mins || 15);
 function dpOverlaps(blocks){ const o = new Set(); const s = blocks.slice().sort((a, b) => a.start - b.start); for(let i = 0; i < s.length; i++) for(let j = i + 1; j < s.length && s[j].start < s[i].start + s[i].mins; j++){ o.add(s[i].id); o.add(s[j].id); } return o; }
 function dpOpen(d){
   dpDate = d || dpDate || dpOffsetStr(new Date().getHours() >= 18 ? 1 : 0);
-  document.getElementById('dp-modal').classList.remove('hidden');
-  document.getElementById('dp-from').value = m2s(dpHours.start); document.getElementById('dp-to').value = m2s(dpHours.end);
+  document.getElementById('dp-modal').classList.remove('hidden'); dpSetFold(false);
+  document.getElementById('dp-gap').value = String(dpHours.gap || 0); document.getElementById('dp-from').value = m2s(dpHours.start); document.getElementById('dp-to').value = m2s(dpHours.end);
   dpRender(true);
 }
 function dpRender(scrollTo){
@@ -4838,7 +4844,8 @@ function dpRender(scrollTo){
     const name = b.type === 'task' ? (t ? t.name : '(deleted task)') : (b.type === 'break' ? '☕ ' + (b.label || 'Break') : '📌 ' + (b.label || 'Fixed'));
     el.innerHTML = short ? '<b style="font-size:0.8rem;"></b> <span style="color:var(--muted); font-size:0.7rem;">' + mLabel(b.start) + ' · ' + durLabel(b.mins) + '</span>' : '<b></b><div style="color:var(--muted); font-size:0.72rem;">' + mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · ' + durLabel(b.mins) + '</div>'; if(short) el.style.whiteSpace = 'nowrap'; if(short) el.style.padding = '2px 7px';
     el.querySelector('b').textContent = (bad.length ? '⚠️ ' : '') + (t && t.done && !t.recurring ? '✓ ' : '') + name;
-    el.onclick = ev => { ev.stopPropagation(); dpBlockSheet(b.id); };
+    el.addEventListener('click', ev => ev.stopPropagation()); tapOrDouble(el, '.nothing', () => { if(Date.now() - dpDragEnd < 450) return; dpBlockSheet(b.id); }, () => { if(Date.now() - dpDragEnd < 450) return; if(b.type === 'task') dpRulesSheet(b.id); else dpBlockSheet(b.id); });
+    dpMakeDraggable(el, b);
     grid.appendChild(el);
   });
   if(isToday && nowM >= start && nowM <= end){ const ln = document.createElement('div'); ln.style.cssText = 'position:absolute; left:50px; right:0; top:' + (nowM - start) / 30 * DP_ROW + 'px; height:2px; background:var(--danger); pointer-events:none; z-index:2;'; grid.appendChild(ln); }
@@ -4854,6 +4861,7 @@ function dpRender(scrollTo){
   if(planned > end - start) w.push('⚠️ you’ve planned more than the day holds');
   document.getElementById('dp-warn').innerHTML = w.join('<br>');
   if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = blocks.length ? Math.min(...blocks.map(b => b.start)) : (isToday ? Math.max(start, nowM - 30) : start); sc.scrollTop = Math.max(0, (first - start) / 30 * DP_ROW - 20); }
+  { const mi = document.getElementById('dp-mini'); if(mi) mi.textContent = dpDayName(d).replace(/^./, c => c.toUpperCase()) + ' · ' + durLabel(planned) + ' planned' + (w.length ? ' · ⚠️ ' + w.length : ''); }
   dpUpdateNext();
 }
 /* a small sheet; build(card, close) fills it */
@@ -4864,13 +4872,65 @@ function dpSheet(build){
 }
 function dpAddSheet(at){
   dpSheet((card, close) => {
-    card.innerHTML = '<h3 style="margin:12px 0 4px;"></h3><p style="color:var(--muted); font-size:0.85rem; margin:0 0 8px;">Tap a task to put it here. You can change the time or length afterwards.</p><input type="search" class="dps-q" placeholder="Search tasks" style="width:100%; padding:10px; margin-bottom:8px; box-sizing:border-box;"><div class="dps-list" style="max-height:42vh; overflow-y:auto;"></div><div style="display:flex; gap:8px; margin:10px 0 14px;"><button type="button" class="settings-item dps-fixed" style="flex:1;"><b>📌 Fixed event</b></button><button type="button" class="settings-item dps-break" style="flex:1;"><b>☕ Break</b></button></div>';
+    card.innerHTML = '<h3 style="margin:12px 0 4px;"></h3><p style="color:var(--muted); font-size:0.85rem; margin:0 0 8px;">Tap a task to put it here, or tick several and add them together.</p><input type="search" class="dps-q" placeholder="Search tasks" style="width:100%; padding:10px; margin-bottom:8px; box-sizing:border-box;"><div class="dps-list" style="max-height:42vh; overflow-y:auto;"></div><div style="display:flex; gap:8px; margin:10px 0 14px;"><button type="button" class="settings-item dps-fixed" style="flex:1;"><b>📌 Fixed event</b></button><button type="button" class="settings-item dps-break" style="flex:1;"><b>☕ Break</b></button></div>';
     card.querySelector('h3').textContent = 'Add at ' + mLabel(at);
-    const un = dpUnplaced(dpDate), list = card.querySelector('.dps-list'), q = card.querySelector('.dps-q');
-    const draw = () => { list.innerHTML = ''; const f = q.value.trim().toLowerCase(); un.filter(t => !f || t.name.toLowerCase().includes(f)).slice(0, 60).forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.className = 'settings-item'; b.style.cssText = 'text-align:left; display:flex; gap:8px; align-items:baseline;'; b.innerHTML = '<span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span style="flex:1;"></span><span style="color:var(--muted); font-size:0.82rem; white-space:nowrap;">' + dpTaskMins(t) + ' min</span>'; b.children[1].textContent = t.name + (t.mustDo ? ' ❗' : ''); b.onclick = () => { dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: dpTaskMins(t) }); dpSave(); close(); dpRender(); }; list.appendChild(b); }); if(!list.children.length) list.innerHTML = '<div class="empty">Nothing left to place.</div>'; };
+    const placedHere = new Set(dpPlan(dpDate).blocks.filter(x => x.type === 'task').map(x => x.taskId));
+    const un = tasks.filter(t => !t.microGoal && !placedHere.has(t.id) && (!t.done || t.recurring)).sort((x, y) => (dpEligible(dpDate).includes(y) ? 1 : 0) - (dpEligible(dpDate).includes(x) ? 1 : 0) || dpRank(x) - dpRank(y));
+    const list = card.querySelector('.dps-list'), q = card.querySelector('.dps-q'), ticked = new Set();
+    const addBtn = document.createElement('button'); addBtn.type = 'button'; addBtn.className = 'add-btn'; addBtn.style.cssText = 'width:100%; margin:8px 0 0; display:none;'; list.after(addBtn);
+    const sync = () => { addBtn.style.display = ticked.size ? '' : 'none'; addBtn.textContent = 'Add ' + ticked.size + ' ticked to the day'; };
+    addBtn.onclick = () => { const picked = dpOrder(tasks.filter(t => ticked.has(t.id)), dpDate), tmp = {}; tmp[dpDate] = dpPlan(dpDate).blocks; let n = 0, cursor = at; picked.forEach(t => { const r = dpSlotFor(t, dpDate, tmp, { minStart: cursor }); const st = r.start != null ? r.start : cursor; tmp[dpDate].push({ id: uid(), type: 'task', taskId: t.id, start: st, mins: dpTaskMins(t) }); cursor = st + dpTaskMins(t); n++; }); dpSave(); close(); dpRender(); showToast('Added ' + n + ' to the day, one after another from ' + mLabel(at) + '.'); };
+    q.placeholder = 'Search your tasks, or type a new one';
+    const draw = () => {
+      list.innerHTML = ''; const raw = q.value.trim(), f = raw.toLowerCase();
+      const hits = un.filter(t => !f || t.name.toLowerCase().includes(f)).slice(0, 60);
+      hits.forEach(t => { const row = document.createElement('div'); row.style.cssText = 'display:flex; align-items:stretch; gap:6px; margin-bottom:6px;';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = ticked.has(t.id); cb.setAttribute('aria-label', 'Tick ' + t.name); cb.style.cssText = 'width:26px; height:26px; flex:none; align-self:center; margin:0 4px 0 2px;'; cb.onchange = () => { cb.checked ? ticked.add(t.id) : ticked.delete(t.id); sync(); };
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'settings-item'; b.style.cssText = 'text-align:left; display:flex; gap:8px; align-items:baseline; flex:1; margin:0;'; b.innerHTML = '<span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span style="flex:1;"></span><span style="color:var(--muted); font-size:0.82rem; white-space:nowrap;">' + dpTaskMins(t) + ' min</span>'; b.children[1].textContent = t.name + (t.mustDo ? ' ❗' : ''); b.onclick = () => { dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: dpTaskMins(t) }); dpSave(); close(); dpRender(); };
+        row.appendChild(cb); row.appendChild(b); list.appendChild(row); });
+      if(raw){ const exact = un.some(t => t.name.toLowerCase() === f); if(!exact){ const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'settings-item'; nb.style.cssText = 'text-align:left;'; nb.innerHTML = '<b></b><br><span style="color:var(--muted); font-size:0.8rem;">' + (hits.length ? 'Not one of these? Add it as a new task' : 'Nothing matches. Add it as a new task') + '</span>'; nb.firstChild.textContent = '＋ Add “' + raw + '”'; nb.onclick = () => { close(); dpNewTaskSheet(raw, at); }; if(hits.length) list.appendChild(nb); else list.prepend(nb); } }
+      else if(!hits.length) list.innerHTML = '<div class="empty">Type a task name to search or add a new one.</div>';
+    };
     q.oninput = draw; draw();
     card.querySelector('.dps-break').onclick = () => { dpPlan(dpDate).blocks.push({ id: uid(), type: 'break', label: 'Break', start: at, mins: 15 }); dpSave(); close(); dpRender(); };
     card.querySelector('.dps-fixed').onclick = () => { close(); dpFixedSheet(at); };
+  });
+}
+function dpRuleLines(t, day){
+  const L = [], dn = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  if(t.dueDate) L.push('📅 Must be done by ' + dn(t.dueDate));
+  if(t.scheduledDate) L.push('🚫 Can’t start before ' + dn(t.scheduledDate));
+  if(t.notBeforeTime) L.push('🕘 Can’t be done before ' + mLabel(s2m(t.notBeforeTime)));
+  if(t.timeConstraint === 'am') L.push('🌅 Morning: finish by midday'); else if(t.timeConstraint === 'pm') L.push('🌇 Afternoon: after midday'); else if(s2m(t.timeConstraint) != null) L.push('⏰ Needs to be done by ' + mLabel(s2m(t.timeConstraint)));
+  const pre = t.afterId ? tasks.find(x => x.id === t.afterId) : null; if(pre) L.push('🔗 Do after “' + pre.name + '”' + (pre.done && !pre.recurring ? ' (already done)' : ''));
+  tasks.filter(x => x.afterId === t.id && !x.done).forEach(x => L.push('🔗 Do before “' + x.name + '”'));
+  if(t.pin === 'first') L.push('📌 Goes first'); if(t.pin === 'last') L.push('📌 Goes last');
+  if(t.morning && features.morningRoutine) L.push('☀️ Morning routine');
+  if(t.mustDo) L.push('❗ Must do'); if(t.recurring) L.push('🔁 Repeats');
+  return L;
+}
+function dpRulesSheet(id){
+  const b = dpPlan(dpDate).blocks.find(x => x.id === id), t = b && tasks.find(x => x.id === b.taskId); if(!t) return;
+  dpSheet((card, close) => {
+    card.innerHTML = '<h3 style="margin:12px 0 2px;"></h3><p class="dpr-sub" style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;"></p><div class="dpr-bad" style="color:#F5A623; font-size:0.85rem; margin-bottom:8px;"></div><div class="dpr-list" style="margin-bottom:10px;"></div><button type="button" class="add-btn dpr-edit" style="width:100%; margin:4px 0 6px;">✏️ Edit task & rules</button><button type="button" class="settings-item dpr-more"><b>Time, length or remove</b></button><button type="button" class="settings-item dpr-close" style="margin-bottom:14px;"><b>Close</b></button>';
+    card.querySelector('h3').textContent = t.name; card.querySelector('.dpr-sub').textContent = mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · rules for this task';
+    const bad = dpCheck(b, dpDate); if(bad.length) card.querySelector('.dpr-bad').textContent = '⚠️ Right now: ' + bad.join('; '); else card.querySelector('.dpr-bad').remove();
+    const L = dpRuleLines(t, dpDate), list = card.querySelector('.dpr-list');
+    if(!L.length) list.innerHTML = '<div style="color:var(--muted); font-size:0.88rem;">No rules on this task. It can go anywhere in your day.</div>'; else L.forEach(x => { const r = document.createElement('div'); r.style.cssText = 'padding:6px 0; border-top:1px solid var(--btn); font-size:0.92rem;'; r.textContent = x; list.appendChild(r); });
+    card.querySelector('.dpr-edit').onclick = () => { close(); openEditModal(t.id); };
+    card.querySelector('.dpr-more').onclick = () => { close(); dpBlockSheet(id); };
+    card.querySelector('.dpr-close').onclick = close;
+  });
+}
+function dpNewTaskSheet(name, at){
+  dpSheet((card, close) => {
+    card.innerHTML = '<h3 style="margin:12px 0 8px;">＋ New task</h3><input type="text" class="dpn-name" style="width:100%; padding:10px; box-sizing:border-box; margin-bottom:8px;"><div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;"><span>Takes</span><select class="dpn-len" style="padding:8px;"></select><span>Priority</span><select class="dpn-pri" style="padding:8px;"></select></div><button type="button" class="add-btn dpn-go" style="width:100%; margin:6px 0 6px;">Add and place at ' + mLabel(at) + '</button><button type="button" class="settings-item dpn-rules" style="margin-bottom:14px;"><b>Add, place and set rules</b><br><span style="color:var(--muted); font-size:0.8rem;">Opens the edit screen for due date, order, time of day</span></button>';
+    card.querySelector('.dpn-name').value = name;
+    const ls = card.querySelector('.dpn-len'); [5, 10, 15, 20, 30, 45, 60, 90, 120].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = durLabel(v); ls.appendChild(o); }); ls.value = '15';
+    const ps = card.querySelector('.dpn-pri'); PRIORITIES.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = PRIORITY_LABELS[k]; ps.appendChild(o); }); ps.value = 'p3';
+    const make = rules => { const nm = card.querySelector('.dpn-name').value.trim(); if(!nm) return; const t = { id: uid(), name: nm, mins: +ls.value, priority: ps.value, tag: null, selfcare: false, steps: 0, recurring: false, doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate: null, dueDate: null, timeConstraint: null, notBeforeTime: null };
+      tasks.push(t); save(); render(); dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: t.mins }); dpSave(); close(); dpRender(); if(rules) openEditModal(t.id); else showToast('✓ Added “' + nm + '” and placed it.'); };
+    card.querySelector('.dpn-go').onclick = () => make(false); card.querySelector('.dpn-rules').onclick = () => make(true);
   });
 }
 function dpFixedSheet(at){
@@ -4894,10 +4954,14 @@ function dpBlockSheet(id){
     card.querySelector('.dpb-m15').onclick = adj(-15); card.querySelector('.dpb-m5').onclick = adj(-5); card.querySelector('.dpb-p5').onclick = adj(5); card.querySelector('.dpb-p15').onclick = adj(15);
     tm.onchange = () => { const v = s2m(tm.value); if(v != null){ b.start = v; upd(); dpSave(); dpRender(); } };
     if(b.type === 'task' && t){
+      { const rl = dpRuleLines(t, dpDate); if(rl.length){ const rp = document.createElement('p'); rp.style.cssText = 'color:var(--muted); font-size:0.8rem; margin:0 0 8px;'; rp.textContent = rl.join(' · '); card.querySelector('.dpb-sub').after(rp); } }
       const chk = dpCheck(b, dpDate); if(chk.length){ const wp = document.createElement('p'); wp.style.cssText = 'color:#F5A623; font-size:0.82rem; margin:0 0 10px;'; wp.textContent = '⚠️ ' + chk.join('; '); card.querySelector('.dpb-sub').after(wp); }
       const mv = document.createElement('button'); mv.type = 'button'; mv.className = 'settings-item'; mv.innerHTML = '<b>↪ Move to the next slot that works</b>';
       mv.onclick = () => { const o = { excl: b, mins: b.mins, minStart: b.start + 5 }; const r = dpFindSlot(t, dpDate, null, o); if(!r){ showToast('No valid slot found in the next 3 weeks.'); return; } const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b); dpSave(); close(); dpRender(); showToast('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.'); };
       card.querySelector('.dpb-done').before(mv);
+      const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'settings-item'; ed.innerHTML = '<b>✏️ Edit task & rules</b><br><span style="color:var(--muted); font-size:0.8rem;">Due date, earliest time, AM/PM, do after / do before, length</span>';
+      ed.onclick = () => { close(); openEditModal(t.id); };
+      card.querySelector('.dpb-done').before(ed);
     }
     card.querySelector('.dpb-done').onclick = close;
     card.querySelector('.dpb-rm').onclick = () => { const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x.id !== id); dpSave(); close(); dpRender(); };
@@ -4939,7 +5003,8 @@ function dpSlotFor(t, day, tmp, o){
   const blocks = dpBlocksOn(day, tmp).filter(b => b !== o.excl);
   if(t.pin === 'last') blocks.filter(b => b.type === 'task').forEach(b => { lo = Math.max(lo, b.start + b.mins); });
   const mins = o.mins || dpTaskMins(t), busy = blocks.slice().sort((a, b) => a.start - b.start); let at = Math.ceil(lo / 5) * 5;
-  for(const b of busy){ if(b.start + b.mins <= at) continue; if(b.start >= at + mins) break; at = Math.ceil((b.start + b.mins) / 5) * 5; }
+  const gap = dpHours.gap || 0;
+  for(const b of busy){ if(b.start + b.mins + gap <= at) continue; if(b.start >= at + mins + gap) break; at = Math.ceil((b.start + b.mins + gap) / 5) * 5; }
   return at + mins <= hi ? { start: at } : { why: 'no room' };
 }
 /* next valid slot from a given day on, not past its due date (unless nothing else is possible) */
@@ -5011,11 +5076,66 @@ function dpUpdateNext(){
   const t = nx.type === 'task' ? tasks.find(x => x.id === nx.taskId) : null;
   el.textContent = '🗓 ' + (nx.start <= nowM ? 'Now' : 'Next') + ': ' + mLabel(nx.start) + ' ' + (t ? t.name : (nx.label || 'Fixed')) + ' (' + durLabel(nx.mins) + ')'; el.style.display = '';
 }
+
+/* ---------- dragging blocks, pinch zoom, folding the header ---------- */
+let dpDragEnd = 0, dpBusy = false;
+function dpSetFold(on){
+  const top = document.getElementById('dp-top'), mi = document.getElementById('dp-mini'), bt = document.getElementById('dp-fold-btn');
+  top.style.display = on ? 'none' : ''; mi.style.display = on ? '' : 'none'; bt.textContent = on ? '▾' : '▴';
+}
+document.getElementById('dp-play-btn').onclick = () => {
+  if(timerState !== 'idle'){ showToast('A session is already running.'); return; }
+  const p = dayPlans[todayStr()], blocks = p ? p.blocks.filter(b => b.type === 'task').sort((a, b) => a.start - b.start) : [];
+  const ids = []; blocks.forEach(b => { const t = tasks.find(x => x.id === b.taskId); if(t && !t.microGoal && (!t.done || t.recurring) && !ids.includes(t.id)) ids.push(t.id); });
+  if(!ids.length){ showToast('Nothing planned for today yet. Add or fill some tasks first.'); return; }
+  dayRun = ids; sessionTaskIds = ids.slice(); sessionTimedIds = [];
+  sessionPlan = {}; ids.forEach(id => { const t = tasks.find(x => x.id === id); if(isSplit(t)) sessionPlan[id] = planMins(t); });
+  sessionMode = 'power'; sessionMoveAround = false; sessionTagFilters = []; sessionMinsSinceBreak = loadBreakAcc();
+  document.getElementById('dp-modal').classList.add('hidden'); dpUpdateNext();
+  beginRun();
+};
+document.getElementById('dp-fold-btn').onclick = () => dpSetFold(document.getElementById('dp-top').style.display !== 'none');
+document.getElementById('dp-mini').onclick = () => dpSetFold(false);
+function dpMakeDraggable(el, b){
+  const sc = document.getElementById('dp-scroll');
+  let timer = null, on = false, sx = 0, sy = 0, topPx = 0, scr0 = 0, mouse = false, newStart = b.start;
+  const snap = v => Math.round(v / 5) * 5;
+  const lift = () => { on = true; dpBusy = true; el.style.zIndex = 6; el.style.boxShadow = '0 6px 18px rgba(0,0,0,.45)'; el.style.opacity = '.92'; try{ navigator.vibrate && navigator.vibrate(12); }catch(e){} };
+  const move = y => {
+    const dy = y - sy + (sc.scrollTop - scr0);
+    newStart = Math.max(dpHours.start, Math.min(dpHours.end - Math.min(b.mins, 30), snap(b.start + dy / DP_ROW * 30)));
+    el.style.top = ((newStart - dpHours.start) / 30 * DP_ROW) + 'px';
+    const r = sc.getBoundingClientRect(); if(y < r.top + 50) sc.scrollTop -= 10; else if(y > r.bottom - 50) sc.scrollTop += 10;
+    const sub = el.querySelector('div,span'); if(sub) sub.textContent = mLabel(newStart) + '–' + mLabel(newStart + b.mins);
+  };
+  const end = () => { clearTimeout(timer); if(!on){ dpBusy = false; return; } on = false; dpBusy = false; dpDragEnd = Date.now(); if(newStart !== b.start){ b.start = newStart; dpSave(); } dpSetFold(true); dpRender(); };
+  el.addEventListener('touchstart', e => { if(e.touches.length !== 1){ clearTimeout(timer); return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; topPx = parseFloat(el.style.top); scr0 = sc.scrollTop; newStart = b.start; clearTimeout(timer); timer = setTimeout(lift, 260); }, { passive: true });
+  el.addEventListener('touchmove', e => { const t = e.touches[0]; if(!on){ if(Math.hypot(t.clientX - sx, t.clientY - sy) > 8) clearTimeout(timer); return; } e.preventDefault(); move(t.clientY); }, { passive: false });
+  el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  el.addEventListener('mousedown', e => { if(e.button) return; mouse = true; sx = e.clientX; sy = e.clientY; scr0 = sc.scrollTop; newStart = b.start;
+    const mm = ev => { if(!on && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) lift(); if(on) move(ev.clientY); };
+    const mu = () => { document.removeEventListener('mousemove', mm); document.removeEventListener('mouseup', mu); end(); };
+    document.addEventListener('mousemove', mm); document.addEventListener('mouseup', mu); });
+}
+(function(){
+  const sc = document.getElementById('dp-scroll'); let d0 = 0, row0 = 0, anchor = 0, raf = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), midY = t => (t[0].clientY + t[1].clientY) / 2 - sc.getBoundingClientRect().top;
+  sc.addEventListener('touchstart', e => { if(e.touches.length === 2){ dpBusy = true; d0 = dist(e.touches); row0 = DP_ROW; anchor = (sc.scrollTop + midY(e.touches)) / DP_ROW * 30; dpSetFold(true); } }, { passive: true });
+  sc.addEventListener('touchmove', e => { if(e.touches.length !== 2 || !d0) return; e.preventDefault(); const f = dist(e.touches) / d0, my = midY(e.touches);
+    DP_ROW = Math.min(160, Math.max(22, row0 * f)); if(raf) return; raf = requestAnimationFrame(() => { raf = 0; dpRender(); sc.scrollTop = anchor / 30 * DP_ROW - my; }); }, { passive: false });
+  const done = e => { if(d0 && e.touches.length < 2){ d0 = 0; dpBusy = false; try{ localStorage.setItem('powerHourDpRow', String(Math.round(DP_ROW))); }catch(_){} } };
+  sc.addEventListener('touchend', done); sc.addEventListener('touchcancel', done);
+  sc.addEventListener('wheel', e => { if(!e.ctrlKey) return; e.preventDefault(); const my = e.clientY - sc.getBoundingClientRect().top, a = (sc.scrollTop + my) / DP_ROW * 30; DP_ROW = Math.min(160, Math.max(22, DP_ROW * (e.deltaY < 0 ? 1.1 : 0.9))); dpRender(); sc.scrollTop = a / 30 * DP_ROW - my; try{ localStorage.setItem('powerHourDpRow', String(Math.round(DP_ROW))); }catch(_){} }, { passive: false });
+  let lastTop = 0; sc.addEventListener('scroll', () => { if(sc.scrollTop > 40 && sc.scrollTop > lastTop + 6 && document.getElementById('dp-top').style.display !== 'none') dpSetFold(true); lastTop = sc.scrollTop; }, { passive: true });
+})();
+document.getElementById('edit-modal').style.zIndex = 590; /* so it opens on top of the day planner */
+new MutationObserver(() => { if(document.getElementById('edit-modal').classList.contains('hidden') && !document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }).observe(document.getElementById('edit-modal'), { attributes: true, attributeFilter: ['class'] });
 document.getElementById('open-dayplan-btn').onclick = () => dpOpen();
 document.getElementById('dp-next').onclick = () => dpOpen(todayStr());
 document.getElementById('dp-x-btn').onclick = () => { document.getElementById('dp-modal').classList.add('hidden'); dpUpdateNext(); };
 document.querySelectorAll('.dp-day').forEach(b => b.onclick = () => { dpDate = dpOffsetStr(+b.dataset.off); dpRender(true); });
 document.getElementById('dp-date').onchange = e => { if(e.target.value){ dpDate = e.target.value; dpRender(true); } };
+document.getElementById('dp-gap').onchange = e => { dpHours.gap = +e.target.value; dpSaveHours(); showToast(dpHours.gap ? 'Auto-fill will leave ' + dpHours.gap + ' min between things.' : 'Auto-fill can put things back to back.'); };
 document.getElementById('dp-from').onchange = e => { const v = s2m(e.target.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.start); };
 document.getElementById('dp-to').onchange = e => { const v = s2m(e.target.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.end); };
 document.getElementById('dp-fill-btn').onclick = dpAutoFill;
