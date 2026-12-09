@@ -1498,7 +1498,8 @@
       <div id="dp-summary" style="font-size:0.88rem; margin:2px 0;"></div>
       <div id="dp-warn" style="font-size:0.8rem; color:var(--danger); margin:2px 0 4px;"></div>
       <div style="display:flex; gap:8px; margin:6px 0 8px;">
-        <button type="button" id="dp-fill-btn" class="review-action-compact review-action-compact-accent" style="flex:1;">✨ Fill the gaps for me</button>
+        <button type="button" id="dp-fill-btn" class="review-action-compact review-action-compact-accent" style="flex:1;">✨ Fill the gaps with other tasks</button>
+        <button type="button" id="dp-wiz-btn" class="review-action-compact" style="flex:none;">🧭 Pick tasks</button>
         <button type="button" id="dp-clear-btn" class="review-action-compact" style="flex:none;">Clear</button>
       </div>
       </div>
@@ -4807,7 +4808,7 @@ function dpEligible(d){
   return tasks.filter(t => !t.microGoal && !(t.snoozeUntil && t.snoozeUntil > endMs) && ((!t.done && !(t.scheduledDate && t.scheduledDate > d)) || (t.done && dpRecursOn(t, d) && d > todayStr())));
 }
 const dpRank = t => (t.mustDo ? -1 : 0) * 10 + PRIORITIES.indexOf(t.priority);
-function dpUnplaced(d){ const placed = new Set(dpPlan(d).blocks.filter(b => b.type === 'task').map(b => b.taskId)); return dpEligible(d).filter(t => !placed.has(t.id)).sort((a, b) => dpRank(a) - dpRank(b) || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9'))); }
+function dpUnplaced(d, all){ const pl = dpPlan(d), placed = new Set(pl.blocks.filter(b => b.type === 'task').map(b => b.taskId)); return dpEligible(d).filter(t => !placed.has(t.id) && (all || !pl.chosen || pl.chosen.includes(t.id))).sort((a, b) => dpRank(a) - dpRank(b) || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9'))); }
 const dpTaskMins = t => Math.max(5, planMins(t) || t.mins || 15);
 function dpOverlaps(blocks){ const o = new Set(); const s = blocks.slice().sort((a, b) => a.start - b.start); for(let i = 0; i < s.length; i++) for(let j = i + 1; j < s.length && s[j].start < s[i].start + s[i].mins; j++){ o.add(s[i].id); o.add(s[j].id); } return o; }
 function dpOpen(d){
@@ -4815,7 +4816,9 @@ function dpOpen(d){
   document.getElementById('dp-modal').classList.remove('hidden'); dpSetFold(false);
   document.getElementById('dp-gap').value = String(dpHours.gap || 0); document.getElementById('dp-from').value = m2s(dpHours.start); document.getElementById('dp-to').value = m2s(dpHours.end);
   dpRender(true);
+  { const pl = dpPlan(dpDate); if(!pl.chosen && !pl.blocks.length && !dpWizSkipped.has(dpDate)) dpWizard(dpDate); }
 }
+let dpWizSkipped = new Set();
 function dpRender(scrollTo){
   const d = dpDate, plan = dpPlan(d), blocks = plan.blocks;
   document.querySelectorAll('.dp-day').forEach(b => b.classList.toggle('selected', dpOffsetStr(+b.dataset.off) === d));
@@ -4922,14 +4925,14 @@ function dpRulesSheet(id){
     card.querySelector('.dpr-close').onclick = close;
   });
 }
-function dpNewTaskSheet(name, at){
+function dpNewTaskSheet(name, at, cb){
   dpSheet((card, close) => {
     card.innerHTML = '<h3 style="margin:12px 0 8px;">＋ New task</h3><input type="text" class="dpn-name" style="width:100%; padding:10px; box-sizing:border-box; margin-bottom:8px;"><div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;"><span>Takes</span><select class="dpn-len" style="padding:8px;"></select><span>Priority</span><select class="dpn-pri" style="padding:8px;"></select></div><button type="button" class="add-btn dpn-go" style="width:100%; margin:6px 0 6px;">Add and place at ' + mLabel(at) + '</button><button type="button" class="settings-item dpn-rules" style="margin-bottom:14px;"><b>Add, place and set rules</b><br><span style="color:var(--muted); font-size:0.8rem;">Opens the edit screen for due date, order, time of day</span></button>';
     card.querySelector('.dpn-name').value = name;
     const ls = card.querySelector('.dpn-len'); [5, 10, 15, 20, 30, 45, 60, 90, 120].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = durLabel(v); ls.appendChild(o); }); ls.value = '15';
     const ps = card.querySelector('.dpn-pri'); PRIORITIES.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = PRIORITY_LABELS[k]; ps.appendChild(o); }); ps.value = 'p3';
     const make = rules => { const nm = card.querySelector('.dpn-name').value.trim(); if(!nm) return; const t = { id: uid(), name: nm, mins: +ls.value, priority: ps.value, tag: null, selfcare: false, steps: 0, recurring: false, doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate: null, dueDate: null, timeConstraint: null, notBeforeTime: null };
-      tasks.push(t); save(); render(); dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: t.mins }); dpSave(); close(); dpRender(); if(rules) openEditModal(t.id); else showToast('✓ Added “' + nm + '” and placed it.'); };
+      tasks.push(t); save(); render(); if(cb){ close(); cb(t); if(rules) openEditModal(t.id); return; } dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: t.mins }); dpSave(); close(); dpRender(); if(rules) openEditModal(t.id); else showToast('✓ Added “' + nm + '” and placed it.'); };
     card.querySelector('.dpn-go').onclick = () => make(false); card.querySelector('.dpn-rules').onclick = () => make(true);
   });
 }
@@ -5042,15 +5045,16 @@ function dpCheck(b, day){
   return r;
 }
 /* fill the free gaps in rule order; anything that can't fit gets a suggested later slot */
-function dpAutoFill(){
+function dpAutoFill(chosenOnly){
   const d = dpDate, plan = dpPlan(d), elsewhere = new Set();
   Object.keys(dayPlans).forEach(k => { if(k !== d && k >= todayStr()) dayPlans[k].blocks.forEach(b => { if(b.type === 'task') elsewhere.add(b.taskId); }); });
-  const list = dpOrder(dpUnplaced(d).filter(t => !elsewhere.has(t.id)), d);
+  const list = dpOrder(dpUnplaced(d, !chosenOnly).filter(t => !elsewhere.has(t.id)), d);
   const tmp = {}; tmp[d] = plan.blocks;
   let placedN = 0; const left = [];
   list.forEach(t => { const r = dpSlotFor(t, d, tmp); if(r.start != null){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t) }); placedN++; } else left.push({ t, why: r.why }); });
   dpSave(); dpRender();
-  if(!left.length){ showToast(placedN ? '✨ Placed ' + placedN + (placedN > 1 ? ' tasks' : ' task') + ', everything fits.' : 'Nothing more to place.'); return; }
+  if(!chosenOnly){ showToast(placedN ? '✨ Filled the gaps with ' + placedN + (placedN > 1 ? ' more tasks' : ' more task') + (left.length ? '. ' + left.length + ' didn’t fit.' : '.') : 'Nothing else fits in the free time.'); return; }
+  if(!left.length){ showToast(placedN ? '✓ Placed your ' + placedN + (placedN > 1 ? ' tasks' : ' task') + ' by their rules. Now fill the gaps if you like.' : 'Nothing more to place.'); return; }
   const tmp2 = {}; Object.keys(dayPlans).forEach(k => { tmp2[k] = dayPlans[k].blocks.slice(); });
   const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(d, 1), tmp2); if(slot){ (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); } return { t: x.t, why: x.why, slot }; });
   dpSuggestSheet(sugg, placedN, tmp2);
@@ -5083,6 +5087,85 @@ function dpSetFold(on){
   const top = document.getElementById('dp-top'), mi = document.getElementById('dp-mini'), bt = document.getElementById('dp-fold-btn');
   top.style.display = on ? 'none' : ''; mi.style.display = on ? '' : 'none'; bt.textContent = on ? '▾' : '▴';
 }
+
+/* ---------- the step-by-step start: pick tasks, check their rules, set the day, then fill ---------- */
+let dpWizEl = null, dpWizRefresh = null;
+function dpWizard(day){
+  if(dpWizEl) dpWizEl.remove();
+  const plan0 = dpPlan(day), st = { day, step: 1, q: '', ticked: new Set(plan0.chosen || []) };
+  if(!plan0.chosen){ dpEligible(day).forEach(t => { if(t.mustDo || t.priority === 'p1' || (t.dueDate && t.dueDate <= day)) st.ticked.add(t.id); }); }
+  const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 450; dpWizEl = m;
+  const card = document.createElement('div'); card.className = 'modal-card'; card.style.cssText = 'height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;'; m.appendChild(card); document.body.appendChild(m);
+  const leave = () => { m.remove(); dpWizEl = null; dpWizRefresh = null; };
+  const skip = () => { dpWizSkipped.add(st.day); leave(); dpDate = st.day; dpRender(true); };
+  const dn = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+  const pool = () => { const el = new Set(dpEligible(st.day).map(t => t.id)); return tasks.filter(t => !t.microGoal && (!t.done || t.recurring)).map(t => ({ t, ok: el.has(t.id) })); };
+  const draw = () => {
+    const steps = ['Pick tasks', 'Check rules', 'Your day'];
+    card.innerHTML = '<div style="flex:none; padding:12px 0 6px;"><div style="display:flex; align-items:center; justify-content:space-between;"><h3 class="w-title" style="margin:0;"></h3><button type="button" class="icon-btn w-skip" aria-label="Skip" style="font-size:1.2rem;">✕</button></div><div class="w-sub" style="color:var(--muted); font-size:0.82rem; margin-top:2px;"></div></div><div class="w-body" style="flex:1; overflow-y:auto; overscroll-behavior:contain; padding-bottom:16px;"></div><div class="w-foot" style="flex:none; display:flex; gap:8px; padding:10px 0 16px;"></div>';
+    card.querySelector('.w-title').textContent = '🧭 ' + steps[st.step - 1];
+    card.querySelector('.w-sub').textContent = 'Step ' + st.step + ' of 3 · ' + dn(st.day);
+    card.querySelector('.w-skip').onclick = skip;
+    const body = card.querySelector('.w-body'), foot = card.querySelector('.w-foot');
+    const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.onclick = fn; foot.appendChild(b); return b; };
+    if(st.step === 1){
+      body.innerHTML = '<div class="w-days" style="display:flex; gap:6px; margin-bottom:8px;"></div><input type="search" class="w-q" placeholder="Search your tasks, or type a new one" style="width:100%; padding:10px; box-sizing:border-box; margin-bottom:8px;"><div class="w-list"></div>';
+      [['Today', 0], ['Tomorrow', 1]].forEach(([l, o]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tag-btn' + (dpOffsetStr(o) === st.day ? ' selected' : ''); b.style.padding = '8px 12px'; b.textContent = l; b.onclick = () => { st.day = dpOffsetStr(o); st.ticked.clear(); dpEligible(st.day).forEach(t => { if(t.mustDo || t.priority === 'p1' || (t.dueDate && t.dueDate <= st.day)) st.ticked.add(t.id); }); draw(); }; body.querySelector('.w-days').appendChild(b); });
+      const q = body.querySelector('.w-q'); q.value = st.q;
+      const list = body.querySelector('.w-list');
+      const fill = () => {
+        list.innerHTML = ''; const raw = q.value.trim(), f = raw.toLowerCase(); st.q = q.value;
+        const all = pool().filter(x => !f || x.t.name.toLowerCase().includes(f)).sort((a, b) => (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || (st.ticked.has(b.t.id) ? 1 : 0) - (st.ticked.has(a.t.id) ? 1 : 0) || dpRank(a.t) - dpRank(b.t));
+        all.slice(0, 120).forEach(({ t, ok }) => { const row = document.createElement('label'); row.style.cssText = 'display:flex; gap:10px; align-items:center; padding:9px 4px; border-top:1px solid var(--btn);' + (ok ? '' : ' opacity:.5;');
+          const cb = document.createElement('input'); cb.type = 'checkbox'; cb.style.cssText = 'width:24px; height:24px; flex:none; margin:0;'; cb.checked = st.ticked.has(t.id); cb.disabled = !ok; cb.onchange = () => { cb.checked ? st.ticked.add(t.id) : st.ticked.delete(t.id); cnt(); };
+          const txt = document.createElement('div'); txt.style.cssText = 'flex:1; min-width:0;'; const nm = document.createElement('div'); nm.textContent = t.name + (t.mustDo ? ' ❗' : ''); const sub = document.createElement('div'); sub.style.cssText = 'color:var(--muted); font-size:0.78rem;'; sub.textContent = PRIORITY_LABELS[t.priority] + ' · ' + dpTaskMins(t) + ' min' + (t.dueDate ? ' · due ' + new Date(t.dueDate + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '') + (ok ? '' : ' · not available this day');
+          txt.appendChild(nm); txt.appendChild(sub); row.appendChild(cb); row.appendChild(txt); list.appendChild(row); });
+        if(raw && !pool().some(x => x.t.name.toLowerCase() === f)){ const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'settings-item'; nb.style.cssText = 'text-align:left; margin-top:8px;'; nb.innerHTML = '<b></b><br><span style="color:var(--muted); font-size:0.8rem;">' + (all.length ? 'Not one of these? Add it as a new task' : 'Nothing matches. Add it as a new task') + '</span>'; nb.firstChild.textContent = '＋ Add “' + raw + '”'; nb.onclick = () => dpNewTaskSheet(raw, 540, t => { st.ticked.add(t.id); st.q = ''; draw(); }); all.length ? list.appendChild(nb) : list.prepend(nb); }
+        if(!raw && !all.length) list.innerHTML = '<div class="empty">No open tasks yet. Type a name above to add one.</div>';
+      };
+      const cnt = () => { next.textContent = st.ticked.size ? 'Next · ' + st.ticked.size + ' picked' : 'Next'; };
+      q.oninput = fill;
+      btn('Skip to the day', 'settings-item', skip).style.cssText = 'flex:none; width:auto; padding:12px 14px; margin:0;';
+      var next = btn('Next', 'add-btn', () => { if(!st.ticked.size){ showToast('Tick at least one task, or skip to the day.'); return; } st.step = 2; draw(); }); next.style.cssText = 'flex:1;';
+      fill(); cnt();
+    } else if(st.step === 2){
+      const chosen = [...st.ticked].map(id => tasks.find(t => t.id === id)).filter(Boolean);
+      body.innerHTML = '<p style="color:var(--muted); font-size:0.85rem; margin:0 0 6px;">These are the rules the planner will follow. Fix anything that looks wrong before it places them.</p><div class="w-rules"></div>';
+      const box = body.querySelector('.w-rules'); let issues = 0;
+      chosen.forEach(t => {
+        const row = document.createElement('div'); row.style.cssText = 'padding:10px 0; border-top:1px solid var(--btn);';
+        const head = document.createElement('div'); head.style.cssText = 'display:flex; gap:8px; align-items:baseline;'; const nm = document.createElement('b'); nm.style.flex = '1'; nm.textContent = t.name; head.appendChild(nm);
+        const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'tag-btn'; ed.style.padding = '6px 10px'; ed.textContent = '✏️ Edit'; ed.onclick = () => openEditModal(t.id); head.appendChild(ed);
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'tag-btn'; rm.style.padding = '6px 10px'; rm.textContent = 'Remove'; rm.onclick = () => { st.ticked.delete(t.id); draw(); }; head.appendChild(rm);
+        row.appendChild(head);
+        const L = dpRuleLines(t, st.day), lines = document.createElement('div'); lines.style.cssText = 'color:var(--muted); font-size:0.8rem; margin-top:3px;'; lines.textContent = L.length ? L.join(' · ') : 'No rules. It can go anywhere.'; row.appendChild(lines);
+        const warn = (txt, fixLabel, fix) => { issues++; const w = document.createElement('div'); w.style.cssText = 'color:#F5A623; font-size:0.82rem; margin-top:4px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;'; const sp = document.createElement('span'); sp.textContent = '⚠️ ' + txt; w.appendChild(sp); if(fix){ const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tag-btn'; fb.style.padding = '5px 9px'; fb.textContent = fixLabel; fb.onclick = fix; w.appendChild(fb); } row.appendChild(w); };
+        const pre = dpPre(t, st.day); if(pre && !st.ticked.has(pre.id)) warn('Must come after “' + pre.name + '”, which isn’t picked.', 'Add it too', () => { st.ticked.add(pre.id); draw(); });
+        tasks.filter(x => x.afterId === t.id && !x.done && st.ticked.has(x.id) === false && false).forEach(() => {});
+        if(t.dueDate && t.dueDate < st.day) warn('Was due ' + new Date(t.dueDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + '. It will be flagged late.');
+        const e = dpEarliest(t, st.day); if(e.hi - e.lo < dpTaskMins(t)) warn('Its time window is shorter than the task, so it can’t fit this day.');
+        box.appendChild(row);
+      });
+      if(!chosen.length) box.innerHTML = '<div class="empty">Nothing picked. Go back and tick some tasks.</div>';
+      btn('Back', 'settings-item', () => { st.step = 1; draw(); }).style.cssText = 'flex:none; width:auto; padding:12px 18px; margin:0;';
+      btn(issues ? 'Next · ' + issues + ' to look at' : 'Next', 'add-btn', () => { st.step = 3; draw(); }).style.cssText = 'flex:1;';
+    } else {
+      body.innerHTML = '<p style="color:var(--muted); font-size:0.85rem; margin:0 0 8px;">Set the edges of the day, and anything already fixed in it.</p><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;"><span>☀️ Wake up</span><input type="time" class="w-from" step="900" style="padding:8px;"><span>🌙 Bed time</span><input type="time" class="w-to" step="900" style="padding:8px;"></div><div style="display:flex; gap:8px; align-items:center; margin-bottom:14px;"><span>↔ Breathing room between tasks</span><select class="w-gap" style="padding:8px;"><option value="0">None</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></div><b>📌 Fixed events</b><div class="w-fixed" style="margin:6px 0;"></div><div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><input type="text" class="w-fn" placeholder="Nursery run, appointment…" style="flex:1; min-width:140px; padding:9px;"><input type="time" class="w-ft" step="300" style="padding:8px;"><select class="w-fl" style="padding:8px;"></select><button type="button" class="tag-btn w-fa" style="padding:9px 12px;">Add</button></div>';
+      const from = body.querySelector('.w-from'), to = body.querySelector('.w-to'), gap = body.querySelector('.w-gap'); from.value = m2s(dpHours.start); to.value = m2s(dpHours.end); gap.value = String(dpHours.gap || 0);
+      from.onchange = () => { const v = s2m(from.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); } else from.value = m2s(dpHours.start); };
+      to.onchange = () => { const v = s2m(to.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); } else to.value = m2s(dpHours.end); };
+      gap.onchange = () => { dpHours.gap = +gap.value; dpSaveHours(); };
+      const fl = body.querySelector('.w-fl'); [15, 30, 45, 60, 90, 120, 180].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = durLabel(v); fl.appendChild(o); }); fl.value = '60'; body.querySelector('.w-ft').value = '09:00';
+      const fx = body.querySelector('.w-fixed'), drawFx = () => { fx.innerHTML = ''; const fb = dpPlan(st.day).blocks.filter(b => b.type === 'fixed').sort((a, b) => a.start - b.start); if(!fb.length) fx.innerHTML = '<div style="color:var(--muted); font-size:0.85rem;">None yet.</div>'; fb.forEach(b => { const r = document.createElement('div'); r.style.cssText = 'display:flex; gap:8px; align-items:center; padding:5px 0;'; const sp = document.createElement('span'); sp.style.flex = '1'; sp.textContent = mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · ' + (b.label || 'Fixed'); const x = document.createElement('button'); x.type = 'button'; x.className = 'tag-btn'; x.style.padding = '5px 9px'; x.textContent = 'Remove'; x.onclick = () => { const p = dpPlan(st.day); p.blocks = p.blocks.filter(y => y !== b); dpSave(); drawFx(); }; r.appendChild(sp); r.appendChild(x); fx.appendChild(r); }); };
+      drawFx();
+      body.querySelector('.w-fa').onclick = () => { const stt = s2m(body.querySelector('.w-ft').value); if(stt == null) return; dpPlan(st.day).blocks.push({ id: uid(), type: 'fixed', label: body.querySelector('.w-fn').value.trim() || 'Fixed', start: stt, mins: +fl.value }); body.querySelector('.w-fn').value = ''; dpSave(); drawFx(); };
+      btn('Back', 'settings-item', () => { st.step = 2; draw(); }).style.cssText = 'flex:none; width:auto; padding:12px 18px; margin:0;';
+      btn('📍 Place my tasks by their rules', 'add-btn', () => { const p = dpPlan(st.day); p.chosen = [...st.ticked]; dpSave(); leave(); dpDate = st.day; dpRender(true); dpAutoFill(true); }).style.cssText = 'flex:1;';
+    }
+  };
+  dpWizRefresh = draw; draw();
+}
+document.getElementById('dp-wiz-btn').onclick = () => dpWizard(dpDate);
 document.getElementById('dp-play-btn').onclick = () => {
   if(timerState !== 'idle'){ showToast('A session is already running.'); return; }
   const p = dayPlans[todayStr()], blocks = p ? p.blocks.filter(b => b.type === 'task').sort((a, b) => a.start - b.start) : [];
@@ -5129,7 +5212,7 @@ function dpMakeDraggable(el, b){
   let lastTop = 0; sc.addEventListener('scroll', () => { if(sc.scrollTop > 40 && sc.scrollTop > lastTop + 6 && document.getElementById('dp-top').style.display !== 'none') dpSetFold(true); lastTop = sc.scrollTop; }, { passive: true });
 })();
 document.getElementById('edit-modal').style.zIndex = 590; /* so it opens on top of the day planner */
-new MutationObserver(() => { if(document.getElementById('edit-modal').classList.contains('hidden') && !document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }).observe(document.getElementById('edit-modal'), { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(() => { if(document.getElementById('edit-modal').classList.contains('hidden')){ if(dpWizRefresh) dpWizRefresh(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); } }).observe(document.getElementById('edit-modal'), { attributes: true, attributeFilter: ['class'] });
 document.getElementById('open-dayplan-btn').onclick = () => dpOpen();
 document.getElementById('dp-next').onclick = () => dpOpen(todayStr());
 document.getElementById('dp-x-btn').onclick = () => { document.getElementById('dp-modal').classList.add('hidden'); dpUpdateNext(); };
@@ -5138,7 +5221,7 @@ document.getElementById('dp-date').onchange = e => { if(e.target.value){ dpDate 
 document.getElementById('dp-gap').onchange = e => { dpHours.gap = +e.target.value; dpSaveHours(); showToast(dpHours.gap ? 'Auto-fill will leave ' + dpHours.gap + ' min between things.' : 'Auto-fill can put things back to back.'); };
 document.getElementById('dp-from').onchange = e => { const v = s2m(e.target.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.start); };
 document.getElementById('dp-to').onchange = e => { const v = s2m(e.target.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.end); };
-document.getElementById('dp-fill-btn').onclick = dpAutoFill;
+document.getElementById('dp-fill-btn').onclick = () => dpAutoFill(false);
 document.getElementById('dp-clear-btn').onclick = async () => { const p = dpPlan(dpDate); if(!p.blocks.length) return; if(await appConfirm({ title: 'Clear this day’s plan?', text: 'Your tasks stay on your list. Only the timings are removed.', okLabel: 'Clear plan' })){ p.blocks = []; dpSave(); dpRender(); } };
 setInterval(dpUpdateNext, 60000); setTimeout(dpUpdateNext, 800);
 
