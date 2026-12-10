@@ -3874,7 +3874,7 @@ function refreshTimerDisplays(){
     if(nextIdx === -1){ un.innerHTML = '<div class="sp-next-label">Last task 🎯</div>'; }
     else { un.innerHTML = '<div class="sp-next-label">Up next</div><div class="sp-next-name"></div><div class="sp-next-time">' + formatTime(runMins(tasks[nextIdx]) * 60) + '</div>'; un.querySelector('.sp-next-name').textContent = tasks[nextIdx].name; } }
 
-  document.getElementById('mini-task').textContent = t.name;
+  document.getElementById('mini-task').textContent = t.name; document.getElementById('mini-task').dataset.taskId = t.id;
   document.getElementById('mini-clock').textContent = formatTime(secondsLeft);
   document.getElementById('mini-playpause').textContent = timerState === 'paused' ? '▶' : '⏸';
 }
@@ -4617,6 +4617,7 @@ async function openTaskMenu(id, fromPlan){
   const items = [];
   const add = (label, fn) => items.push({ label, fn });
   if(!t.done) add('✅ Complete', () => { boardMarkDone(id); refreshReviewList(id, true); });
+  if(t.done) add('↩ Not done after all', () => { undoCompletedTask(id); refreshReviewList(id, true); });
   if(t.done) add('➕ Needs more time', () => addMoreOf(t));
   add('😴 Snooze', () => snoozeFromReview(id));
   add('✏️ Edit', () => { if(fromPlan && qfOpen()){ editOpenedFromQF = true; document.getElementById('qf-modal').classList.add('hidden'); } else if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
@@ -4931,13 +4932,16 @@ function dpRuleLines(t, day){
 function dpRulesSheet(id){
   const b = dpPlan(dpDate).blocks.find(x => x.id === id), t = b && tasks.find(x => x.id === b.taskId); if(!t) return;
   dpSheet((card, close) => {
-    card.innerHTML = '<h3 style="margin:12px 0 2px;"></h3><p class="dpr-sub" style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;"></p><div class="dpr-bad" style="color:#F5A623; font-size:0.85rem; margin-bottom:8px;"></div><div class="dpr-list" style="margin-bottom:10px;"></div><button type="button" class="add-btn dpr-edit" style="width:100%; margin:4px 0 6px;">✏️ Edit task & rules</button><button type="button" class="settings-item dpr-more"><b>Time, length or remove</b></button><button type="button" class="settings-item dpr-close" style="margin-bottom:14px;"><b>Close</b></button>';
+    card.innerHTML = '<h3 style="margin:12px 0 2px;"></h3><p class="dpr-sub" style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;"></p><div class="dpr-bad" style="color:#F5A623; font-size:0.85rem; margin-bottom:8px;"></div><div class="dpr-list" style="margin-bottom:10px;"></div><button type="button" class="add-btn dpr-done" style="width:100%; margin:4px 0 6px;"></button><button type="button" class="settings-item dpr-edit"><b>✏️ Edit task & rules</b></button><button type="button" class="settings-item dpr-more"><b>Time, length or remove</b></button><button type="button" class="settings-item dpr-menu"><b>⋯ Snooze, priority, delete…</b></button><button type="button" class="settings-item dpr-close" style="margin-bottom:14px;"><b>Close</b></button>';
     card.querySelector('h3').textContent = t.name; card.querySelector('.dpr-sub').textContent = mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · rules for this task';
     const bad = dpCheck(b, dpDate); if(bad.length) card.querySelector('.dpr-bad').textContent = '⚠️ Right now: ' + bad.join('; '); else card.querySelector('.dpr-bad').remove();
     const L = dpRuleLines(t, dpDate), list = card.querySelector('.dpr-list');
     if(!L.length) list.innerHTML = '<div style="color:var(--muted); font-size:0.88rem;">No rules on this task. It can go anywhere in your day.</div>'; else L.forEach(x => { const r = document.createElement('div'); r.style.cssText = 'padding:6px 0; border-top:1px solid var(--btn); font-size:0.92rem;'; r.textContent = x; list.appendChild(r); });
+    { const db = card.querySelector('.dpr-done'), isDone = !!(b.finished || (t.done && !t.recurring)); db.textContent = isDone ? '↩ Not done after all' : '✓ Mark done';
+      db.onclick = () => { close(); if(isDone){ if(typeof undoCompletedTask === 'function') undoCompletedTask(t.id); } else boardMarkDone(t.id); setTimeout(() => { try{ dpSyncDone(); dpRender(); }catch(e){} }, 50); }; }
     card.querySelector('.dpr-edit').onclick = () => { close(); openEditModal(t.id); };
     card.querySelector('.dpr-more').onclick = () => { close(); dpBlockSheet(id); };
+    card.querySelector('.dpr-menu').onclick = () => { close(); openTaskMenu(t.id, false); };
     card.querySelector('.dpr-close').onclick = close;
   });
 }
@@ -4979,6 +4983,7 @@ function dpBlockSheet(id){
       const mv = document.createElement('button'); mv.type = 'button'; mv.className = 'settings-item'; mv.innerHTML = '<b>↪ Move to the next slot that works</b>';
       mv.onclick = () => { const sn = dpSnap(), o = { excl: b, mins: b.mins, minStart: b.start + 5 }; const r = dpFindSlot(t, dpDate, null, o); if(!r){ showToast('No valid slot found in the next 3 weeks.'); return; } const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b); dpSave(); close(); dpRender(); dpUndo('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); };
       card.querySelector('.dpb-done').before(mv);
+      { const isDone = !!(b.finished || (t.done && !t.recurring)); const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'settings-item'; dn.innerHTML = isDone ? '<b>↩ Not done after all</b>' : '<b>✓ Mark done</b>'; dn.onclick = () => { close(); if(isDone){ if(typeof undoCompletedTask === 'function') undoCompletedTask(t.id); } else boardMarkDone(t.id); setTimeout(() => { try{ dpSyncDone(); dpRender(); }catch(e){} }, 50); }; card.querySelector('.dpb-done').before(dn); }
       const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'settings-item'; ed.innerHTML = '<b>✏️ Edit task & rules</b><br><span style="color:var(--muted); font-size:0.8rem;">Due date, earliest time, AM/PM, do after / do before, length</span>';
       ed.onclick = () => { close(); openEditModal(t.id); };
       card.querySelector('.dpb-done').before(ed);
@@ -5108,6 +5113,7 @@ function dpUpdateNext(){
   const nx = p && p.blocks.filter(b => !b.finished && b.start + b.mins > nowM).sort((a, b) => a.start - b.start)[0];
   if(!nx){ el.style.display = 'none'; return; }
   const t = nx.type === 'task' ? tasks.find(x => x.id === nx.taskId) : null;
+  if(t) el.dataset.taskId = t.id; else delete el.dataset.taskId;
   el.textContent = '🗓 ' + (nx.start <= nowM ? 'Now' : 'Next') + ': ' + mLabel(nx.start) + ' ' + (t ? t.name : (nx.label || 'Fixed')) + ' (' + durLabel(nx.mins) + ')'; el.style.display = '';
 }
 
