@@ -1482,7 +1482,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day plan</h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day plan</h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:auto;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
         <button id="dp-fold-btn" class="icon-btn" aria-label="Show or hide options" style="font-size:1.1rem; margin-left:6px;">▴</button>
@@ -1865,6 +1865,7 @@ function save(){
   }
   localStorage.setItem('powerHourTasks', JSON.stringify(tasks));
   localStorage.setItem('powerHourDeletedCompleted', JSON.stringify(deletedCompleted));
+  try{ dpSyncDone(); }catch(e){}
 }
 
 /* ---------- priority & tag pickers ---------- */
@@ -4854,11 +4855,12 @@ function dpRender(scrollTo){
   sorted.forEach(b => {
     const t = b.type === 'task' ? tasks.find(x => x.id === b.taskId) : null, el = document.createElement('div'); el.className = 'dp-block';
     const n = b.__n || 1, top = vis[b.id].top, h = vis[b.id].h, short = h < 62;
-    const col = b.type === 'task' && t ? 'var(--' + t.priority + ')' : (b.type === 'break' ? '#3DDC97' : 'var(--muted)');
-    const bad = dpCheck(b, d); el.style.cssText = 'position:absolute; left:calc(58px + (100% - 58px) * ' + (cols[b.id] / n) + '); width:calc((100% - 58px) / ' + n + ' - 3px); top:' + top + 'px; height:' + h + 'px; background:var(--btn); border-left:4px solid ' + col + '; border-radius:8px; padding:3px 7px; overflow:hidden; font-size:0.82rem; line-height:1.25; cursor:pointer; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; word-break:break-word;' + (over.has(b.id) ? ' outline:2px solid var(--danger);' : (bad.length ? ' outline:2px solid #F5A623;' : '')) + (t && t.done && !t.recurring ? ' opacity:.55;' : '');
+    const col = b.finished ? 'var(--muted)' : b.type === 'task' && t ? 'var(--' + t.priority + ')' : (b.type === 'break' ? '#3DDC97' : 'var(--muted)');
+    const bad = dpCheck(b, d); el.style.cssText = 'position:absolute; left:calc(58px + (100% - 58px) * ' + (cols[b.id] / n) + '); width:calc((100% - 58px) / ' + n + ' - 3px); top:' + top + 'px; height:' + h + 'px; background:var(--btn); border-left:4px solid ' + col + '; border-radius:8px; padding:3px 7px; overflow:hidden; font-size:0.82rem; line-height:1.25; cursor:pointer; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; word-break:break-word;' + (over.has(b.id) ? ' outline:2px solid var(--danger);' : (bad.length ? ' outline:2px solid #F5A623;' : '')) + ((b.finished || (t && t.done && !t.recurring)) ? ' opacity:.5; filter:grayscale(1);' : '');
     const name = b.type === 'task' ? (t ? t.name : '(deleted task)') : (b.type === 'break' ? (b.walk ? '🚶 ' : '☕ ') + (b.label || 'Break') : '📌 ' + (b.label || 'Fixed'));
     el.innerHTML = '<b style="display:block;"></b><div style="color:var(--muted); font-size:0.72rem;">' + mLabel(b.start) + (short ? ' · ' : '–' + mLabel(b.start + b.mins) + ' · ') + durLabel(b.mins) + '</div>';
-    el.querySelector('b').textContent = (dayRun && t && tasks[currentIndex] && tasks[currentIndex].id === t.id && timerState !== 'idle' ? '▶ ' : '') + (bad.length ? '⚠️ ' : '') + (t && t.done && !t.recurring ? '✓ ' : '') + name;
+    const fin = !!(b.finished || (t && t.done && !t.recurring)); if(fin) el.querySelector('b').style.textDecoration = 'line-through';
+    el.querySelector('b').textContent = (fin ? '✓ ' : '') + (dayRun && t && tasks[currentIndex] && tasks[currentIndex].id === t.id && timerState !== 'idle' ? '▶ ' : '') + (bad.length ? '⚠️ ' : '') + name;
     el.addEventListener('click', ev => ev.stopPropagation()); tapOrDouble(el, '.nothing', () => { if(Date.now() - dpDragEnd < 450) return; dpBlockSheet(b.id); }, () => { if(Date.now() - dpDragEnd < 450) return; if(b.type === 'task') dpRulesSheet(b.id); else dpBlockSheet(b.id); });
     dpMakeDraggable(el, b);
     grid.appendChild(el);
@@ -5043,7 +5045,7 @@ function dpOrder(list, d){
 }
 /* what breaks the rules for a block that is already on the day */
 function dpCheck(b, day){
-  if(b.type !== 'task') return [];
+  if(b.type !== 'task' || b.finished) return [];
   const t = tasks.find(x => x.id === b.taskId); if(!t) return [];
   const r = [], end = b.start + b.mins;
   const nb = s2m(t.notBeforeTime); if(nb != null && b.start < nb) r.push('can’t be done before ' + mLabel(nb));
@@ -5085,10 +5087,20 @@ function dpSuggestSheet(sugg, placedN, tmp2){
     card.querySelector('.dpg-no').onclick = close;
   });
 }
+/* blocks of finished tasks stay on the plan, faded out; they come back to life if the completion is undone */
+function dpSyncDone(){
+  const today = todayStr(); let ch = false;
+  Object.keys(dayPlans).forEach(day => dayPlans[day].blocks.forEach(b => {
+    if(b.type !== 'task') return; const t = tasks.find(x => x.id === b.taskId); if(!t) return;
+    const fin = (t.done && (!t.recurring || day <= today)) || (t.recurring && day === today && t.scheduledDate && t.scheduledDate > today);
+    if(fin && !b.finished){ b.finished = true; ch = true; } else if(!fin && b.finished && day >= today){ delete b.finished; ch = true; }
+  }));
+  if(ch){ localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); try{ dpUpdateNext(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }catch(e){} }
+}
 function dpUpdateNext(){
   const el = document.getElementById('dp-next'); if(!el) return;
   const p = dayPlans[todayStr()], nowM = new Date().getHours() * 60 + new Date().getMinutes();
-  const nx = p && p.blocks.filter(b => b.start + b.mins > nowM).sort((a, b) => a.start - b.start)[0];
+  const nx = p && p.blocks.filter(b => !b.finished && b.start + b.mins > nowM).sort((a, b) => a.start - b.start)[0];
   if(!nx){ el.style.display = 'none'; return; }
   const t = nx.type === 'task' ? tasks.find(x => x.id === nx.taskId) : null;
   el.textContent = '🗓 ' + (nx.start <= nowM ? 'Now' : 'Next') + ': ' + mLabel(nx.start) + ' ' + (t ? t.name : (nx.label || 'Fixed')) + ' (' + durLabel(nx.mins) + ')'; el.style.display = '';
@@ -5098,7 +5110,7 @@ function dpUpdateNext(){
 let dpDragEnd = 0, dpBusy = false;
 function dpSetFold(on){
   const top = document.getElementById('dp-top'), mi = document.getElementById('dp-mini'), bt = document.getElementById('dp-fold-btn');
-  top.style.display = on ? 'none' : ''; mi.style.display = on ? '' : 'none'; bt.textContent = on ? '▾' : '▴';
+  top.style.display = on ? 'none' : ''; mi.style.display = on ? '' : 'none'; const h3 = document.querySelector('#dp-modal h3'); if(h3) h3.style.display = on ? 'none' : ''; bt.textContent = on ? '▾' : '▴';
 }
 
 /* ---------- the step-by-step start: pick tasks, check their rules, set the day, then fill ---------- */
@@ -5134,7 +5146,7 @@ let dpFpBefore = null;
 function dpReflow(day, changed, snapOverride){
   const pl = dpPlan(day); if(!pl.blocks.some(b => b.type === 'task')) return false;
   const sn = snapOverride || dpSnap();
-  const redo = pl.blocks.filter(b => b.type === 'task' && (changed.has(b.taskId) || (!b.accepted && (b.auto || dpCheck(b, day).length))));
+  const redo = pl.blocks.filter(b => b.type === 'task' && !b.finished && (changed.has(b.taskId) || (!b.accepted && (b.auto || dpCheck(b, day).length))));
   if(!redo.length) return false;
   pl.blocks = pl.blocks.filter(b => !redo.includes(b));
   const list = dpOrder(redo.map(b => tasks.find(x => x.id === b.taskId)).filter(t => t && !(t.done && !t.recurring)), day);
@@ -5239,7 +5251,7 @@ document.getElementById('session-plan-btn').onclick = () => { dpDate = todayStr(
 document.getElementById('dp-play-btn').onclick = () => {
   if(timerState !== 'idle' && dayRun){ document.getElementById('dp-modal').classList.add('hidden'); dpUpdateNext(); return; }
   if(timerState !== 'idle'){ showToast('A session is already running.'); return; }
-  const p = dayPlans[todayStr()], blocks = p ? p.blocks.filter(b => b.type === 'task').sort((a, b) => a.start - b.start) : [];
+  const p = dayPlans[todayStr()], blocks = p ? p.blocks.filter(b => b.type === 'task' && !b.finished).sort((a, b) => a.start - b.start) : [];
   const ids = []; blocks.forEach(b => { const t = tasks.find(x => x.id === b.taskId); if(t && !t.microGoal && (!t.done || t.recurring) && !ids.includes(t.id)) ids.push(t.id); });
   if(!ids.length){ showToast('Nothing planned for today yet. Add or fill some tasks first.'); return; }
   dayRun = ids; sessionTaskIds = ids.slice(); sessionTimedIds = [];
