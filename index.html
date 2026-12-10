@@ -1506,6 +1506,7 @@
       </div>
       </div>
     </div>
+    <div id="dp-late" style="display:none; flex:none; align-items:center; gap:8px; padding:8px 10px; margin:4px 0; border-radius:10px; background:rgba(245,166,35,.16); border:1px solid #F5A623; font-size:0.85rem;"><span id="dp-late-txt" style="flex:1;"></span><button type="button" id="dp-late-btn" class="tag-btn" style="padding:6px 10px; flex:none;">Re-fit the day</button></div>
     <div id="dp-scroll" style="flex:1; overflow-y:auto; overscroll-behavior:contain; padding-bottom:60px; position:relative; touch-action:pan-y;"><div id="dp-grid" style="position:relative;"></div></div>
   </div>
 </div>
@@ -4877,8 +4878,9 @@ function dpRender(scrollTo){
   if(over.size) w.push('⚠️ ' + over.size + ' blocks overlap');
   blocks.forEach(b => { const c = dpCheck(b, d); if(c.length && w.length < 7){ const t = tasks.find(x => x.id === b.taskId); w.push('⚠️ ' + (t ? t.name : 'Task') + ' ' + c[0]); } });
   if(blocks.some(b => b.start < start || b.start + b.mins > end)) w.push('⚠️ some blocks sit outside wake up and bed time');
-  const od = d === todayStr() ? dpCatchUpList() : []; if(od.length) w.push('⏰ ' + od.length + ' earlier task' + (od.length > 1 ? 's aren’t' : ' isn’t') + ' ticked off');
-  { const wEl = document.getElementById('dp-warn'); wEl.innerHTML = w.join('<br>'); if(od.length){ const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'tag-btn'; cb.style.cssText = 'padding:5px 10px; margin-top:4px;'; cb.textContent = 'Re-fit the day'; cb.onclick = () => dpCatchUp(false); wEl.appendChild(document.createElement('br')); wEl.appendChild(cb); } if(over.size){ const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'tag-btn'; fx.style.cssText = 'padding:5px 10px; margin-top:4px;'; fx.textContent = 'Fix the overlaps'; fx.onclick = () => { const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }; wEl.appendChild(document.createElement('br')); wEl.appendChild(fx); } }
+  const od = d === todayStr() ? dpCatchUpList() : [];
+  { const lb = document.getElementById('dp-late'); lb.style.display = od.length ? 'flex' : 'none'; if(od.length){ document.getElementById('dp-late-txt').textContent = '⏰ ' + od.length + ' planned task' + (od.length > 1 ? 's are' : ' is') + ' past and not ticked off. Done them? Tick them. Otherwise re-fit.'; document.getElementById('dp-late-btn').onclick = () => dpCatchUp(false); } }
+  { const wEl = document.getElementById('dp-warn'); wEl.innerHTML = w.join('<br>'); if(over.size){ const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'tag-btn'; fx.style.cssText = 'padding:5px 10px; margin-top:4px;'; fx.textContent = 'Fix the overlaps'; fx.onclick = () => { const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }; wEl.appendChild(document.createElement('br')); wEl.appendChild(fx); } }
   if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = blocks.length ? Math.min(...blocks.map(b => b.start)) : (isToday ? Math.max(start, nowM - 30) : start); sc.scrollTop = Math.max(0, (first - start) / 30 * DP_ROW - 20); }
   { const pb = document.getElementById('dp-play-btn'); if(pb) pb.textContent = (dayRun && timerState !== 'idle') ? '↩ Back to session' : '▶ Play'; }
   { const mi = document.getElementById('dp-mini'); if(mi) mi.textContent = dpDayName(d).replace(/^./, c => c.toUpperCase()) + ' · ' + durLabel(planned) + ' planned' + (w.length ? ' · ⚠️ ' + w.length : ''); }
@@ -5081,14 +5083,30 @@ function dpAutoFill(chosenOnly){
   const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(d, 1), tmp2); if(slot){ (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); } return { t: x.t, why: x.why, slot }; });
   dpSuggestSheet(sugg, placedN, tmp2); if(placedN) dpUndo('Placed ' + placedN + ' by their rules.', snapA);
 }
+let dpPendingSugg = null, dpPendingDay = null;
+/* after a rule was changed from the "didn't fit" list, try again with the new rules */
+function dpResuggest(){
+  const ids = dpPendingSugg, day = dpPendingDay || dpDate; dpPendingSugg = null; if(!ids) return;
+  const placed = new Set(); Object.keys(dayPlans).forEach(k => dayPlans[k].blocks.forEach(b => { if(b.type === 'task') placed.add(b.taskId); }));
+  const list = dpOrder(ids.map(id => tasks.find(t => t.id === id)).filter(t => t && !(t.done && !t.recurring) && !placed.has(t.id)), day);
+  if(!list.length){ dpRender(); return; }
+  const sn = dpSnap(), pl = dpPlan(day), tmp = {}; tmp[day] = pl.blocks; let n = 0; const left = [];
+  list.forEach(t => { const r = dpSlotFor(t, day, tmp); if(r.start != null){ pl.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); n++; } else left.push({ t, why: r.why }); });
+  dpSave(); dpRender();
+  if(n) dpUndo('Fitted ' + n + ' with the new rules.', sn);
+  if(left.length){ const tmp2 = {}; Object.keys(dayPlans).forEach(k => { tmp2[k] = dayPlans[k].blocks.slice(); });
+    const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(day, 1), tmp2); if(slot) (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); return { t: x.t, why: x.why, slot }; });
+    dpSuggestSheet(sugg, 0, tmp2); }
+}
 function dpSuggestSheet(sugg, placedN, tmp2){
   dpSheet((card, close) => {
-    card.innerHTML = '<h3 style="margin:12px 0 4px;"></h3><p style="color:var(--muted); font-size:0.85rem; margin:0 0 8px;">These don’t fit here. This is the next place each one can go without breaking its rules.</p><div class="dpg-list" style="max-height:44vh; overflow-y:auto;"></div><button type="button" class="add-btn dpg-go" style="width:100%; margin:10px 0 6px;">Move them there</button><button type="button" class="settings-item dpg-no" style="margin-bottom:14px;"><b>Leave them for now</b></button>';
+    card.innerHTML = '<h3 style="margin:12px 0 4px;"></h3><p style="color:var(--muted); font-size:0.85rem; margin:0 0 8px;">These don’t fit here. This is the next place each one can go without breaking its rules. Double-tap one to edit its rules, complete it or snooze it.</p><div class="dpg-list" style="max-height:44vh; overflow-y:auto;"></div><button type="button" class="add-btn dpg-go" style="width:100%; margin:10px 0 6px;">Move them there</button><button type="button" class="settings-item dpg-no" style="margin-bottom:14px;"><b>Leave them for now</b></button>';
     card.querySelector('h3').textContent = (placedN ? '✨ Placed ' + placedN + '. ' : '') + sugg.length + ' didn’t fit';
     const list = card.querySelector('.dpg-list'); let movable = 0;
     sugg.forEach(x => { const row = document.createElement('div'); row.style.cssText = 'padding:8px 0; border-top:1px solid var(--btn); font-size:0.88rem;'; const nm = document.createElement('b'); nm.textContent = x.t.name; const sub = document.createElement('div'); sub.style.cssText = 'color:var(--muted); font-size:0.8rem;';
       if(x.slot){ movable++; sub.textContent = '→ ' + dpDayName(x.slot.day) + ' at ' + mLabel(x.slot.start) + (x.slot.late ? ' ⚠️ after its due date' : '') + ' (' + (x.why || 'no room') + ' here)'; } else sub.textContent = 'No valid slot in the next 3 weeks' + (x.why ? ' (' + x.why + ')' : '');
-      row.appendChild(nm); row.appendChild(sub); list.appendChild(row); });
+      row.style.cursor = 'pointer'; row.appendChild(nm); row.appendChild(sub); list.appendChild(row);
+      tapOrDouble(row, '.nothing', () => {}, async () => { dpPendingSugg = sugg.map(y => y.t.id); dpPendingDay = dpDate; close(); await openTaskMenu(x.t.id, false); setTimeout(() => { const em = document.getElementById('edit-modal'); if(em.classList.contains('hidden')) dpResuggest(); }, 450); }); });
     const go = card.querySelector('.dpg-go'); if(!movable) go.style.display = 'none';
     go.onclick = () => { const sn = dpSnap(); sugg.forEach(x => { if(x.slot){ const p = dpPlan(x.slot.day); p.blocks.push({ id: uid(), type: 'task', taskId: x.t.id, start: x.slot.start, mins: dpTaskMins(x.t), auto: true }); } }); dpSave(); close(); dpRender(); dpUndo('Moved ' + movable + ' to later slots.', sn); };
     card.querySelector('.dpg-no').onclick = close;
@@ -5111,10 +5129,11 @@ function dpUpdateNext(){
   const el = document.getElementById('dp-next'); if(!el) return;
   const p = dayPlans[todayStr()], nowM = new Date().getHours() * 60 + new Date().getMinutes();
   const nx = p && p.blocks.filter(b => !b.finished && b.start + b.mins > nowM).sort((a, b) => a.start - b.start)[0];
-  if(!nx){ el.style.display = 'none'; return; }
+  const lateN = dpCatchUpList().length, lateTxt = lateN ? '⏰ ' + lateN + ' planned task' + (lateN > 1 ? 's' : '') + ' past, not ticked off' : '';
+  if(!nx){ if(lateN){ el.textContent = lateTxt + ' · tap to catch up'; el.style.display = ''; } else el.style.display = 'none'; return; }
   const t = nx.type === 'task' ? tasks.find(x => x.id === nx.taskId) : null;
   if(t) el.dataset.taskId = t.id; else delete el.dataset.taskId;
-  el.textContent = '🗓 ' + (nx.start <= nowM ? 'Now' : 'Next') + ': ' + mLabel(nx.start) + ' ' + (t ? t.name : (nx.label || 'Fixed')) + ' (' + durLabel(nx.mins) + ')'; el.style.display = '';
+  el.textContent = '🗓 ' + (nx.start <= nowM ? 'Now' : 'Next') + ': ' + mLabel(nx.start) + ' ' + (t ? t.name : (nx.label || 'Fixed')) + ' (' + durLabel(nx.mins) + ')' + (lateN ? '\n' + lateTxt : ''); el.style.whiteSpace = 'pre-line'; el.style.display = '';
 }
 
 /* ---------- dragging blocks, pinch zoom, folding the header ---------- */
@@ -5379,6 +5398,7 @@ new MutationObserver(() => { const em = document.getElementById('edit-modal');
   if(!em.classList.contains('hidden')){ dpFpBefore = new Map(tasks.map(t => [t.id, dpFp(t)])); return; }
   const changed = new Set(); if(dpFpBefore){ tasks.forEach(t => { if(dpFpBefore.has(t.id) && dpFpBefore.get(t.id) !== dpFp(t)) changed.add(t.id); }); } dpFpBefore = null;
   if(dpWizRefresh) dpWizRefresh();
+  if(dpPendingSugg){ dpResuggest(); return; }
   if(!document.getElementById('dp-modal').classList.contains('hidden')){ if(!(changed.size && dpReflow(dpDate, changed))) dpRender(); } }).observe(document.getElementById('edit-modal'), { attributes: true, attributeFilter: ['class'] });
 document.getElementById('open-dayplan-btn').onclick = () => dpOpen();
 document.getElementById('dp-next').onclick = () => dpOpen(todayStr());
