@@ -4861,7 +4861,7 @@ function dpRender(scrollTo){
     const name = b.type === 'task' ? (t ? t.name : '(deleted task)') : (b.type === 'break' ? (b.walk ? '🚶 ' : '☕ ') + (b.label || 'Break') : '📌 ' + (b.label || 'Fixed'));
     el.innerHTML = '<b style="display:block;"></b><div style="color:var(--muted); font-size:0.72rem;">' + mLabel(b.start) + (short ? ' · ' : '–' + mLabel(b.start + b.mins) + ' · ') + durLabel(b.mins) + '</div>';
     const fin = !!(b.finished || (t && t.done && !t.recurring)); if(fin) el.querySelector('b').style.textDecoration = 'line-through';
-    el.querySelector('b').textContent = (fin ? '✓ ' : '') + (dayRun && t && tasks[currentIndex] && tasks[currentIndex].id === t.id && timerState !== 'idle' ? '▶ ' : '') + (bad.length ? '⚠️ ' : '') + name;
+    const overdue = !fin && b.type === 'task' && d === todayStr() && b.start + b.mins <= dpNowM(); el.querySelector('b').textContent = (overdue ? '⏰ ' : '') + (fin ? '✓ ' : '') + (dayRun && t && tasks[currentIndex] && tasks[currentIndex].id === t.id && timerState !== 'idle' ? '▶ ' : '') + (bad.length ? '⚠️ ' : '') + name;
     el.addEventListener('click', ev => ev.stopPropagation()); tapOrDouble(el, '.nothing', () => { if(Date.now() - dpDragEnd < 450) return; dpBlockSheet(b.id); }, () => { if(Date.now() - dpDragEnd < 450) return; if(b.type === 'task') dpRulesSheet(b.id); else dpBlockSheet(b.id); });
     dpMakeDraggable(el, b);
     grid.appendChild(el);
@@ -4876,7 +4876,8 @@ function dpRender(scrollTo){
   if(over.size) w.push('⚠️ ' + over.size + ' blocks overlap');
   blocks.forEach(b => { const c = dpCheck(b, d); if(c.length && w.length < 7){ const t = tasks.find(x => x.id === b.taskId); w.push('⚠️ ' + (t ? t.name : 'Task') + ' ' + c[0]); } });
   if(blocks.some(b => b.start < start || b.start + b.mins > end)) w.push('⚠️ some blocks sit outside wake up and bed time');
-  { const wEl = document.getElementById('dp-warn'); wEl.innerHTML = w.join('<br>'); if(over.size){ const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'tag-btn'; fx.style.cssText = 'padding:5px 10px; margin-top:4px;'; fx.textContent = 'Fix the overlaps'; fx.onclick = () => { const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }; wEl.appendChild(document.createElement('br')); wEl.appendChild(fx); } }
+  const od = d === todayStr() ? dpCatchUpList() : []; if(od.length) w.push('⏰ ' + od.length + ' earlier task' + (od.length > 1 ? 's aren’t' : ' isn’t') + ' ticked off');
+  { const wEl = document.getElementById('dp-warn'); wEl.innerHTML = w.join('<br>'); if(od.length){ const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'tag-btn'; cb.style.cssText = 'padding:5px 10px; margin-top:4px;'; cb.textContent = 'Re-fit the day'; cb.onclick = () => dpCatchUp(false); wEl.appendChild(document.createElement('br')); wEl.appendChild(cb); } if(over.size){ const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'tag-btn'; fx.style.cssText = 'padding:5px 10px; margin-top:4px;'; fx.textContent = 'Fix the overlaps'; fx.onclick = () => { const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }; wEl.appendChild(document.createElement('br')); wEl.appendChild(fx); } }
   if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = blocks.length ? Math.min(...blocks.map(b => b.start)) : (isToday ? Math.max(start, nowM - 30) : start); sc.scrollTop = Math.max(0, (first - start) / 30 * DP_ROW - 20); }
   { const pb = document.getElementById('dp-play-btn'); if(pb) pb.textContent = (dayRun && timerState !== 'idle') ? '↩ Back to session' : '▶ Play'; }
   { const mi = document.getElementById('dp-mini'); if(mi) mi.textContent = dpDayName(d).replace(/^./, c => c.toUpperCase()) + ' · ' + durLabel(planned) + ' planned' + (w.length ? ' · ⚠️ ' + w.length : ''); }
@@ -5067,7 +5068,7 @@ function dpAutoFill(chosenOnly){
   const list = dpOrder(dpUnplaced(d, !chosenOnly).filter(t => !elsewhere.has(t.id)), d);
   const tmp = {}; tmp[d] = plan.blocks;
   let placedN = 0; const left = [];
-  list.forEach(t => { const r = dpSlotFor(t, d, tmp); if(r.start != null){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); placedN++; } else left.push({ t, why: r.why }); });
+  list.forEach(t => { const r = dpSlotFor(t, d, tmp); if(r.start != null){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true, fill: !chosenOnly }); placedN++; } else left.push({ t, why: r.why }); });
   dpSave(); dpRender();
   if(!chosenOnly){ if(placedN) dpUndo('✨ Filled the gaps with ' + placedN + (placedN > 1 ? ' more tasks' : ' more task') + (left.length ? '. ' + left.length + ' didn’t fit.' : '.'), snapA); else showToast('Nothing else fits in the free time.'); return; }
   if(!left.length){ if(placedN) dpUndo('✓ Placed your ' + placedN + (placedN > 1 ? ' tasks' : ' task') + ' by their rules. Now fill the gaps if you like.', snapA); else showToast('Nothing more to place.'); return; }
@@ -5090,13 +5091,14 @@ function dpSuggestSheet(sugg, placedN, tmp2){
 }
 /* blocks of finished tasks stay on the plan, faded out; they come back to life if the completion is undone */
 function dpSyncDone(quiet){
-  const today = todayStr(); let ch = false; const gone = new Set((typeof deletedCompleted !== 'undefined' ? deletedCompleted : []).map(x => x.id));
+  const today = todayStr(); let ch = false, nf = false; const gone = new Set((typeof deletedCompleted !== 'undefined' ? deletedCompleted : []).map(x => x.id));
   Object.keys(dayPlans).forEach(day => dayPlans[day].blocks.forEach(b => {
     if(b.type !== 'task') return; const t = tasks.find(x => x.id === b.taskId);
     if(!t){ if(gone.has(b.taskId) && !b.finished && day >= today){ b.finished = true; ch = true; } return; }
     const fin = (t.done && (!t.recurring || day <= today)) || (t.recurring && day === today && t.scheduledDate && t.scheduledDate > today);
-    if(fin && !b.finished){ b.finished = true; ch = true; } else if(!fin && b.finished && day >= today){ delete b.finished; ch = true; }
+    if(fin && !b.finished){ b.finished = true; ch = true; if(day === today) nf = true; } else if(!fin && b.finished && day >= today){ delete b.finished; ch = true; }
   }));
+  if(nf && dayPlans[today]){ clearTimeout(dpCatchTimer); dpCatchTimer = setTimeout(() => { try{ dpCatchUp(true); }catch(e){} }, 8000); }
   if(ch){ localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); if(!quiet) try{ dpUpdateNext(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }catch(e){} }
 }
 function dpUpdateNext(){
@@ -5151,6 +5153,47 @@ async function dpApplyGap(val, day){
   if(c !== 0){ showToast(note); return; }
   const r = dpRespace(day, val, false); dpSave(); dpRender();
   dpUndo('Shifted ' + r.moved + ' task' + (r.moved > 1 ? 's' : '') + ' to leave ' + val + ' min between them.' + (r.spill ? ' ⚠️ ' + r.spill + ' now run past bed time.' : ''), sn);
+}
+/* ---------- catching up: what was planned earlier today but isn't ticked off ---------- */
+let dpCatchTimer = 0, dpAskedAt = 0;
+const dpNowM = () => { const n = new Date(); return Math.ceil((n.getHours() * 60 + n.getMinutes()) / 5) * 5; };
+function dpCatchUpList(){
+  try{ dpSyncDone(true); }catch(e){}
+  const pl = dayPlans[todayStr()]; if(!pl) return []; const now = dpNowM();
+  return pl.blocks.filter(b => b.type === 'task' && !b.finished && b.start + b.mins <= now && tasks.some(t => t.id === b.taskId && !(t.done && !t.recurring)));
+}
+/* scheduled tasks are re-fitted into what's left of today; filler tasks are dropped from the plan (not snoozed, still on the list) */
+function dpCatchUp(auto){
+  const day = todayStr(), pl = dpPlan(day), over = dpCatchUpList();
+  if(!over.length){ delete pl.catchup; dpSave(); return false; }
+  const sn = dpSnap(), now = dpNowM(), rm = b => { const i = pl.blocks.indexOf(b); if(i > -1) pl.blocks.splice(i, 1); };
+  const dropped = [], redo = [];
+  over.forEach(b => { const t = tasks.find(x => x.id === b.taskId); rm(b); (b.fill ? dropped : redo).push(t); });
+  const futureFill = () => pl.blocks.filter(b => b.fill && !b.finished && b.start >= now).sort((a, b) => PRIORITIES.indexOf(tasks.find(x => x.id === b.taskId)?.priority) < PRIORITIES.indexOf(tasks.find(x => x.id === a.taskId)?.priority) ? 1 : -1 || b.start - a.start);
+  const tmp = {}; tmp[day] = pl.blocks; let kept = 0; const left = [];
+  dpOrder(redo, day).forEach(t => { let r = dpSlotFor(t, day, tmp);
+    while(r.start == null){ const f = futureFill()[0]; if(!f) break; rm(f); dropped.push(tasks.find(x => x.id === f.taskId)); r = dpSlotFor(t, day, tmp); }
+    if(r.start != null){ pl.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); kept++; } else left.push({ t, why: r.why }); });
+  delete pl.catchup; dpSave();
+  if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); dpUpdateNext();
+  const nd = dropped.filter(Boolean).length;
+  dpUndo((auto ? 'Adjusted your day: ' : 'Caught up: ') + kept + ' re-fitted into the rest of today' + (nd ? ', ' + nd + ' filler task' + (nd > 1 ? 's' : '') + ' taken off the plan (still on your list)' : '') + (left.length ? ', ' + left.length + ' didn’t fit' : '') + '.', sn);
+  if(left.length){ const tmp2 = {}; Object.keys(dayPlans).forEach(k => { tmp2[k] = dayPlans[k].blocks.slice(); });
+    const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(day, 1), tmp2); if(slot) (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); return { t: x.t, why: x.why, slot }; });
+    dpSuggestSheet(sugg, 0, tmp2); }
+  return true;
+}
+async function dpCatchUpAsk(retry){
+  if(timerState !== 'idle') return;
+  if([...document.querySelectorAll('.modal')].some(m => !m.classList.contains('hidden') && getComputedStyle(m).display !== 'none' && (m.id !== 'add-modal' || m.classList.contains('modal-open')))){ if(!retry) setTimeout(() => dpCatchUpAsk(true), 8000); return; }
+  const over = dpCatchUpList(); if(!over.length) return;
+  dpAskedAt = Date.now();
+  const names = over.slice(0, 4).map(b => tasks.find(t => t.id === b.taskId).name).join(', ') + (over.length > 4 ? ' and ' + (over.length - 4) + ' more' : '');
+  const c = await askChoice('Are you up to date?', over.length + ' planned task' + (over.length > 1 ? 's' : '') + ' from earlier today ' + (over.length > 1 ? 'aren’t' : 'isn’t') + ' ticked off: ' + names + '.', [
+    'Yes, up to date||Anything not ticked didn’t get done. Scheduled tasks are re-fitted into the rest of today. Filler tasks come off the plan (they stay on your list).',
+    'Not yet||Leave the plan as it is while I tick things off. It adjusts once I do.'], -1);
+  if(c === 0) dpCatchUp(false);
+  else { dpPlan(todayStr()).catchup = true; dpSave(); }
 }
 /* a block was dropped somewhere new: if that breaks one of its rules, ask what to do */
 async function dpDropCheck(b, orig, newStart, sn){
