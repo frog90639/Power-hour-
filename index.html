@@ -1482,8 +1482,9 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day plan</h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
-        <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:auto;">← Plan</button>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day</h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
+        <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
         <button id="dp-fold-btn" class="icon-btn" aria-label="Show or hide options" style="font-size:1.1rem; margin-left:6px;">▴</button>
         <button id="dp-x-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem;">✕</button>
@@ -4879,9 +4880,10 @@ function dpRender(scrollTo){
   blocks.forEach(b => { const c = dpCheck(b, d); if(c.length && w.length < 7){ const t = tasks.find(x => x.id === b.taskId); w.push('⚠️ ' + (t ? t.name : 'Task') + ' ' + c[0]); } });
   if(blocks.some(b => b.start < start || b.start + b.mins > end)) w.push('⚠️ some blocks sit outside wake up and bed time');
   const od = d === todayStr() ? dpCatchUpList() : [];
-  { const lb = document.getElementById('dp-late'); lb.style.display = od.length ? 'flex' : 'none'; if(od.length){ document.getElementById('dp-late-txt').textContent = '⏰ ' + od.length + ' planned task' + (od.length > 1 ? 's are' : ' is') + ' past and not ticked off. Done them? Tick them. Otherwise re-fit.'; document.getElementById('dp-late-btn').onclick = () => dpCatchUp(false); } }
-  { const wEl = document.getElementById('dp-warn'); wEl.innerHTML = w.join('<br>'); if(over.size){ const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'tag-btn'; fx.style.cssText = 'padding:5px 10px; margin-top:4px;'; fx.textContent = 'Fix the overlaps'; fx.onclick = () => { const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }; wEl.appendChild(document.createElement('br')); wEl.appendChild(fx); } }
+  { const lb = document.getElementById('dp-late'); lb.style.display = 'none'; if(od.length){ document.getElementById('dp-late-txt').textContent = '⏰ ' + od.length + ' planned task' + (od.length > 1 ? 's are' : ' is') + ' past and not ticked off. Done them? Tick them. Otherwise re-fit.'; document.getElementById('dp-late-btn').onclick = () => dpCatchUp(false); } }
+  { const wEl = document.getElementById('dp-warn'); wEl.innerHTML = w.join('<br>'); if(must.length){ const row = document.createElement('div'); row.style.cssText = 'display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;'; must.slice(0, 8).forEach(t => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'tag-btn'; bt.style.padding = '6px 10px'; bt.textContent = t.name; bt.onclick = () => dpRulesSheet(null, t.id); row.appendChild(bt); }); wEl.appendChild(row); } if(over.size){ const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'tag-btn'; fx.style.cssText = 'padding:5px 10px; margin-top:4px;'; fx.textContent = 'Fix the overlaps'; fx.onclick = () => { const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }; wEl.appendChild(document.createElement('br')); wEl.appendChild(fx); } }
   if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = blocks.length ? Math.min(...blocks.map(b => b.start)) : (isToday ? Math.max(start, nowM - 30) : start); sc.scrollTop = Math.max(0, (first - start) / 30 * DP_ROW - 20); }
+  { const n = dpCollectIssues(d).length, wb = document.getElementById('dp-warn-btn'); if(wb){ wb.style.display = n ? '' : 'none'; document.getElementById('dp-warn-n').textContent = n; } }
   { const pb = document.getElementById('dp-play-btn'); if(pb) pb.textContent = (dayRun && timerState !== 'idle') ? '↩ Back to session' : '▶ Play'; }
   { const mi = document.getElementById('dp-mini'); if(mi) mi.textContent = dpDayName(d).replace(/^./, c => c.toUpperCase()) + ' · ' + durLabel(planned) + ' planned' + (w.length ? ' · ⚠️ ' + w.length : ''); }
   dpUpdateNext();
@@ -4931,18 +4933,19 @@ function dpRuleLines(t, day){
   if(t.mustDo) L.push('❗ Must do'); if(t.recurring) L.push('🔁 Repeats');
   return L;
 }
-function dpRulesSheet(id){
-  const b = dpPlan(dpDate).blocks.find(x => x.id === id), t = b && tasks.find(x => x.id === b.taskId); if(!t) return;
+function dpRulesSheet(id, taskId){
+  const b = id ? dpPlan(dpDate).blocks.find(x => x.id === id) : null, t = b ? tasks.find(x => x.id === b.taskId) : tasks.find(x => x.id === taskId); if(!t) return;
   dpSheet((card, close) => {
     card.innerHTML = '<h3 style="margin:12px 0 2px;"></h3><p class="dpr-sub" style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;"></p><div class="dpr-bad" style="color:#F5A623; font-size:0.85rem; margin-bottom:8px;"></div><div class="dpr-list" style="margin-bottom:10px;"></div><button type="button" class="add-btn dpr-done" style="width:100%; margin:4px 0 6px;"></button><button type="button" class="settings-item dpr-edit"><b>✏️ Edit task & rules</b></button><button type="button" class="settings-item dpr-more"><b>Time, length or remove</b></button><button type="button" class="settings-item dpr-menu"><b>⋯ Snooze, priority, delete…</b></button><button type="button" class="settings-item dpr-close" style="margin-bottom:14px;"><b>Close</b></button>';
-    card.querySelector('h3').textContent = t.name; card.querySelector('.dpr-sub').textContent = mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · rules for this task';
-    const bad = dpCheck(b, dpDate); if(bad.length) card.querySelector('.dpr-bad').textContent = '⚠️ Right now: ' + bad.join('; '); else card.querySelector('.dpr-bad').remove();
+    card.querySelector('h3').textContent = t.name; card.querySelector('.dpr-sub').textContent = b ? mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · rules for this task' : 'Not placed yet · rules for this task';
+    const bad = b ? dpCheck(b, dpDate) : []; if(bad.length) card.querySelector('.dpr-bad').textContent = '⚠️ Right now: ' + bad.join('; '); else card.querySelector('.dpr-bad').remove();
     const L = dpRuleLines(t, dpDate), list = card.querySelector('.dpr-list');
     if(!L.length) list.innerHTML = '<div style="color:var(--muted); font-size:0.88rem;">No rules on this task. It can go anywhere in your day.</div>'; else L.forEach(x => { const r = document.createElement('div'); r.style.cssText = 'padding:6px 0; border-top:1px solid var(--btn); font-size:0.92rem;'; r.textContent = x; list.appendChild(r); });
-    { const db = card.querySelector('.dpr-done'), isDone = !!(b.finished || (t.done && !t.recurring)); db.textContent = isDone ? '↩ Not done after all' : '✓ Mark done';
+    { const db = card.querySelector('.dpr-done'), isDone = !!((b && b.finished) || (t.done && !t.recurring)); db.textContent = isDone ? '↩ Not done after all' : '✓ Mark done';
       db.onclick = () => { close(); if(isDone){ if(typeof undoCompletedTask === 'function') undoCompletedTask(t.id); } else boardMarkDone(t.id); setTimeout(() => { try{ dpSyncDone(); dpRender(); }catch(e){} }, 50); }; }
     card.querySelector('.dpr-edit').onclick = () => { close(); openEditModal(t.id); };
-    card.querySelector('.dpr-more').onclick = () => { close(); dpBlockSheet(id); };
+    if(b) card.querySelector('.dpr-more').onclick = () => { close(); dpBlockSheet(id); };
+    else { const mo = card.querySelector('.dpr-more'); mo.innerHTML = '<b>📍 Place it in the day</b>'; mo.onclick = () => { const r = dpFindSlot(t, dpDate, null, {}); if(!r){ showToast('No valid slot in the next 3 weeks. Edit its rules and try again.'); return; } const sn = dpSnap(); dpPlan(r.day).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); dpSave(); close(); dpRender(); dpUndo('Placed at ' + dpDayName(r.day) + ' ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); }; }
     card.querySelector('.dpr-menu').onclick = () => { close(); openTaskMenu(t.id, false); };
     card.querySelector('.dpr-close').onclick = close;
   });
@@ -5124,6 +5127,29 @@ function dpSyncDone(quiet){
   if(nf && dayPlans[today]){ clearTimeout(dpCatchTimer); dpCatchTimer = setTimeout(() => { try{ dpCatchUp(true); }catch(e){} }, 8000); }
   if(ch){ localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); if(!quiet) try{ dpUpdateNext(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }catch(e){} }
 }
+/* everything that needs a look, for the ⚠️ button (it stays visible when the options are folded away) */
+function dpFixOverlaps(d){ const blocks = dpPlan(d).blocks, over = dpOverlaps(blocks); const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }
+function dpCollectIssues(d){
+  const out = [], pl = dpPlan(d), blocks = pl.blocks, nm = id => (tasks.find(t => t.id === id) || {}).name || 'Task';
+  const od = d === todayStr() ? dpCatchUpList() : [];
+  if(od.length) out.push({ text: '⏰ ' + od.length + ' planned task' + (od.length > 1 ? 's are' : ' is') + ' past and not ticked off', sub: od.slice(0, 4).map(b => nm(b.taskId)).join(', ') + (od.length > 4 ? '…' : '') + '. If you did them, tick them. Otherwise re-fit.', label: 'Re-fit the day', fn: () => dpCatchUp(false) });
+  const over = dpOverlaps(blocks); if(over.size) out.push({ text: '🔀 ' + over.size + ' blocks overlap', sub: 'Planner-placed tasks can be re-spread automatically.', label: 'Fix overlaps', fn: () => dpFixOverlaps(d) });
+  dpUnplaced(d).filter(t => t.mustDo || t.priority === 'p1' || (t.dueDate && t.dueDate <= d)).forEach(t => out.push({ text: '📍 ' + t.name + ' isn’t on the plan', sub: 'Important, but not placed yet.', label: 'Open', fn: () => dpRulesSheet(null, t.id) }));
+  blocks.forEach(b => { const c = dpCheck(b, d); if(c.length) out.push({ text: '⚠️ ' + nm(b.taskId) + ' ' + c[0], sub: c.slice(1).join('; '), label: 'Open', fn: () => dpRulesSheet(b.id) }); });
+  return out;
+}
+function dpIssuesSheet(){
+  const items = dpCollectIssues(dpDate);
+  dpSheet((card, close) => {
+    card.innerHTML = '<h3 style="margin:12px 0 4px;">Needs a look</h3><div class="dpi-list" style="max-height:60vh; overflow-y:auto; margin-bottom:8px;"></div><button type="button" class="settings-item dpi-close" style="margin-bottom:14px;"><b>Close</b></button>';
+    const list = card.querySelector('.dpi-list');
+    if(!items.length) list.innerHTML = '<div class="empty">All clear. Nothing needs a look.</div>';
+    items.forEach(it => { const row = document.createElement('div'); row.style.cssText = 'padding:10px 0; border-top:1px solid var(--btn); display:flex; gap:10px; align-items:center;'; const tx = document.createElement('div'); tx.style.cssText = 'flex:1; min-width:0;'; const a = document.createElement('div'); a.style.fontWeight = '600'; a.textContent = it.text; tx.appendChild(a); if(it.sub){ const b2 = document.createElement('div'); b2.style.cssText = 'color:var(--muted); font-size:0.8rem; margin-top:2px;'; b2.textContent = it.sub; tx.appendChild(b2); }
+      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'tag-btn'; bt.style.cssText = 'padding:7px 11px; flex:none;'; bt.textContent = it.label; bt.onclick = () => { close(); it.fn(); }; row.appendChild(tx); row.appendChild(bt); list.appendChild(row); });
+    card.querySelector('.dpi-close').onclick = close;
+  });
+}
+document.getElementById('dp-warn-btn').onclick = dpIssuesSheet;
 function dpUpdateNext(){
   try{ dpSyncDone(true); }catch(e){}
   const el = document.getElementById('dp-next'); if(!el) return;
@@ -5292,7 +5318,7 @@ function dpWizard(day){
         all.slice(0, 120).forEach(({ t, ok }) => { const row = document.createElement('label'); row.style.cssText = 'display:flex; gap:10px; align-items:center; padding:9px 4px; border-top:1px solid var(--btn);' + (ok ? '' : ' opacity:.5;');
           const cb = document.createElement('input'); cb.type = 'checkbox'; cb.style.cssText = 'width:24px; height:24px; flex:none; margin:0;'; cb.checked = st.ticked.has(t.id); cb.disabled = !ok; cb.onchange = () => { cb.checked ? st.ticked.add(t.id) : st.ticked.delete(t.id); cnt(); };
           const txt = document.createElement('div'); txt.style.cssText = 'flex:1; min-width:0;'; const nm = document.createElement('div'); nm.textContent = t.name + (t.mustDo ? ' ❗' : ''); const sub = document.createElement('div'); sub.style.cssText = 'color:var(--muted); font-size:0.78rem;'; sub.textContent = PRIORITY_LABELS[t.priority] + ' · ' + dpTaskMins(t) + ' min' + (t.dueDate ? ' · due ' + new Date(t.dueDate + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '') + (ok ? '' : ' · not available this day');
-          txt.appendChild(nm); txt.appendChild(sub); row.appendChild(cb); row.appendChild(txt); list.appendChild(row); });
+          txt.appendChild(nm); txt.appendChild(sub); row.appendChild(cb); row.appendChild(txt); list.appendChild(row); tapOrDouble(row, 'input', () => {}, () => dpRulesSheet(null, t.id)); });
         if(raw && !pool().some(x => x.t.name.toLowerCase() === f)){ const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'settings-item'; nb.style.cssText = 'text-align:left; margin-top:8px;'; nb.innerHTML = '<b></b><br><span style="color:var(--muted); font-size:0.8rem;">' + (all.length ? 'Not one of these? Add it as a new task' : 'Nothing matches. Add it as a new task') + '</span>'; nb.firstChild.textContent = '＋ Add “' + raw + '”'; nb.onclick = () => dpNewTaskSheet(raw, 540, t => { st.ticked.add(t.id); st.q = ''; draw(); }); all.length ? list.appendChild(nb) : list.prepend(nb); }
         if(!raw && !all.length) list.innerHTML = '<div class="empty">No open tasks yet. Type a name above to add one.</div>';
       };
@@ -5303,14 +5329,14 @@ function dpWizard(day){
       fill(); cnt();
     } else if(st.step === 2){
       const chosen = [...st.ticked].map(id => tasks.find(t => t.id === id)).filter(Boolean);
-      body.innerHTML = '<p style="color:var(--muted); font-size:0.85rem; margin:0 0 6px;">These are the rules the planner will follow. Fix anything that looks wrong before it places them.</p><div class="w-rules"></div>';
+      body.innerHTML = '<p style="color:var(--muted); font-size:0.85rem; margin:0 0 6px;">These are the rules the planner will follow. Fix anything that looks wrong before it places them. Double-tap a task for its full menu.</p><div class="w-rules"></div>';
       const box = body.querySelector('.w-rules'); let issues = 0;
       chosen.forEach(t => {
         const row = document.createElement('div'); row.style.cssText = 'padding:10px 0; border-top:1px solid var(--btn);';
         const head = document.createElement('div'); head.style.cssText = 'display:flex; gap:8px; align-items:baseline;'; const nm = document.createElement('b'); nm.style.flex = '1'; nm.textContent = t.name; head.appendChild(nm);
         const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'tag-btn'; ed.style.padding = '6px 10px'; ed.textContent = '✏️ Edit'; ed.onclick = () => openEditModal(t.id); head.appendChild(ed);
         const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'tag-btn'; rm.style.padding = '6px 10px'; rm.textContent = 'Remove'; rm.onclick = () => { st.ticked.delete(t.id); draw(); }; head.appendChild(rm);
-        row.appendChild(head);
+        row.appendChild(head); tapOrDouble(row, 'button', () => {}, () => dpRulesSheet(null, t.id));
         const L = dpRuleLines(t, st.day), lines = document.createElement('div'); lines.style.cssText = 'color:var(--muted); font-size:0.8rem; margin-top:3px;'; lines.textContent = L.length ? L.join(' · ') : 'No rules. It can go anywhere.'; row.appendChild(lines);
         const warn = (txt, fixLabel, fix) => { issues++; const w = document.createElement('div'); w.style.cssText = 'color:#F5A623; font-size:0.82rem; margin-top:4px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;'; const sp = document.createElement('span'); sp.textContent = '⚠️ ' + txt; w.appendChild(sp); if(fix){ const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'tag-btn'; fb.style.padding = '5px 9px'; fb.textContent = fixLabel; fb.onclick = fix; w.appendChild(fb); } row.appendChild(w); };
         const pre = dpPre(t, st.day); if(pre && !st.ticked.has(pre.id)) warn('Must come after “' + pre.name + '”, which isn’t picked.', 'Add it too', () => { st.ticked.add(pre.id); draw(); });
