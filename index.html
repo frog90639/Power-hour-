@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-10b one-day -->
+<!-- Power Hour · build 2026-12-10c one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1482,7 +1482,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10b</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10c</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -5106,13 +5106,14 @@ function dpSuggestSheet(sugg, placedN, tmp2){
 }
 /* blocks of finished tasks stay on the plan, faded out; they come back to life if the completion is undone */
 function dpSyncDone(quiet){
-  const today = todayStr(); let ch = false, nf = false; const gone = new Set((typeof deletedCompleted !== 'undefined' ? deletedCompleted : []).map(x => x.id));
+  const today = todayStr(); let ch = false, nf = false, pull = false; const gone = new Set((typeof deletedCompleted !== 'undefined' ? deletedCompleted : []).map(x => x.id));
   Object.keys(dayPlans).forEach(day => dayPlans[day].blocks.forEach(b => {
     if(b.type !== 'task') return; const t = tasks.find(x => x.id === b.taskId);
     if(!t){ if(gone.has(b.taskId) && !b.finished && day >= today){ b.finished = true; ch = true; } return; }
     const fin = (t.done && (!t.recurring || day <= today)) || (t.recurring && day === today && t.scheduledDate && t.scheduledDate > today);
-    if(fin && !b.finished){ b.finished = true; ch = true; if(day === today) nf = true; } else if(!fin && b.finished && day >= today){ delete b.finished; ch = true; }
+    if(fin && !b.finished){ b.finished = true; ch = true; if(day === today){ nf = true; if(b.start >= dpNowM()) pull = true; } } else if(!fin && b.finished && day >= today){ delete b.finished; ch = true; }
   }));
+  if(pull){ clearTimeout(dpPullTimer); dpPullTimer = setTimeout(() => { try{ dpPullUp(); }catch(e){} }, 1200); }
   if(nf && dayPlans[today]){ clearTimeout(dpCatchTimer); dpCatchTimer = setTimeout(() => { try{ dpCatchUp(true); }catch(e){} }, 8000); }
   if(ch){ localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); if(!quiet) try{ dpUpdateNext(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }catch(e){} }
 }
@@ -5197,6 +5198,20 @@ async function dpApplyGap(val, day){
 /* ---------- catching up: what was planned earlier today but isn't ticked off ---------- */
 let dpCatchTimer = 0, dpAskedAt = 0;
 const dpNowM = () => { const n = new Date(); return Math.ceil((n.getHours() * 60 + n.getMinutes()) / 5) * 5; };
+let dpPullTimer = null;
+/* a task planned for later was already done: it moves to 'just now' and the later tasks slide up into the time it freed */
+function dpPullUp(){
+  const day = todayStr(), pl = dayPlans[day]; if(!pl) return false;
+  const now = dpNowM(), sn = dpSnap(); let moved = 0;
+  pl.blocks.forEach(b => { if(b.type === 'task' && b.finished && b.start >= now){ b.start = Math.max(0, now - b.mins); } });
+  const cand = pl.blocks.filter(b => b.type === 'task' && !b.finished && !b.accepted && (b.auto || b.fill) && b.start > now).sort((a, b) => a.start - b.start);
+  cand.forEach(b => { const t = tasks.find(x => x.id === b.taskId); if(!t) return;
+    const r = dpSlotFor(t, day, null, { excl: b, mins: b.mins });
+    if(r.start != null && r.start < b.start){ b.start = r.start; moved++; } });
+  dpSave(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); dpUpdateNext();
+  if(moved) dpUndo('✅ Done early. ' + moved + ' later task' + (moved > 1 ? 's' : '') + ' moved up to use the time.', sn);
+  return true;
+}
 function dpCatchUpList(){
   try{ dpSyncDone(true); }catch(e){}
   const pl = dayPlans[todayStr()]; if(!pl) return []; const now = dpNowM();
