@@ -5124,6 +5124,34 @@ function dpPlaceWalk(day){
   const at = cands.find(c => !blocks.some(b => b.start < c + mins + gap && b.start + b.mins + gap > c)); if(at == null){ showToast('No room for a walk today.'); return false; }
   blocks.push({ id: uid(), type: 'break', walk: true, label: 'Walk', start: at, mins, auto: true }); return true;
 }
+/* spread the planned tasks so there is at least `gap` minutes after whatever comes before them; finished tasks, fixed events, breaks and walks never move */
+function dpRespace(day, gap, dry){
+  const blocks = dpPlan(day).blocks, order = blocks.slice().sort((a, b) => a.start - b.start || a.mins - b.mins);
+  const still = b => b.type !== 'task' || b.finished, fixed = blocks.filter(still);
+  let last = -1e9, moved = 0, spill = 0;
+  order.forEach(b => {
+    if(still(b)){ last = Math.max(last, b.start + b.mins); return; }
+    let st = Math.max(b.start, last < -1e8 ? b.start : Math.ceil((last + gap) / 5) * 5), again = true, g = 0;
+    while(again && g++ < 50){ again = false; for(const f of fixed){ if(f.start < st + b.mins + gap && f.start + f.mins + gap > st && !(f.start + f.mins <= st - 0 && f.start + f.mins + gap <= st)){ if(f.start >= b.start || f.start + f.mins > st){ const ns = Math.ceil((f.start + f.mins + gap) / 5) * 5; if(ns > st){ st = ns; again = true; } } } } }
+    if(st !== b.start){ moved++; if(!dry) b.start = st; }
+    if(st + b.mins > dpHours.end) spill++;
+    last = st + b.mins;
+  });
+  return { moved, spill };
+}
+async function dpApplyGap(val, day){
+  const old = dpHours.gap || 0; dpHours.gap = val; dpSaveHours();
+  const note = val ? 'New tasks will leave ' + val + ' min between them.' : 'New tasks can go back to back.';
+  if(val <= old || !dpPlan(day).blocks.some(b => b.type === 'task' && !b.finished)){ showToast(note); return; }
+  const probe = dpRespace(day, val, true); if(!probe.moved){ showToast(note + ' Nothing already planned needed to move.'); return; }
+  const sn = dpSnap();
+  const c = await askChoice('Adjust the tasks already planned?', 'Gap is now ' + val + ' min. ' + probe.moved + ' planned task' + (probe.moved > 1 ? 's are' : ' is') + ' closer than that on ' + dpDayName(day) + '.', [
+    'Yes, adjust them||Shift the planned tasks later to leave ' + val + ' min between them. Done tasks and fixed events stay put.',
+    'No, new ones only||Leave what’s planned where it is. The gap applies to tasks added from now on.'], -1);
+  if(c !== 0){ showToast(note); return; }
+  const r = dpRespace(day, val, false); dpSave(); dpRender();
+  dpUndo('Shifted ' + r.moved + ' task' + (r.moved > 1 ? 's' : '') + ' to leave ' + val + ' min between them.' + (r.spill ? ' ⚠️ ' + r.spill + ' now run past bed time.' : ''), sn);
+}
 /* a block was dropped somewhere new: if that breaks one of its rules, ask what to do */
 async function dpDropCheck(b, orig, newStart, sn){
   const d = dpDate, t = b.type === 'task' ? tasks.find(x => x.id === b.taskId) : null;
@@ -5231,7 +5259,7 @@ function dpWizard(day){
       const from = body.querySelector('.w-from'), to = body.querySelector('.w-to'), gap = body.querySelector('.w-gap'); from.value = m2s(dpHours.start); to.value = m2s(dpHours.end); gap.value = String(dpHours.gap || 0);
       from.onchange = () => { const v = s2m(from.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); } else from.value = m2s(dpHours.start); };
       to.onchange = () => { const v = s2m(to.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); } else to.value = m2s(dpHours.end); };
-      gap.onchange = () => { dpHours.gap = +gap.value; dpSaveHours(); };
+      gap.onchange = () => dpApplyGap(+gap.value, st.day);
       { const wy = body.querySelector('.w-wyes'), wn = body.querySelector('.w-wno'), wo = body.querySelector('.w-wopts'), wl = body.querySelector('.w-wlen'), wa = body.querySelector('.w-wat');
         [10, 15, 20, 30, 45, 60].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = durLabel(v); wl.appendChild(o); });
         const wk = dpHours.walk = Object.assign({ on: false, mins: 20, at: 750 }, dpHours.walk || {}); wl.value = String(wk.mins); wa.value = m2s(wk.at);
@@ -5308,7 +5336,7 @@ document.getElementById('dp-next').onclick = () => dpOpen(todayStr());
 document.getElementById('dp-x-btn').onclick = () => { document.getElementById('dp-modal').classList.add('hidden'); dpUpdateNext(); };
 document.querySelectorAll('.dp-day').forEach(b => b.onclick = () => { dpDate = dpOffsetStr(+b.dataset.off); dpRender(true); });
 document.getElementById('dp-date').onchange = e => { if(e.target.value){ dpDate = e.target.value; dpRender(true); } };
-document.getElementById('dp-gap').onchange = e => { dpHours.gap = +e.target.value; dpSaveHours(); showToast(dpHours.gap ? 'Auto-fill will leave ' + dpHours.gap + ' min between things.' : 'Auto-fill can put things back to back.'); };
+document.getElementById('dp-gap').onchange = e => dpApplyGap(+e.target.value, dpDate);
 document.getElementById('dp-from').onchange = e => { const v = s2m(e.target.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.start); };
 document.getElementById('dp-to').onchange = e => { const v = s2m(e.target.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.end); };
 document.getElementById('dp-fill-btn').onclick = () => dpAutoFill(false);
