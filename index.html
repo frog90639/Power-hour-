@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-09 -->
+<!-- Power Hour · build 2026-12-10b one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1482,7 +1482,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day</h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10b</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -4945,7 +4945,7 @@ function dpRulesSheet(id, taskId){
       db.onclick = () => { close(); if(isDone){ if(typeof undoCompletedTask === 'function') undoCompletedTask(t.id); } else boardMarkDone(t.id); setTimeout(() => { try{ dpSyncDone(); dpRender(); }catch(e){} }, 50); }; }
     card.querySelector('.dpr-edit').onclick = () => { close(); openEditModal(t.id); };
     if(b) card.querySelector('.dpr-more').onclick = () => { close(); dpBlockSheet(id); };
-    else { const mo = card.querySelector('.dpr-more'); mo.innerHTML = '<b>📍 Place it in the day</b>'; mo.onclick = () => { const r = dpFindSlot(t, dpDate, null, {}); if(!r){ showToast('No valid slot in the next 3 weeks. Edit its rules and try again.'); return; } const sn = dpSnap(); dpPlan(r.day).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); dpSave(); close(); dpRender(); dpUndo('Placed at ' + dpDayName(r.day) + ' ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); }; }
+    else { const mo = card.querySelector('.dpr-more'); mo.innerHTML = '<b>📍 Place it in the day</b>'; mo.onclick = () => { const r = dpFindSlot(t, dpDate, null, {}); if(!r){ showToast('No room for it in this day. Edit its rules or remove something first.'); return; } const sn = dpSnap(); dpPlan(r.day).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); dpSave(); close(); dpRender(); dpUndo('Placed at ' + dpDayName(r.day) + ' ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); }; }
     card.querySelector('.dpr-menu').onclick = () => { close(); openTaskMenu(t.id, false); };
     card.querySelector('.dpr-close').onclick = close;
   });
@@ -4986,7 +4986,7 @@ function dpBlockSheet(id){
       { const rl = dpRuleLines(t, dpDate); if(rl.length){ const rp = document.createElement('p'); rp.style.cssText = 'color:var(--muted); font-size:0.8rem; margin:0 0 8px;'; rp.textContent = rl.join(' · '); card.querySelector('.dpb-sub').after(rp); } }
       const chk = dpCheck(b, dpDate); if(chk.length){ const wp = document.createElement('p'); wp.style.cssText = 'color:#F5A623; font-size:0.82rem; margin:0 0 10px;'; wp.textContent = '⚠️ ' + chk.join('; '); card.querySelector('.dpb-sub').after(wp); }
       const mv = document.createElement('button'); mv.type = 'button'; mv.className = 'settings-item'; mv.innerHTML = '<b>↪ Move to the next slot that works</b>';
-      mv.onclick = () => { const sn = dpSnap(), o = { excl: b, mins: b.mins, minStart: b.start + 5 }; const r = dpFindSlot(t, dpDate, null, o); if(!r){ showToast('No valid slot found in the next 3 weeks.'); return; } const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b); dpSave(); close(); dpRender(); dpUndo('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); };
+      mv.onclick = () => { const sn = dpSnap(), o = { excl: b, mins: b.mins, minStart: b.start + 5 }; const r = dpFindSlot(t, dpDate, null, o); if(!r){ showToast('No valid slot left in this day.'); return; } const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b); dpSave(); close(); dpRender(); dpUndo('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); };
       card.querySelector('.dpb-done').before(mv);
       { const isDone = !!(b.finished || (t.done && !t.recurring)); const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'settings-item'; dn.innerHTML = isDone ? '<b>↩ Not done after all</b>' : '<b>✓ Mark done</b>'; dn.onclick = () => { close(); if(isDone){ if(typeof undoCompletedTask === 'function') undoCompletedTask(t.id); } else boardMarkDone(t.id); setTimeout(() => { try{ dpSyncDone(); dpRender(); }catch(e){} }, 50); }; card.querySelector('.dpb-done').before(dn); }
       const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'settings-item'; ed.innerHTML = '<b>✏️ Edit task & rules</b><br><span style="color:var(--muted); font-size:0.8rem;">Due date, earliest time, AM/PM, do after / do before, length</span>';
@@ -5038,15 +5038,8 @@ function dpSlotFor(t, day, tmp, o){
   return at + mins <= hi ? { start: at } : { why: 'no room' };
 }
 /* next valid slot from a given day on, not past its due date (unless nothing else is possible) */
-function dpFindSlot(t, fromDay, tmp, o){
-  for(const ignoreDue of [false, true]) for(let i = 0; i < 21; i++){
-    const day = dpAddDays(fromDay, i);
-    if(!ignoreDue && t.dueDate && t.dueDate >= fromDay && day > t.dueDate) break;
-    if(!dpEligible(day).includes(t) && !(o && o.excl && day === fromDay)) continue;
-    const r = dpSlotFor(t, day, tmp, o); if(r.start != null) return { day, start: r.start, late: !!(t.dueDate && day > t.dueDate) };
-  }
-  return null;
-}
+/* the planner is a one-day view: it only ever looks for room on the day you're planning */
+function dpFindSlot(t, day, tmp, o){ const r = dpSlotFor(t, day, tmp, o); return r.start != null ? { day, start: r.start, late: !!(t.dueDate && day > t.dueDate) } : null; }
 function dpOrder(list, d){
   const grp = t => (routineRoot(t) || (t.morning && features.morningRoutine)) ? 0 : (t.pin === 'last' ? 2 : 1);
   const key = t => [grp(t), (t.dueDate && t.dueDate <= d) ? 0 : 1, t.mustDo ? 0 : 1, PRIORITIES.indexOf(t.priority), String(t.dueDate || '9')];
@@ -5082,9 +5075,7 @@ function dpAutoFill(chosenOnly){
   dpSave(); dpRender();
   if(!chosenOnly){ if(placedN) dpUndo('✨ Filled the gaps with ' + placedN + (placedN > 1 ? ' more tasks' : ' more task') + (left.length ? '. ' + left.length + ' didn’t fit.' : '.'), snapA); else showToast('Nothing else fits in the free time.'); return; }
   if(!left.length){ if(placedN) dpUndo('✓ Placed your ' + placedN + (placedN > 1 ? ' tasks' : ' task') + ' by their rules. Now fill the gaps if you like.', snapA); else showToast('Nothing more to place.'); return; }
-  const tmp2 = {}; Object.keys(dayPlans).forEach(k => { tmp2[k] = dayPlans[k].blocks.slice(); });
-  const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(d, 1), tmp2); if(slot){ (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); } return { t: x.t, why: x.why, slot }; });
-  dpSuggestSheet(sugg, placedN, tmp2); if(placedN) dpUndo('Placed ' + placedN + ' by their rules.', snapA);
+  dpUndo((placedN ? 'Placed ' + placedN + ' by their rules. ' : '') + left.length + ' didn’t fit today and stay on your list: ' + left.slice(0, 3).map(x => x.t.name).join(', ') + (left.length > 3 ? '…' : '') + '.', snapA);
 }
 let dpPendingSugg = null, dpPendingDay = null;
 /* after a rule was changed from the "didn't fit" list, try again with the new rules */
@@ -5097,9 +5088,7 @@ function dpResuggest(){
   list.forEach(t => { const r = dpSlotFor(t, day, tmp); if(r.start != null){ pl.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); n++; } else left.push({ t, why: r.why }); });
   dpSave(); dpRender();
   if(n) dpUndo('Fitted ' + n + ' with the new rules.', sn);
-  if(left.length){ const tmp2 = {}; Object.keys(dayPlans).forEach(k => { tmp2[k] = dayPlans[k].blocks.slice(); });
-    const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(day, 1), tmp2); if(slot) (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); return { t: x.t, why: x.why, slot }; });
-    dpSuggestSheet(sugg, 0, tmp2); }
+  if(left.length) showToast(left.length + ' still ' + (left.length > 1 ? 'don’t' : 'doesn’t') + ' fit today: ' + left.slice(0, 3).map(x => x.t.name).join(', ') + '. ' + (left[0].why || '') );
 }
 function dpSuggestSheet(sugg, placedN, tmp2){
   dpSheet((card, close) => {
@@ -5219,8 +5208,8 @@ function dpCatchUp(auto){
   if(!over.length){ delete pl.catchup; dpSave(); return false; }
   const sn = dpSnap(), now = dpNowM(), rm = b => { const i = pl.blocks.indexOf(b); if(i > -1) pl.blocks.splice(i, 1); };
   const dropped = [], redo = [];
-  over.forEach(b => { const t = tasks.find(x => x.id === b.taskId); rm(b); (b.fill ? dropped : redo).push(t); });
-  const futureFill = () => pl.blocks.filter(b => b.fill && !b.finished && !b.accepted && b.start >= now).sort(dpVictimSort);
+  over.forEach(b => { const t = tasks.find(x => x.id === b.taskId); rm(b); (dpIsAdhoc(b, pl) ? dropped : redo).push(t); });
+  const futureFill = () => pl.blocks.filter(b => b.type === 'task' && dpIsAdhoc(b, pl) && !b.finished && !b.accepted && b.start >= now).sort(dpVictimSort);
   const tmp = {}; tmp[day] = pl.blocks; let kept = 0; const left = [];
   dpOrder(redo, day).forEach(t => { let r = dpSlotFor(t, day, tmp);
     while(r.start == null){ const f = futureFill()[0]; if(!f) break; rm(f); dropped.push(tasks.find(x => x.id === f.taskId)); r = dpSlotFor(t, day, tmp); }
@@ -5228,10 +5217,7 @@ function dpCatchUp(auto){
   delete pl.catchup; dpSave();
   if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); dpUpdateNext();
   const nd = dropped.filter(Boolean).length;
-  dpUndo((auto ? 'Adjusted your day: ' : 'Caught up: ') + kept + ' re-fitted into the rest of today' + (nd ? ', ' + nd + ' filler task' + (nd > 1 ? 's' : '') + ' taken off the plan (still on your list)' : '') + (left.length ? ', ' + left.length + ' didn’t fit' : '') + '.', sn);
-  if(left.length){ const tmp2 = {}; Object.keys(dayPlans).forEach(k => { tmp2[k] = dayPlans[k].blocks.slice(); });
-    const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(day, 1), tmp2); if(slot) (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); return { t: x.t, why: x.why, slot }; });
-    dpSuggestSheet(sugg, 0, tmp2); }
+  dpUndo((auto ? 'Adjusted your day: ' : 'Caught up: ') + kept + ' re-fitted into the rest of today' + (nd ? ', ' + nd + ' filler task' + (nd > 1 ? 's' : '') + ' taken off the plan (still on your list)' : '') + (left.length ? ', ' + left.length + ' didn’t fit today (still on your list)' : '') + '.', sn);
   return true;
 }
 async function dpCatchUpAsk(retry){
@@ -5260,7 +5246,7 @@ async function dpDropCheck(b, orig, newStart, sn){
   if(c === 0){ b.accepted = true; settle('Kept at ' + mLabel(newStart) + ' (breaks a rule). Others shifted to fit.'); }
   else if(c === 1 && t){
     const r = dpFindSlot(t, d, null, { excl: b, mins: b.mins, minStart: newStart }) || dpFindSlot(t, d, null, { excl: b, mins: b.mins });
-    if(!r){ b.start = orig; dpSave(); dpRender(); showToast('No valid slot found in the next 3 weeks, so it went back.'); return; }
+    if(!r){ b.start = orig; dpSave(); dpRender(); showToast('No valid slot left in this day, so it went back.'); return; }
     const p = dpPlan(d); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b);
     dpSave(); if(!dpReflow(d, new Set(), sn)){ dpRender(); dpUndo('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); }
   } else { b.start = orig; dpSave(); dpRender(); }
@@ -5269,6 +5255,7 @@ async function dpDropCheck(b, orig, newStart, sn){
 const dpFp = t => JSON.stringify([t.dueDate, t.scheduledDate, t.notBeforeTime, t.timeConstraint, t.afterId, t.pin, t.mins, t.morning, t.mustDo, t.priority, t.splittable, t.chunkMins, t.snoozeUntil]);
 let dpFpBefore = null;
 /* lowest priority first, latest in the day first: filler tasks are the first to come off the plan */
+const dpIsAdhoc = (b, pl) => !!(b.fill || (pl.chosen && !pl.chosen.includes(b.taskId)));
 const dpPrioRank = b => { const t = tasks.find(x => x.id === b.taskId); return t ? PRIORITIES.indexOf(t.priority) : 9; };
 const dpVictimSort = (a, b) => dpPrioRank(b) - dpPrioRank(a) || b.start - a.start;
 /* something changed: move only what has to move, and only DOWN the day. If the day runs out of room, filler tasks (lowest priority first) come off the plan before anything you scheduled is touched. */
@@ -5281,25 +5268,22 @@ function dpReflow(day, changed, snapOverride){
   pl.blocks = pl.blocks.filter(b => !mv.has(b));
   const tmp = {}; Object.keys(dayPlans).forEach(k => { tmp[k] = dayPlans[k].blocks; }); tmp[day] = pl.blocks;
   const rm = b => { const i = pl.blocks.indexOf(b); if(i > -1) pl.blocks.splice(i, 1); };
-  const queue = movable.sort((a, b) => orig.get(a) - orig.get(b)), skipped = new Set(), seen = new Set();
-  const victims = () => [...pl.blocks.filter(b => b.type === 'task' && b.fill && !b.finished && !b.accepted && b.start >= now), ...queue.filter(x => x.fill && !skipped.has(x) && !seen.has(x))].sort(dpVictimSort);
-  let shifted = 0, later = 0, out = 0, dropped = 0;
+  const queue = movable.sort((a, b) => (dpIsAdhoc(a, pl) - dpIsAdhoc(b, pl)) || orig.get(a) - orig.get(b)), skipped = new Set(), seen = new Set();
+  const victims = () => [...pl.blocks.filter(b => b.type === 'task' && dpIsAdhoc(b, pl) && !b.finished && !b.accepted && b.start >= now), ...queue.filter(x => dpIsAdhoc(x, pl) && !skipped.has(x) && !seen.has(x))].sort(dpVictimSort);
+  let shifted = 0, out = 0, dropped = 0;
   queue.forEach(b => {
     if(skipped.has(b)) return; seen.add(b);
     const t = tasks.find(x => x.id === b.taskId); if(!t || (t.done && !t.recurring)) return;
     const mins = dpTaskMins(t); let r = dpSlotFor(t, day, tmp, { minStart: orig.get(b), mins });
-    while(r.start == null){ let v = victims().find(x => x !== b); if(v && b.fill && dpPrioRank(v) <= dpPrioRank(b)) v = null; if(!v) break; if(queue.includes(v)) skipped.add(v); else rm(v); dropped++; r = dpSlotFor(t, day, tmp, { minStart: orig.get(b), mins }); }
+    while(r.start == null){ let v = victims().find(x => x !== b); if(v && dpIsAdhoc(b, pl) && dpPrioRank(v) <= dpPrioRank(b)) v = null; if(!v) break; if(queue.includes(v)) skipped.add(v); else rm(v); dropped++; r = dpSlotFor(t, day, tmp, { minStart: orig.get(b), mins }); }
     if(r.start != null){ if(r.start !== orig.get(b)) shifted++; b.start = r.start; if(b.auto || changed.has(t.id)) b.mins = mins; pl.blocks.push(b); return; }
-    if(b.fill){ dropped++; return; }
-    const slot = dpFindSlot(t, dpAddDays(day, 1), tmp, { mins });
-    if(slot){ b.start = slot.start; b.mins = mins; const q = dpPlan(slot.day); q.blocks.push(b); tmp[slot.day] = q.blocks; later++; } else out++;
+    if(dpIsAdhoc(b, pl)) dropped++; else out++;
   });
   dpSave(); dpRender();
   const bits = [];
   if(shifted) bits.push(shifted + ' shifted down');
-  if(dropped) bits.push(dropped + ' filler task' + (dropped > 1 ? 's' : '') + ' taken off the plan (still on your list)');
-  if(later) bits.push(later + ' moved to a later day');
-  if(out) bits.push(out + ' couldn’t be placed');
+  if(dropped) bits.push(dropped + ' extra task' + (dropped > 1 ? 's' : '') + ' taken off the plan (still on your list)');
+  if(out) bits.push(out + ' of your picks no longer fit today and came off the plan (still on your list)');
   dpUndo('Rearranged: ' + (bits.join(', ') || 'nothing needed to move') + '.', sn);
   return true;
 }
