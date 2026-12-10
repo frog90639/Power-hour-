@@ -4827,6 +4827,7 @@ function dpOpen(d){
 }
 let dpWizSkipped = new Set();
 function dpRender(scrollTo){
+  try{ dpSyncDone(true); }catch(e){}
   const d = dpDate, plan = dpPlan(d), blocks = plan.blocks;
   document.querySelectorAll('.dp-day').forEach(b => b.classList.toggle('selected', dpOffsetStr(+b.dataset.off) === d));
   document.getElementById('dp-date').value = d;
@@ -4853,7 +4854,7 @@ function dpRender(scrollTo){
     vis[b.id] = { top, h }; placedR.push({ x0, x1, top, h }); gridBottom = Math.max(gridBottom, top + h); });
   grid.style.height = (gridBottom + 12) + 'px';
   sorted.forEach(b => {
-    const t = b.type === 'task' ? tasks.find(x => x.id === b.taskId) : null, el = document.createElement('div'); el.className = 'dp-block';
+    const t = b.type === 'task' ? (tasks.find(x => x.id === b.taskId) || (b.finished ? deletedCompleted.find(x => x.id === b.taskId) : null)) : null, el = document.createElement('div'); el.className = 'dp-block';
     const n = b.__n || 1, top = vis[b.id].top, h = vis[b.id].h, short = h < 62;
     const col = b.finished ? 'var(--muted)' : b.type === 'task' && t ? 'var(--' + t.priority + ')' : (b.type === 'break' ? '#3DDC97' : 'var(--muted)');
     const bad = dpCheck(b, d); el.style.cssText = 'position:absolute; left:calc(58px + (100% - 58px) * ' + (cols[b.id] / n) + '); width:calc((100% - 58px) / ' + n + ' - 3px); top:' + top + 'px; height:' + h + 'px; background:var(--btn); border-left:4px solid ' + col + '; border-radius:8px; padding:3px 7px; overflow:hidden; font-size:0.82rem; line-height:1.25; cursor:pointer; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; word-break:break-word;' + (over.has(b.id) ? ' outline:2px solid var(--danger);' : (bad.length ? ' outline:2px solid #F5A623;' : '')) + ((b.finished || (t && t.done && !t.recurring)) ? ' opacity:.5; filter:grayscale(1);' : '');
@@ -5088,16 +5089,18 @@ function dpSuggestSheet(sugg, placedN, tmp2){
   });
 }
 /* blocks of finished tasks stay on the plan, faded out; they come back to life if the completion is undone */
-function dpSyncDone(){
-  const today = todayStr(); let ch = false;
+function dpSyncDone(quiet){
+  const today = todayStr(); let ch = false; const gone = new Set((typeof deletedCompleted !== 'undefined' ? deletedCompleted : []).map(x => x.id));
   Object.keys(dayPlans).forEach(day => dayPlans[day].blocks.forEach(b => {
-    if(b.type !== 'task') return; const t = tasks.find(x => x.id === b.taskId); if(!t) return;
+    if(b.type !== 'task') return; const t = tasks.find(x => x.id === b.taskId);
+    if(!t){ if(gone.has(b.taskId) && !b.finished && day >= today){ b.finished = true; ch = true; } return; }
     const fin = (t.done && (!t.recurring || day <= today)) || (t.recurring && day === today && t.scheduledDate && t.scheduledDate > today);
     if(fin && !b.finished){ b.finished = true; ch = true; } else if(!fin && b.finished && day >= today){ delete b.finished; ch = true; }
   }));
-  if(ch){ localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); try{ dpUpdateNext(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }catch(e){} }
+  if(ch){ localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); if(!quiet) try{ dpUpdateNext(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }catch(e){} }
 }
 function dpUpdateNext(){
+  try{ dpSyncDone(true); }catch(e){}
   const el = document.getElementById('dp-next'); if(!el) return;
   const p = dayPlans[todayStr()], nowM = new Date().getHours() * 60 + new Date().getMinutes();
   const nx = p && p.blocks.filter(b => !b.finished && b.start + b.mins > nowM).sort((a, b) => a.start - b.start)[0];
