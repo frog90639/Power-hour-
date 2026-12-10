@@ -792,6 +792,7 @@
         <div class="sp-label">Session time left</div>
         <div class="sp-time" id="session-remaining">00:00</div>
         <div id="session-finish-by" style="color:var(--muted); font-size:0.85rem; margin-top:2px;"></div>
+        <button type="button" id="session-plan-btn" class="tag-btn" style="display:none; margin-top:6px; padding:7px 12px;">🗓 Back to your day plan</button>
         <div class="sp-next" id="up-next"></div>
       </div>
       <button id="close-timer-btn" class="eod-link" style="margin-top:6px;">Finish session</button>
@@ -1481,8 +1482,9 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Plan your day</h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
-        <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:auto;">▶ Play</button>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day plan</h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:auto;">← Plan</button>
+        <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
         <button id="dp-fold-btn" class="icon-btn" aria-label="Show or hide options" style="font-size:1.1rem; margin-left:6px;">▴</button>
         <button id="dp-x-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem;">✕</button>
       </div>
@@ -1493,13 +1495,13 @@
         <input type="date" id="dp-date" style="padding:7px; font-size:0.9rem; flex:1; min-width:130px;">
       </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:0.85rem; color:var(--muted); margin-bottom:6px;">
-        <span>☀️ Wake up</span><input type="time" id="dp-from" step="900" style="padding:6px;"><span>🌙 Bed time</span><input type="time" id="dp-to" step="900" style="padding:6px;"><span style="flex-basis:100%; height:0;"></span><span>↔ Breathing room between tasks</span><select id="dp-gap" style="padding:6px;"><option value="0">None</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select>
+        <span>☀️ Wake</span><input type="time" id="dp-from" step="900" style="padding:6px; flex:1; min-width:0; max-width:130px;"><span>🌙 Bed</span><input type="time" id="dp-to" step="900" style="padding:6px; flex:1; min-width:0; max-width:130px;"><span style="flex-basis:100%; height:0;"></span><span>↔ Breathing room between tasks</span><select id="dp-gap" style="padding:6px;"><option value="0">None</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select>
       </div>
       <div id="dp-summary" style="font-size:0.88rem; margin:2px 0;"></div>
       <div id="dp-warn" style="font-size:0.8rem; color:var(--danger); margin:2px 0 4px;"></div>
       <div style="display:flex; gap:8px; margin:6px 0 8px;">
         <button type="button" id="dp-fill-btn" class="review-action-compact review-action-compact-accent" style="flex:1;">✨ Fill the gaps with other tasks</button>
-        <button type="button" id="dp-wiz-btn" class="review-action-compact" style="flex:none;">🧭 Pick tasks</button>
+        <button type="button" id="dp-wiz-btn" class="review-action-compact" style="flex:none;">← Back to planning</button>
         <button type="button" id="dp-clear-btn" class="review-action-compact" style="flex:none;">Clear</button>
       </div>
       </div>
@@ -3865,6 +3867,7 @@ function refreshTimerDisplays(){
     const restMins = tasks.filter(x => sessIds.includes(x.id) && !x.done && !x.microGoal && x.id !== t.id && !sessionPartial.includes(x.id) && !sessionSkipped.some(k => k.id === x.id)).reduce((m, x) => m + runMins(x), 0);
     const sessSecs = sessionRemainingSecs(); /* same maths everywhere: snoozed and moved-out tasks don't count */
     document.getElementById('session-remaining').textContent = fmtLong(sessSecs);
+    { const pb = document.getElementById('session-plan-btn'); if(pb) pb.style.display = (dayRun && (timerState === 'running' || timerState === 'paused')) ? '' : 'none'; }
     { const fb = document.getElementById('session-finish-by'); if(fb){ const end = new Date(Date.now() + sessSecs * 1000); fb.textContent = timerState === 'paused' ? 'Paused' : 'Finishing at ' + clockLabel(end.getTime()); } } }
   { const un = document.getElementById('up-next');
     if(nextIdx === -1){ un.innerHTML = '<div class="sp-next-label">Last task 🎯</div>'; }
@@ -4801,6 +4804,9 @@ const s2m = v => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return
 const mLabel = m => { let h = Math.floor(m / 60) % 24, mm = m % 60; const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (mm ? ':' + String(mm).padStart(2, '0') : '') + ap; };
 const durLabel = m => (m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm');
 const dpPlan = d => dayPlans[d] || (dayPlans[d] = { blocks: [] });
+/* undo: take a snapshot before changing the plan, offer it back afterwards */
+const dpSnap = () => JSON.stringify(dayPlans);
+function dpUndo(msg, snap){ showToast(msg, 'Undo', () => { dayPlans = JSON.parse(snap); dpSave(); if(dpWizEl && dpWizRefresh) dpWizRefresh(); dpRender(); showToast('Undone.'); }); }
 function dpRecursOn(t, d){ if(!t.recurring) return false; if(Array.isArray(t.recurDays) && t.recurDays.length) return t.recurDays.includes(new Date(d + 'T12:00:00').getDay()); return (t.recurEveryDays || 1) <= Math.max(1, daysBetweenStr(todayStr(), d)); }
 /* what could be done on that day: open tasks not scheduled later, plus recurring ones that come back by then */
 function dpEligible(d){
@@ -4834,26 +4840,32 @@ function dpRender(scrollTo){
   }
   grid.onclick = e => { if(e.target.closest('.dp-block')) return; const y = e.clientY - grid.getBoundingClientRect().top; dpAddSheet(Math.max(start, Math.min(end - 15, start + Math.floor(y / DP_ROW) * 30))); };
   /* side-by-side columns for anything that overlaps */
-  const sorted = blocks.slice().sort((a, b) => a.start - b.start || b.mins - a.mins), cols = {}, clusterEnd = []; let cluster = [], cEnd = -1;
-  const vend = b => b.start + Math.max(b.mins, DP_MINV);
+  const sorted = blocks.slice().sort((a, b) => a.start - b.start || b.mins - a.mins), cols = {}; let cluster = [], cEnd = -1;
+  const rend = b => b.start + Math.max(b.mins, 1);
   const flush = () => { const n = Math.max(1, ...cluster.map(b => cols[b.id] + 1)); cluster.forEach(b => b.__n = n); cluster = []; };
-  sorted.forEach(b => { if(b.start >= cEnd && cluster.length) flush(); cEnd = cluster.length ? Math.max(cEnd, vend(b)) : vend(b); const used = new Set(cluster.filter(x => vend(x) > b.start).map(x => cols[x.id])); let c = 0; while(used.has(c)) c++; cols[b.id] = c; cluster.push(b); }); if(cluster.length) flush();
+  sorted.forEach(b => { if(b.start >= cEnd && cluster.length) flush(); cEnd = cluster.length ? Math.max(cEnd, rend(b)) : rend(b); const used = new Set(cluster.filter(x => rend(x) > b.start).map(x => cols[x.id])); let c = 0; while(used.has(c)) c++; cols[b.id] = c; cluster.push(b); }); if(cluster.length) flush();
   const over = dpOverlaps(blocks);
+  /* short blocks get a readable minimum height; if that makes neighbours collide they are nudged down (their time label stays true) */
+  const MINH = 40, vis = {}, placedR = []; let gridBottom = rows * DP_ROW;
+  sorted.forEach(b => { const n = b.__n || 1, x0 = cols[b.id] / n, x1 = (cols[b.id] + 1) / n, h = Math.max(MINH, b.mins / 30 * DP_ROW - 2); let top = (b.start - start) / 30 * DP_ROW, moved = true, g = 0;
+    while(moved && g++ < 200){ moved = false; for(const r of placedR){ if(r.x0 < x1 - 0.001 && r.x1 > x0 + 0.001 && r.top < top + h && r.top + r.h > top){ top = r.top + r.h + 2; moved = true; } } }
+    vis[b.id] = { top, h }; placedR.push({ x0, x1, top, h }); gridBottom = Math.max(gridBottom, top + h); });
+  grid.style.height = (gridBottom + 12) + 'px';
   sorted.forEach(b => {
     const t = b.type === 'task' ? tasks.find(x => x.id === b.taskId) : null, el = document.createElement('div'); el.className = 'dp-block';
-    const n = b.__n || 1, w = (100 - 0) / n, top = (b.start - start) / 30 * DP_ROW, h = Math.max(DP_MINV, b.mins) / 30 * DP_ROW - 2, short = b.mins < 30;
+    const n = b.__n || 1, top = vis[b.id].top, h = vis[b.id].h, short = h < 62;
     const col = b.type === 'task' && t ? 'var(--' + t.priority + ')' : (b.type === 'break' ? '#3DDC97' : 'var(--muted)');
-    const bad = dpCheck(b, d); el.style.cssText = 'position:absolute; left:calc(58px + (100% - 58px) * ' + (cols[b.id] / n) + '); width:calc((100% - 58px) / ' + n + ' - 3px); top:' + top + 'px; height:' + h + 'px; background:var(--btn); border-left:4px solid ' + col + '; border-radius:8px; padding:3px 7px; overflow:hidden; font-size:0.82rem; line-height:1.25; cursor:pointer; box-sizing:border-box;' + (over.has(b.id) ? ' outline:2px solid var(--danger);' : (bad.length ? ' outline:2px solid #F5A623;' : '')) + (t && t.done && !t.recurring ? ' opacity:.55;' : '');
-    const name = b.type === 'task' ? (t ? t.name : '(deleted task)') : (b.type === 'break' ? '☕ ' + (b.label || 'Break') : '📌 ' + (b.label || 'Fixed'));
-    el.innerHTML = short ? '<b style="font-size:0.8rem;"></b> <span style="color:var(--muted); font-size:0.7rem;">' + mLabel(b.start) + ' · ' + durLabel(b.mins) + '</span>' : '<b></b><div style="color:var(--muted); font-size:0.72rem;">' + mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · ' + durLabel(b.mins) + '</div>'; if(short) el.style.whiteSpace = 'nowrap'; if(short) el.style.padding = '2px 7px';
-    el.querySelector('b').textContent = (bad.length ? '⚠️ ' : '') + (t && t.done && !t.recurring ? '✓ ' : '') + name;
+    const bad = dpCheck(b, d); el.style.cssText = 'position:absolute; left:calc(58px + (100% - 58px) * ' + (cols[b.id] / n) + '); width:calc((100% - 58px) / ' + n + ' - 3px); top:' + top + 'px; height:' + h + 'px; background:var(--btn); border-left:4px solid ' + col + '; border-radius:8px; padding:3px 7px; overflow:hidden; font-size:0.82rem; line-height:1.25; cursor:pointer; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; word-break:break-word;' + (over.has(b.id) ? ' outline:2px solid var(--danger);' : (bad.length ? ' outline:2px solid #F5A623;' : '')) + (t && t.done && !t.recurring ? ' opacity:.55;' : '');
+    const name = b.type === 'task' ? (t ? t.name : '(deleted task)') : (b.type === 'break' ? (b.walk ? '🚶 ' : '☕ ') + (b.label || 'Break') : '📌 ' + (b.label || 'Fixed'));
+    el.innerHTML = '<b style="display:block;"></b><div style="color:var(--muted); font-size:0.72rem;">' + mLabel(b.start) + (short ? ' · ' : '–' + mLabel(b.start + b.mins) + ' · ') + durLabel(b.mins) + '</div>';
+    el.querySelector('b').textContent = (dayRun && t && tasks[currentIndex] && tasks[currentIndex].id === t.id && timerState !== 'idle' ? '▶ ' : '') + (bad.length ? '⚠️ ' : '') + (t && t.done && !t.recurring ? '✓ ' : '') + name;
     el.addEventListener('click', ev => ev.stopPropagation()); tapOrDouble(el, '.nothing', () => { if(Date.now() - dpDragEnd < 450) return; dpBlockSheet(b.id); }, () => { if(Date.now() - dpDragEnd < 450) return; if(b.type === 'task') dpRulesSheet(b.id); else dpBlockSheet(b.id); });
     dpMakeDraggable(el, b);
     grid.appendChild(el);
   });
   if(isToday && nowM >= start && nowM <= end){ const ln = document.createElement('div'); ln.style.cssText = 'position:absolute; left:50px; right:0; top:' + (nowM - start) / 30 * DP_ROW + 'px; height:2px; background:var(--danger); pointer-events:none; z-index:2;'; grid.appendChild(ln); }
   /* summary + warnings */
-  const planned = blocks.reduce((n, b) => n + b.mins, 0), free = Math.max(0, (end - start) - planned);
+  const cov = new Uint8Array(Math.max(1, end - start)); blocks.forEach(b => { for(let m = Math.max(start, b.start); m < Math.min(end, b.start + b.mins); m++) cov[m - start] = 1; }); const planned = cov.reduce((n, v) => n + v, 0), free = Math.max(0, (end - start) - planned);
   document.getElementById('dp-summary').innerHTML = '<b>' + durLabel(planned) + '</b> planned · <b>' + durLabel(free) + '</b> free in the day';
   const un = dpUnplaced(d), w = [];
   const must = un.filter(t => t.mustDo || t.priority === 'p1' || (t.dueDate && t.dueDate <= d));
@@ -4861,9 +4873,9 @@ function dpRender(scrollTo){
   if(over.size) w.push('⚠️ ' + over.size + ' blocks overlap');
   blocks.forEach(b => { const c = dpCheck(b, d); if(c.length && w.length < 7){ const t = tasks.find(x => x.id === b.taskId); w.push('⚠️ ' + (t ? t.name : 'Task') + ' ' + c[0]); } });
   if(blocks.some(b => b.start < start || b.start + b.mins > end)) w.push('⚠️ some blocks sit outside wake up and bed time');
-  if(planned > end - start) w.push('⚠️ you’ve planned more than the day holds');
-  document.getElementById('dp-warn').innerHTML = w.join('<br>');
+  { const wEl = document.getElementById('dp-warn'); wEl.innerHTML = w.join('<br>'); if(over.size){ const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'tag-btn'; fx.style.cssText = 'padding:5px 10px; margin-top:4px;'; fx.textContent = 'Fix the overlaps'; fx.onclick = () => { const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }; wEl.appendChild(document.createElement('br')); wEl.appendChild(fx); } }
   if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = blocks.length ? Math.min(...blocks.map(b => b.start)) : (isToday ? Math.max(start, nowM - 30) : start); sc.scrollTop = Math.max(0, (first - start) / 30 * DP_ROW - 20); }
+  { const pb = document.getElementById('dp-play-btn'); if(pb) pb.textContent = (dayRun && timerState !== 'idle') ? '↩ Back to session' : '▶ Play'; }
   { const mi = document.getElementById('dp-mini'); if(mi) mi.textContent = dpDayName(d).replace(/^./, c => c.toUpperCase()) + ' · ' + durLabel(planned) + ' planned' + (w.length ? ' · ⚠️ ' + w.length : ''); }
   dpUpdateNext();
 }
@@ -4882,14 +4894,14 @@ function dpAddSheet(at){
     const list = card.querySelector('.dps-list'), q = card.querySelector('.dps-q'), ticked = new Set();
     const addBtn = document.createElement('button'); addBtn.type = 'button'; addBtn.className = 'add-btn'; addBtn.style.cssText = 'width:100%; margin:8px 0 0; display:none;'; list.after(addBtn);
     const sync = () => { addBtn.style.display = ticked.size ? '' : 'none'; addBtn.textContent = 'Add ' + ticked.size + ' ticked to the day'; };
-    addBtn.onclick = () => { const picked = dpOrder(tasks.filter(t => ticked.has(t.id)), dpDate), tmp = {}; tmp[dpDate] = dpPlan(dpDate).blocks; let n = 0, cursor = at; picked.forEach(t => { const r = dpSlotFor(t, dpDate, tmp, { minStart: cursor }); const st = r.start != null ? r.start : cursor; tmp[dpDate].push({ id: uid(), type: 'task', taskId: t.id, start: st, mins: dpTaskMins(t) }); cursor = st + dpTaskMins(t); n++; }); dpSave(); close(); dpRender(); showToast('Added ' + n + ' to the day, one after another from ' + mLabel(at) + '.'); };
+    addBtn.onclick = () => { const sn = dpSnap(); const picked = dpOrder(tasks.filter(t => ticked.has(t.id)), dpDate), tmp = {}; tmp[dpDate] = dpPlan(dpDate).blocks; let n = 0, skipped = 0, cursor = at; picked.forEach(t => { const r = dpSlotFor(t, dpDate, tmp, { minStart: cursor }); if(r.start == null){ skipped++; return; } tmp[dpDate].push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t) }); cursor = r.start + dpTaskMins(t); n++; }); dpSave(); close(); dpRender(); dpUndo('Added ' + n + ' to the day from ' + mLabel(at) + (skipped ? '. ' + skipped + ' didn’t fit after that.' : '.'), sn); };
     q.placeholder = 'Search your tasks, or type a new one';
     const draw = () => {
       list.innerHTML = ''; const raw = q.value.trim(), f = raw.toLowerCase();
       const hits = un.filter(t => !f || t.name.toLowerCase().includes(f)).slice(0, 60);
       hits.forEach(t => { const row = document.createElement('div'); row.style.cssText = 'display:flex; align-items:stretch; gap:6px; margin-bottom:6px;';
         const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = ticked.has(t.id); cb.setAttribute('aria-label', 'Tick ' + t.name); cb.style.cssText = 'width:26px; height:26px; flex:none; align-self:center; margin:0 4px 0 2px;'; cb.onchange = () => { cb.checked ? ticked.add(t.id) : ticked.delete(t.id); sync(); };
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'settings-item'; b.style.cssText = 'text-align:left; display:flex; gap:8px; align-items:baseline; flex:1; margin:0;'; b.innerHTML = '<span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span style="flex:1;"></span><span style="color:var(--muted); font-size:0.82rem; white-space:nowrap;">' + dpTaskMins(t) + ' min</span>'; b.children[1].textContent = t.name + (t.mustDo ? ' ❗' : ''); b.onclick = () => { dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: dpTaskMins(t) }); dpSave(); close(); dpRender(); };
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'settings-item'; b.style.cssText = 'text-align:left; display:flex; gap:8px; align-items:baseline; flex:1; margin:0;'; b.innerHTML = '<span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span style="flex:1;"></span><span style="color:var(--muted); font-size:0.82rem; white-space:nowrap;">' + dpTaskMins(t) + ' min</span>'; b.children[1].textContent = t.name + (t.mustDo ? ' ❗' : ''); b.onclick = () => { const sn = dpSnap(); dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: dpTaskMins(t) }); dpSave(); close(); dpRender(); dpUndo('Added “' + t.name + '” at ' + mLabel(at) + '.', sn); };
         row.appendChild(cb); row.appendChild(b); list.appendChild(row); });
       if(raw){ const exact = un.some(t => t.name.toLowerCase() === f); if(!exact){ const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'settings-item'; nb.style.cssText = 'text-align:left;'; nb.innerHTML = '<b></b><br><span style="color:var(--muted); font-size:0.8rem;">' + (hits.length ? 'Not one of these? Add it as a new task' : 'Nothing matches. Add it as a new task') + '</span>'; nb.firstChild.textContent = '＋ Add “' + raw + '”'; nb.onclick = () => { close(); dpNewTaskSheet(raw, at); }; if(hits.length) list.appendChild(nb); else list.prepend(nb); } }
       else if(!hits.length) list.innerHTML = '<div class="empty">Type a task name to search or add a new one.</div>';
@@ -4931,8 +4943,8 @@ function dpNewTaskSheet(name, at, cb){
     card.querySelector('.dpn-name').value = name;
     const ls = card.querySelector('.dpn-len'); [5, 10, 15, 20, 30, 45, 60, 90, 120].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = durLabel(v); ls.appendChild(o); }); ls.value = '15';
     const ps = card.querySelector('.dpn-pri'); PRIORITIES.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = PRIORITY_LABELS[k]; ps.appendChild(o); }); ps.value = 'p3';
-    const make = rules => { const nm = card.querySelector('.dpn-name').value.trim(); if(!nm) return; const t = { id: uid(), name: nm, mins: +ls.value, priority: ps.value, tag: null, selfcare: false, steps: 0, recurring: false, doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate: null, dueDate: null, timeConstraint: null, notBeforeTime: null };
-      tasks.push(t); save(); render(); if(cb){ close(); cb(t); if(rules) openEditModal(t.id); return; } dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: t.mins }); dpSave(); close(); dpRender(); if(rules) openEditModal(t.id); else showToast('✓ Added “' + nm + '” and placed it.'); };
+    const make = rules => { const sn = dpSnap(); const nm = card.querySelector('.dpn-name').value.trim(); if(!nm) return; const t = { id: uid(), name: nm, mins: +ls.value, priority: ps.value, tag: null, selfcare: false, steps: 0, recurring: false, doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate: null, dueDate: null, timeConstraint: null, notBeforeTime: null };
+      tasks.push(t); save(); render(); if(cb){ close(); cb(t); if(rules) openEditModal(t.id); return; } dpPlan(dpDate).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: at, mins: t.mins }); dpSave(); close(); dpRender(); if(rules) openEditModal(t.id); else showToast('✓ Added “' + nm + '” and placed it.', 'Undo', () => { dayPlans = JSON.parse(sn); tasks = tasks.filter(x => x.id !== t.id); save(); render(); dpSave(); dpRender(); }); };
     card.querySelector('.dpn-go').onclick = () => make(false); card.querySelector('.dpn-rules').onclick = () => make(true);
   });
 }
@@ -4949,25 +4961,26 @@ function dpBlockSheet(id){
   const t = b.type === 'task' ? tasks.find(x => x.id === b.taskId) : null;
   dpSheet((card, close) => {
     card.innerHTML = '<h3 style="margin:12px 0 4px;"></h3><p class="dpb-sub" style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;"></p><div style="display:flex; gap:8px; align-items:center; margin-bottom:10px;"><span>Starts</span><input type="time" class="dpb-time" step="300" style="padding:8px;"></div><div style="display:flex; gap:6px; align-items:center; margin-bottom:12px; flex-wrap:wrap;"><span>Length</span><button type="button" class="tag-btn dpb-m15" style="padding:8px 10px;">−15</button><button type="button" class="tag-btn dpb-m5" style="padding:8px 10px;">−5</button><b class="dpb-len" style="min-width:56px; text-align:center;"></b><button type="button" class="tag-btn dpb-p5" style="padding:8px 10px;">+5</button><button type="button" class="tag-btn dpb-p15" style="padding:8px 10px;">+15</button></div><button type="button" class="settings-item dpb-done"><b>Done</b></button><button type="button" class="settings-item dpb-rm" style="color:var(--danger);"><b>Remove from the plan</b><span style="display:block; font-weight:400; font-size:0.85rem; opacity:.85;">The task stays on your list.</span></button><div style="height:14px;"></div>';
-    card.querySelector('h3').textContent = b.type === 'task' ? (t ? t.name : 'Task') : (b.type === 'break' ? '☕ ' + (b.label || 'Break') : '📌 ' + (b.label || 'Fixed'));
+    card.querySelector('h3').textContent = b.type === 'task' ? (t ? t.name : 'Task') : (b.type === 'break' ? (b.walk ? '🚶 ' : '☕ ') + (b.label || 'Break') : '📌 ' + (b.label || 'Fixed'));
     const sub = card.querySelector('.dpb-sub'), len = card.querySelector('.dpb-len'), tm = card.querySelector('.dpb-time'); tm.value = m2s(b.start);
     const upd = () => { len.textContent = durLabel(b.mins); sub.textContent = mLabel(b.start) + '–' + mLabel(b.start + b.mins) + (t ? ' · usually ' + dpTaskMins(t) + ' min' : ''); };
     upd();
     const adj = n => () => { b.mins = Math.max(5, b.mins + n); upd(); dpSave(); dpRender(); };
+    const snap0 = dpSnap(); let told = false; const once = () => { if(!told){ told = true; } };
     card.querySelector('.dpb-m15').onclick = adj(-15); card.querySelector('.dpb-m5').onclick = adj(-5); card.querySelector('.dpb-p5').onclick = adj(5); card.querySelector('.dpb-p15').onclick = adj(15);
-    tm.onchange = () => { const v = s2m(tm.value); if(v != null){ b.start = v; upd(); dpSave(); dpRender(); } };
+    tm.onchange = () => { const v = s2m(tm.value); if(v != null){ b.start = v; delete b.auto; delete b.accepted; upd(); dpSave(); dpRender(); dpUndo('Moved to ' + mLabel(v) + '.', snap0); } };
     if(b.type === 'task' && t){
       { const rl = dpRuleLines(t, dpDate); if(rl.length){ const rp = document.createElement('p'); rp.style.cssText = 'color:var(--muted); font-size:0.8rem; margin:0 0 8px;'; rp.textContent = rl.join(' · '); card.querySelector('.dpb-sub').after(rp); } }
       const chk = dpCheck(b, dpDate); if(chk.length){ const wp = document.createElement('p'); wp.style.cssText = 'color:#F5A623; font-size:0.82rem; margin:0 0 10px;'; wp.textContent = '⚠️ ' + chk.join('; '); card.querySelector('.dpb-sub').after(wp); }
       const mv = document.createElement('button'); mv.type = 'button'; mv.className = 'settings-item'; mv.innerHTML = '<b>↪ Move to the next slot that works</b>';
-      mv.onclick = () => { const o = { excl: b, mins: b.mins, minStart: b.start + 5 }; const r = dpFindSlot(t, dpDate, null, o); if(!r){ showToast('No valid slot found in the next 3 weeks.'); return; } const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b); dpSave(); close(); dpRender(); showToast('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.'); };
+      mv.onclick = () => { const sn = dpSnap(), o = { excl: b, mins: b.mins, minStart: b.start + 5 }; const r = dpFindSlot(t, dpDate, null, o); if(!r){ showToast('No valid slot found in the next 3 weeks.'); return; } const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b); dpSave(); close(); dpRender(); dpUndo('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); };
       card.querySelector('.dpb-done').before(mv);
       const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'settings-item'; ed.innerHTML = '<b>✏️ Edit task & rules</b><br><span style="color:var(--muted); font-size:0.8rem;">Due date, earliest time, AM/PM, do after / do before, length</span>';
       ed.onclick = () => { close(); openEditModal(t.id); };
       card.querySelector('.dpb-done').before(ed);
     }
     card.querySelector('.dpb-done').onclick = close;
-    card.querySelector('.dpb-rm').onclick = () => { const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x.id !== id); dpSave(); close(); dpRender(); };
+    card.querySelector('.dpb-rm').onclick = () => { const sn = dpSnap(), p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x.id !== id); dpSave(); close(); dpRender(); dpUndo('Removed from the day.', sn); };
   });
 }
 /* ---------- rules: the same ones the rest of the app uses ---------- */
@@ -5046,18 +5059,18 @@ function dpCheck(b, day){
 }
 /* fill the free gaps in rule order; anything that can't fit gets a suggested later slot */
 function dpAutoFill(chosenOnly){
-  const d = dpDate, plan = dpPlan(d), elsewhere = new Set();
+  const snapA = dpSnap(), d = dpDate, plan = dpPlan(d), elsewhere = new Set();
   Object.keys(dayPlans).forEach(k => { if(k !== d && k >= todayStr()) dayPlans[k].blocks.forEach(b => { if(b.type === 'task') elsewhere.add(b.taskId); }); });
   const list = dpOrder(dpUnplaced(d, !chosenOnly).filter(t => !elsewhere.has(t.id)), d);
   const tmp = {}; tmp[d] = plan.blocks;
   let placedN = 0; const left = [];
-  list.forEach(t => { const r = dpSlotFor(t, d, tmp); if(r.start != null){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t) }); placedN++; } else left.push({ t, why: r.why }); });
+  list.forEach(t => { const r = dpSlotFor(t, d, tmp); if(r.start != null){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); placedN++; } else left.push({ t, why: r.why }); });
   dpSave(); dpRender();
-  if(!chosenOnly){ showToast(placedN ? '✨ Filled the gaps with ' + placedN + (placedN > 1 ? ' more tasks' : ' more task') + (left.length ? '. ' + left.length + ' didn’t fit.' : '.') : 'Nothing else fits in the free time.'); return; }
-  if(!left.length){ showToast(placedN ? '✓ Placed your ' + placedN + (placedN > 1 ? ' tasks' : ' task') + ' by their rules. Now fill the gaps if you like.' : 'Nothing more to place.'); return; }
+  if(!chosenOnly){ if(placedN) dpUndo('✨ Filled the gaps with ' + placedN + (placedN > 1 ? ' more tasks' : ' more task') + (left.length ? '. ' + left.length + ' didn’t fit.' : '.'), snapA); else showToast('Nothing else fits in the free time.'); return; }
+  if(!left.length){ if(placedN) dpUndo('✓ Placed your ' + placedN + (placedN > 1 ? ' tasks' : ' task') + ' by their rules. Now fill the gaps if you like.', snapA); else showToast('Nothing more to place.'); return; }
   const tmp2 = {}; Object.keys(dayPlans).forEach(k => { tmp2[k] = dayPlans[k].blocks.slice(); });
   const sugg = left.map(x => { const slot = dpFindSlot(x.t, dpAddDays(d, 1), tmp2); if(slot){ (tmp2[slot.day] = tmp2[slot.day] || []).push({ id: uid(), type: 'task', taskId: x.t.id, start: slot.start, mins: dpTaskMins(x.t) }); } return { t: x.t, why: x.why, slot }; });
-  dpSuggestSheet(sugg, placedN, tmp2);
+  dpSuggestSheet(sugg, placedN, tmp2); if(placedN) dpUndo('Placed ' + placedN + ' by their rules.', snapA);
 }
 function dpSuggestSheet(sugg, placedN, tmp2){
   dpSheet((card, close) => {
@@ -5068,7 +5081,7 @@ function dpSuggestSheet(sugg, placedN, tmp2){
       if(x.slot){ movable++; sub.textContent = '→ ' + dpDayName(x.slot.day) + ' at ' + mLabel(x.slot.start) + (x.slot.late ? ' ⚠️ after its due date' : '') + ' (' + (x.why || 'no room') + ' here)'; } else sub.textContent = 'No valid slot in the next 3 weeks' + (x.why ? ' (' + x.why + ')' : '');
       row.appendChild(nm); row.appendChild(sub); list.appendChild(row); });
     const go = card.querySelector('.dpg-go'); if(!movable) go.style.display = 'none';
-    go.onclick = () => { sugg.forEach(x => { if(x.slot){ const p = dpPlan(x.slot.day); p.blocks.push({ id: uid(), type: 'task', taskId: x.t.id, start: x.slot.start, mins: dpTaskMins(x.t) }); } }); dpSave(); close(); dpRender(); showToast('Moved ' + movable + ' to later slots.'); };
+    go.onclick = () => { const sn = dpSnap(); sugg.forEach(x => { if(x.slot){ const p = dpPlan(x.slot.day); p.blocks.push({ id: uid(), type: 'task', taskId: x.t.id, start: x.slot.start, mins: dpTaskMins(x.t), auto: true }); } }); dpSave(); close(); dpRender(); dpUndo('Moved ' + movable + ' to later slots.', sn); };
     card.querySelector('.dpg-no').onclick = close;
   });
 }
@@ -5089,11 +5102,55 @@ function dpSetFold(on){
 }
 
 /* ---------- the step-by-step start: pick tasks, check their rules, set the day, then fill ---------- */
+function dpPlaceWalk(day){
+  const w = dpHours.walk; if(!w || !w.on) return false; const mins = w.mins || 20, gap = dpHours.gap || 0, blocks = dpPlan(day).blocks;
+  let lo = dpHours.start; if(day === todayStr()){ const n = new Date(); lo = Math.max(lo, Math.ceil((n.getHours() * 60 + n.getMinutes()) / 5) * 5); }
+  const cands = []; for(let st0 = lo; st0 + mins <= dpHours.end; st0 += 5) cands.push(st0); cands.sort((a, b) => Math.abs(a - w.at) - Math.abs(b - w.at));
+  const at = cands.find(c => !blocks.some(b => b.start < c + mins + gap && b.start + b.mins + gap > c)); if(at == null){ showToast('No room for a walk today.'); return false; }
+  blocks.push({ id: uid(), type: 'break', walk: true, label: 'Walk', start: at, mins, auto: true }); return true;
+}
+/* a block was dropped somewhere new: if that breaks one of its rules, ask what to do */
+async function dpDropCheck(b, orig, newStart, sn){
+  const d = dpDate, t = b.type === 'task' ? tasks.find(x => x.id === b.taskId) : null;
+  b.start = newStart; delete b.auto; delete b.accepted; dpRender();
+  const bad = dpCheck(b, d);
+  const settle = msg => { dpSave(); if(!dpReflow(d, new Set(), sn)){ dpRender(); dpUndo(msg, sn); } };
+  if(!bad.length){ if(dpOverlaps(dpPlan(d).blocks).has(b.id)) settle('Moved to ' + mLabel(b.start) + '. Others shifted to make room.'); else { dpSave(); dpRender(); dpUndo('Moved to ' + mLabel(b.start) + '.', sn); } return; }
+  const c = await askChoice('⚠️ That breaks a rule', '“' + (t ? t.name : 'This task') + '” ' + bad.join('; ') + '.', [
+    'This is okay||Keep it at ' + mLabel(newStart) + ' and move other tasks around it',
+    'Find another place||The nearest slot after this that follows its rules, and the day adjusts',
+    'Move back||Put it back at ' + mLabel(orig)], 2);
+  if(c === 0){ b.accepted = true; settle('Kept at ' + mLabel(newStart) + ' (breaks a rule). Others shifted to fit.'); }
+  else if(c === 1 && t){
+    const r = dpFindSlot(t, d, null, { excl: b, mins: b.mins, minStart: newStart }) || dpFindSlot(t, d, null, { excl: b, mins: b.mins });
+    if(!r){ b.start = orig; dpSave(); dpRender(); showToast('No valid slot found in the next 3 weeks, so it went back.'); return; }
+    const p = dpPlan(d); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b);
+    dpSave(); if(!dpReflow(d, new Set(), sn)){ dpRender(); dpUndo('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); }
+  } else { b.start = orig; dpSave(); dpRender(); }
+}
+/* a rule changed: re-place what the planner placed (and anything now breaking a rule) so the day works again */
+const dpFp = t => JSON.stringify([t.dueDate, t.scheduledDate, t.notBeforeTime, t.timeConstraint, t.afterId, t.pin, t.mins, t.morning, t.mustDo, t.priority, t.splittable, t.chunkMins, t.snoozeUntil]);
+let dpFpBefore = null;
+function dpReflow(day, changed, snapOverride){
+  const pl = dpPlan(day); if(!pl.blocks.some(b => b.type === 'task')) return false;
+  const sn = snapOverride || dpSnap();
+  const redo = pl.blocks.filter(b => b.type === 'task' && (changed.has(b.taskId) || (!b.accepted && (b.auto || dpCheck(b, day).length))));
+  if(!redo.length) return false;
+  pl.blocks = pl.blocks.filter(b => !redo.includes(b));
+  const list = dpOrder(redo.map(b => tasks.find(x => x.id === b.taskId)).filter(t => t && !(t.done && !t.recurring)), day);
+  const tmp = {}; Object.keys(dayPlans).forEach(k => { tmp[k] = dayPlans[k].blocks; });
+  let kept = 0, later = 0, out = 0;
+  list.forEach(t => { const r = dpSlotFor(t, day, tmp); if(r.start != null){ pl.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); kept++; return; }
+    const slot = dpFindSlot(t, dpAddDays(day, 1), tmp); if(slot){ const q = dpPlan(slot.day); q.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: slot.start, mins: dpTaskMins(t), auto: true }); tmp[slot.day] = q.blocks; later++; } else out++; });
+  dpSave(); dpRender();
+  dpUndo('Rearranged for your change: ' + kept + ' re-placed' + (later ? ', ' + later + ' moved to a later day' : '') + (out ? ', ' + out + ' couldn’t be placed' : '') + '.', sn);
+  return true;
+}
 let dpWizEl = null, dpWizRefresh = null;
 function dpWizard(day){
   if(dpWizEl) dpWizEl.remove();
   const plan0 = dpPlan(day), st = { day, step: 1, q: '', ticked: new Set(plan0.chosen || []) };
-  if(!plan0.chosen){ dpEligible(day).forEach(t => { if(t.mustDo || t.priority === 'p1' || (t.dueDate && t.dueDate <= day)) st.ticked.add(t.id); }); }
+  if(!plan0.chosen) plan0.blocks.forEach(b => { if(b.type === 'task') st.ticked.add(b.taskId); });
   const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 450; dpWizEl = m;
   const card = document.createElement('div'); card.className = 'modal-card'; card.style.cssText = 'height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;'; m.appendChild(card); document.body.appendChild(m);
   const leave = () => { m.remove(); dpWizEl = null; dpWizRefresh = null; };
@@ -5109,8 +5166,13 @@ function dpWizard(day){
     const body = card.querySelector('.w-body'), foot = card.querySelector('.w-foot');
     const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.onclick = fn; foot.appendChild(b); return b; };
     if(st.step === 1){
-      body.innerHTML = '<div class="w-days" style="display:flex; gap:6px; margin-bottom:8px;"></div><input type="search" class="w-q" placeholder="Search your tasks, or type a new one" style="width:100%; padding:10px; box-sizing:border-box; margin-bottom:8px;"><div class="w-list"></div>';
-      [['Today', 0], ['Tomorrow', 1]].forEach(([l, o]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tag-btn' + (dpOffsetStr(o) === st.day ? ' selected' : ''); b.style.padding = '8px 12px'; b.textContent = l; b.onclick = () => { st.day = dpOffsetStr(o); st.ticked.clear(); dpEligible(st.day).forEach(t => { if(t.mustDo || t.priority === 'p1' || (t.dueDate && t.dueDate <= st.day)) st.ticked.add(t.id); }); draw(); }; body.querySelector('.w-days').appendChild(b); });
+      body.innerHTML = '<div class="w-days" style="display:flex; gap:6px; margin-bottom:8px;"></div><div class="w-chips" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div><input type="search" class="w-q" placeholder="Search your tasks, or type a new one" style="width:100%; padding:10px; box-sizing:border-box; margin-bottom:8px;"><div class="w-list"></div>';
+      [['Today', 0], ['Tomorrow', 1]].forEach(([l, o]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tag-btn' + (dpOffsetStr(o) === st.day ? ' selected' : ''); b.style.padding = '8px 12px'; b.textContent = l; b.onclick = () => { st.day = dpOffsetStr(o); st.ticked = new Set(dpPlan(st.day).chosen || dpPlan(st.day).blocks.filter(x => x.type === 'task').map(x => x.taskId)); draw(); }; body.querySelector('.w-days').appendChild(b); });
+      { const okIds = () => dpEligible(st.day).filter(t => { const f = st.q.trim().toLowerCase(); return !f || t.name.toLowerCase().includes(f); });
+        const chip = (label, pred, mode) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tag-btn'; b.style.padding = '6px 10px'; b.textContent = label; b.onclick = () => { const ids = okIds().filter(pred).map(t => t.id); if(mode === 'none'){ ids.forEach(i => st.ticked.delete(i)); } else if(mode === 'toggle' && ids.length && ids.every(i => st.ticked.has(i))){ ids.forEach(i => st.ticked.delete(i)); } else ids.forEach(i => st.ticked.add(i)); draw(); }; body.querySelector('.w-chips').appendChild(b); };
+        chip('✓ Tick all', () => true, 'all'); chip('✕ Untick all', () => true, 'none');
+        PRIORITIES.forEach(k => chip('All ' + PRIORITY_LABELS[k], t => t.priority === k, 'toggle'));
+        chip('❗ Must-dos', t => t.mustDo, 'toggle'); chip('📅 Due by this day', t => t.dueDate && t.dueDate <= st.day, 'toggle'); }
       const q = body.querySelector('.w-q'); q.value = st.q;
       const list = body.querySelector('.w-list');
       const fill = () => {
@@ -5150,23 +5212,32 @@ function dpWizard(day){
       btn('Back', 'settings-item', () => { st.step = 1; draw(); }).style.cssText = 'flex:none; width:auto; padding:12px 18px; margin:0;';
       btn(issues ? 'Next · ' + issues + ' to look at' : 'Next', 'add-btn', () => { st.step = 3; draw(); }).style.cssText = 'flex:1;';
     } else {
-      body.innerHTML = '<p style="color:var(--muted); font-size:0.85rem; margin:0 0 8px;">Set the edges of the day, and anything already fixed in it.</p><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;"><span>☀️ Wake up</span><input type="time" class="w-from" step="900" style="padding:8px;"><span>🌙 Bed time</span><input type="time" class="w-to" step="900" style="padding:8px;"></div><div style="display:flex; gap:8px; align-items:center; margin-bottom:14px;"><span>↔ Breathing room between tasks</span><select class="w-gap" style="padding:8px;"><option value="0">None</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></div><b>📌 Fixed events</b><div class="w-fixed" style="margin:6px 0;"></div><div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><input type="text" class="w-fn" placeholder="Nursery run, appointment…" style="flex:1; min-width:140px; padding:9px;"><input type="time" class="w-ft" step="300" style="padding:8px;"><select class="w-fl" style="padding:8px;"></select><button type="button" class="tag-btn w-fa" style="padding:9px 12px;">Add</button></div>';
+      body.innerHTML = '<p style="color:var(--muted); font-size:0.85rem; margin:0 0 8px;">Set the edges of the day, and anything already fixed in it.</p><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;"><span>☀️ Wake up</span><input type="time" class="w-from" step="900" style="padding:8px;"><span>🌙 Bed time</span><input type="time" class="w-to" step="900" style="padding:8px;"></div><div style="display:flex; gap:8px; align-items:center; margin-bottom:14px;"><span>↔ Breathing room between tasks</span><select class="w-gap" style="padding:8px;"><option value="0">None</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></div><div style="margin-bottom:14px;"><b>🚶 Schedule a walk?</b><div style="display:flex; gap:6px; margin:6px 0; flex-wrap:wrap; align-items:center;"><button type="button" class="tag-btn w-wno" style="padding:8px 14px;">No</button><button type="button" class="tag-btn w-wyes" style="padding:8px 14px;">Yes</button><span class="w-wopts" style="display:none; gap:6px; align-items:center;"><select class="w-wlen" style="padding:8px;"></select><span>around</span><input type="time" class="w-wat" step="900" style="padding:8px;"></span></div></div><b>📌 Fixed events</b><div class="w-fixed" style="margin:6px 0;"></div><div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><input type="text" class="w-fn" placeholder="Nursery run, appointment…" style="flex:1; min-width:140px; padding:9px;"><input type="time" class="w-ft" step="300" style="padding:8px;"><select class="w-fl" style="padding:8px;"></select><button type="button" class="tag-btn w-fa" style="padding:9px 12px;">Add</button></div>';
       const from = body.querySelector('.w-from'), to = body.querySelector('.w-to'), gap = body.querySelector('.w-gap'); from.value = m2s(dpHours.start); to.value = m2s(dpHours.end); gap.value = String(dpHours.gap || 0);
       from.onchange = () => { const v = s2m(from.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); } else from.value = m2s(dpHours.start); };
       to.onchange = () => { const v = s2m(to.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); } else to.value = m2s(dpHours.end); };
       gap.onchange = () => { dpHours.gap = +gap.value; dpSaveHours(); };
+      { const wy = body.querySelector('.w-wyes'), wn = body.querySelector('.w-wno'), wo = body.querySelector('.w-wopts'), wl = body.querySelector('.w-wlen'), wa = body.querySelector('.w-wat');
+        [10, 15, 20, 30, 45, 60].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = durLabel(v); wl.appendChild(o); });
+        const wk = dpHours.walk = Object.assign({ on: false, mins: 20, at: 750 }, dpHours.walk || {}); wl.value = String(wk.mins); wa.value = m2s(wk.at);
+        const sync = () => { wy.classList.toggle('selected', wk.on); wn.classList.toggle('selected', !wk.on); wo.style.display = wk.on ? 'flex' : 'none'; };
+        wy.onclick = () => { wk.on = true; dpSaveHours(); sync(); }; wn.onclick = () => { wk.on = false; dpSaveHours(); sync(); };
+        wl.onchange = () => { wk.mins = +wl.value; dpSaveHours(); }; wa.onchange = () => { const v = s2m(wa.value); if(v != null){ wk.at = v; dpSaveHours(); } }; sync(); }
       const fl = body.querySelector('.w-fl'); [15, 30, 45, 60, 90, 120, 180].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = durLabel(v); fl.appendChild(o); }); fl.value = '60'; body.querySelector('.w-ft').value = '09:00';
       const fx = body.querySelector('.w-fixed'), drawFx = () => { fx.innerHTML = ''; const fb = dpPlan(st.day).blocks.filter(b => b.type === 'fixed').sort((a, b) => a.start - b.start); if(!fb.length) fx.innerHTML = '<div style="color:var(--muted); font-size:0.85rem;">None yet.</div>'; fb.forEach(b => { const r = document.createElement('div'); r.style.cssText = 'display:flex; gap:8px; align-items:center; padding:5px 0;'; const sp = document.createElement('span'); sp.style.flex = '1'; sp.textContent = mLabel(b.start) + '–' + mLabel(b.start + b.mins) + ' · ' + (b.label || 'Fixed'); const x = document.createElement('button'); x.type = 'button'; x.className = 'tag-btn'; x.style.padding = '5px 9px'; x.textContent = 'Remove'; x.onclick = () => { const p = dpPlan(st.day); p.blocks = p.blocks.filter(y => y !== b); dpSave(); drawFx(); }; r.appendChild(sp); r.appendChild(x); fx.appendChild(r); }); };
       drawFx();
       body.querySelector('.w-fa').onclick = () => { const stt = s2m(body.querySelector('.w-ft').value); if(stt == null) return; dpPlan(st.day).blocks.push({ id: uid(), type: 'fixed', label: body.querySelector('.w-fn').value.trim() || 'Fixed', start: stt, mins: +fl.value }); body.querySelector('.w-fn').value = ''; dpSave(); drawFx(); };
       btn('Back', 'settings-item', () => { st.step = 2; draw(); }).style.cssText = 'flex:none; width:auto; padding:12px 18px; margin:0;';
-      btn('📍 Place my tasks by their rules', 'add-btn', () => { const p = dpPlan(st.day); p.chosen = [...st.ticked]; dpSave(); leave(); dpDate = st.day; dpRender(true); dpAutoFill(true); }).style.cssText = 'flex:1;';
+      btn('📍 Place my tasks by their rules', 'add-btn', () => { const p = dpPlan(st.day), sn = dpSnap(); p.chosen = [...st.ticked]; p.blocks = p.blocks.filter(b => !(b.type === 'task' && b.auto && !st.ticked.has(b.taskId)) && !(b.walk && b.auto)); dpSave(); leave(); dpDate = st.day; dpAutoFill(true); dpPlaceWalk(st.day); dpSave(); dpRender(true); }).style.cssText = 'flex:1;';
     }
   };
   dpWizRefresh = draw; draw();
 }
 document.getElementById('dp-wiz-btn').onclick = () => dpWizard(dpDate);
+document.getElementById('dp-wiz-top').onclick = () => dpWizard(dpDate);
+document.getElementById('session-plan-btn').onclick = () => { dpDate = todayStr(); dpOpen(todayStr()); };
 document.getElementById('dp-play-btn').onclick = () => {
+  if(timerState !== 'idle' && dayRun){ document.getElementById('dp-modal').classList.add('hidden'); dpUpdateNext(); return; }
   if(timerState !== 'idle'){ showToast('A session is already running.'); return; }
   const p = dayPlans[todayStr()], blocks = p ? p.blocks.filter(b => b.type === 'task').sort((a, b) => a.start - b.start) : [];
   const ids = []; blocks.forEach(b => { const t = tasks.find(x => x.id === b.taskId); if(t && !t.microGoal && (!t.done || t.recurring) && !ids.includes(t.id)) ids.push(t.id); });
@@ -5181,9 +5252,9 @@ document.getElementById('dp-fold-btn').onclick = () => dpSetFold(document.getEle
 document.getElementById('dp-mini').onclick = () => dpSetFold(false);
 function dpMakeDraggable(el, b){
   const sc = document.getElementById('dp-scroll');
-  let timer = null, on = false, sx = 0, sy = 0, topPx = 0, scr0 = 0, mouse = false, newStart = b.start;
+  let dpSnap0 = '', timer = null, on = false, sx = 0, sy = 0, topPx = 0, scr0 = 0, mouse = false, newStart = b.start;
   const snap = v => Math.round(v / 5) * 5;
-  const lift = () => { on = true; dpBusy = true; el.style.zIndex = 6; el.style.boxShadow = '0 6px 18px rgba(0,0,0,.45)'; el.style.opacity = '.92'; try{ navigator.vibrate && navigator.vibrate(12); }catch(e){} };
+  const lift = () => { dpSnap0 = dpSnap(); on = true; dpBusy = true; el.style.zIndex = 6; el.style.boxShadow = '0 6px 18px rgba(0,0,0,.45)'; el.style.opacity = '.92'; try{ navigator.vibrate && navigator.vibrate(12); }catch(e){} };
   const move = y => {
     const dy = y - sy + (sc.scrollTop - scr0);
     newStart = Math.max(dpHours.start, Math.min(dpHours.end - Math.min(b.mins, 30), snap(b.start + dy / DP_ROW * 30)));
@@ -5191,7 +5262,7 @@ function dpMakeDraggable(el, b){
     const r = sc.getBoundingClientRect(); if(y < r.top + 50) sc.scrollTop -= 10; else if(y > r.bottom - 50) sc.scrollTop += 10;
     const sub = el.querySelector('div,span'); if(sub) sub.textContent = mLabel(newStart) + '–' + mLabel(newStart + b.mins);
   };
-  const end = () => { clearTimeout(timer); if(!on){ dpBusy = false; return; } on = false; dpBusy = false; dpDragEnd = Date.now(); if(newStart !== b.start){ b.start = newStart; dpSave(); } dpSetFold(true); dpRender(); };
+  const end = () => { clearTimeout(timer); if(!on){ dpBusy = false; return; } on = false; dpBusy = false; dpDragEnd = Date.now(); if(newStart !== b.start){ const orig = b.start; dpSetFold(true); dpDropCheck(b, orig, newStart, dpSnap0); return; } dpSetFold(true); dpRender(); };
   el.addEventListener('touchstart', e => { if(e.touches.length !== 1){ clearTimeout(timer); return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; topPx = parseFloat(el.style.top); scr0 = sc.scrollTop; newStart = b.start; clearTimeout(timer); timer = setTimeout(lift, 260); }, { passive: true });
   el.addEventListener('touchmove', e => { const t = e.touches[0]; if(!on){ if(Math.hypot(t.clientX - sx, t.clientY - sy) > 8) clearTimeout(timer); return; } e.preventDefault(); move(t.clientY); }, { passive: false });
   el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
@@ -5212,7 +5283,11 @@ function dpMakeDraggable(el, b){
   let lastTop = 0; sc.addEventListener('scroll', () => { if(sc.scrollTop > 40 && sc.scrollTop > lastTop + 6 && document.getElementById('dp-top').style.display !== 'none') dpSetFold(true); lastTop = sc.scrollTop; }, { passive: true });
 })();
 document.getElementById('edit-modal').style.zIndex = 590; /* so it opens on top of the day planner */
-new MutationObserver(() => { if(document.getElementById('edit-modal').classList.contains('hidden')){ if(dpWizRefresh) dpWizRefresh(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); } }).observe(document.getElementById('edit-modal'), { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(() => { const em = document.getElementById('edit-modal');
+  if(!em.classList.contains('hidden')){ dpFpBefore = new Map(tasks.map(t => [t.id, dpFp(t)])); return; }
+  const changed = new Set(); if(dpFpBefore){ tasks.forEach(t => { if(dpFpBefore.has(t.id) && dpFpBefore.get(t.id) !== dpFp(t)) changed.add(t.id); }); } dpFpBefore = null;
+  if(dpWizRefresh) dpWizRefresh();
+  if(!document.getElementById('dp-modal').classList.contains('hidden')){ if(!(changed.size && dpReflow(dpDate, changed))) dpRender(); } }).observe(document.getElementById('edit-modal'), { attributes: true, attributeFilter: ['class'] });
 document.getElementById('open-dayplan-btn').onclick = () => dpOpen();
 document.getElementById('dp-next').onclick = () => dpOpen(todayStr());
 document.getElementById('dp-x-btn').onclick = () => { document.getElementById('dp-modal').classList.add('hidden'); dpUpdateNext(); };
@@ -5222,7 +5297,7 @@ document.getElementById('dp-gap').onchange = e => { dpHours.gap = +e.target.valu
 document.getElementById('dp-from').onchange = e => { const v = s2m(e.target.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.start); };
 document.getElementById('dp-to').onchange = e => { const v = s2m(e.target.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.end); };
 document.getElementById('dp-fill-btn').onclick = () => dpAutoFill(false);
-document.getElementById('dp-clear-btn').onclick = async () => { const p = dpPlan(dpDate); if(!p.blocks.length) return; if(await appConfirm({ title: 'Clear this day’s plan?', text: 'Your tasks stay on your list. Only the timings are removed.', okLabel: 'Clear plan' })){ p.blocks = []; dpSave(); dpRender(); } };
+document.getElementById('dp-clear-btn').onclick = async () => { const p = dpPlan(dpDate); if(!p.blocks.length) return; if(await appConfirm({ title: 'Clear this day’s plan?', text: 'Your tasks stay on your list. Only the timings are removed.', okLabel: 'Clear plan' })){ const sn = dpSnap(); p.blocks = []; dpSave(); dpRender(); dpUndo('Cleared this day’s plan.', sn); } };
 setInterval(dpUpdateNext, 60000); setTimeout(dpUpdateNext, 800);
 
 /* ---------- ⚡ quick fire ---------- */
