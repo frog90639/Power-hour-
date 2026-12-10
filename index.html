@@ -4823,7 +4823,7 @@ const dpTaskMins = t => Math.max(5, planMins(t) || t.mins || 15);
 function dpOverlaps(blocks){ const o = new Set(); const s = blocks.slice().sort((a, b) => a.start - b.start); for(let i = 0; i < s.length; i++) for(let j = i + 1; j < s.length && s[j].start < s[i].start + s[i].mins; j++){ o.add(s[i].id); o.add(s[j].id); } return o; }
 function dpOpen(d){
   dpDate = d || dpDate || dpOffsetStr(new Date().getHours() >= 18 ? 1 : 0);
-  document.getElementById('dp-modal').classList.remove('hidden'); dpSetFold(false);
+  document.getElementById('dp-modal').classList.remove('hidden'); dpSetFold(true);
   document.getElementById('dp-gap').value = String(dpHours.gap || 0); document.getElementById('dp-from').value = m2s(dpHours.start); document.getElementById('dp-to').value = m2s(dpHours.end);
   dpRender(true);
   { const pl = dpPlan(dpDate); if(!pl.chosen && !pl.blocks.length && !dpWizSkipped.has(dpDate)) dpWizard(dpDate); }
@@ -4882,7 +4882,7 @@ function dpRender(scrollTo){
   const od = d === todayStr() ? dpCatchUpList() : [];
   { const lb = document.getElementById('dp-late'); lb.style.display = 'none'; if(od.length){ document.getElementById('dp-late-txt').textContent = '⏰ ' + od.length + ' planned task' + (od.length > 1 ? 's are' : ' is') + ' past and not ticked off. Done them? Tick them. Otherwise re-fit.'; document.getElementById('dp-late-btn').onclick = () => dpCatchUp(false); } }
   { const wEl = document.getElementById('dp-warn'); wEl.innerHTML = w.join('<br>'); if(must.length){ const row = document.createElement('div'); row.style.cssText = 'display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;'; must.slice(0, 8).forEach(t => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'tag-btn'; bt.style.padding = '6px 10px'; bt.textContent = t.name; bt.onclick = () => dpRulesSheet(null, t.id); row.appendChild(bt); }); wEl.appendChild(row); } if(over.size){ const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'tag-btn'; fx.style.cssText = 'padding:5px 10px; margin-top:4px;'; fx.textContent = 'Fix the overlaps'; fx.onclick = () => { const ids = new Set(blocks.filter(b => over.has(b.id) && b.type === 'task').map(b => b.taskId)); if(!ids.size || !dpReflow(d, ids)) showToast('The overlapping blocks are fixed events or breaks. Move one by hand.'); }; wEl.appendChild(document.createElement('br')); wEl.appendChild(fx); } }
-  if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = blocks.length ? Math.min(...blocks.map(b => b.start)) : (isToday ? Math.max(start, nowM - 30) : start); sc.scrollTop = Math.max(0, (first - start) / 30 * DP_ROW - 20); }
+  if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = isToday ? Math.max(start, nowM - 30) : (blocks.length ? Math.min(...blocks.map(b => b.start)) : start); sc.scrollTop = Math.max(0, (first - start) / 30 * DP_ROW - 20); }
   { const n = dpCollectIssues(d).length, wb = document.getElementById('dp-warn-btn'); if(wb){ wb.style.display = n ? '' : 'none'; document.getElementById('dp-warn-n').textContent = n; } }
   { const pb = document.getElementById('dp-play-btn'); if(pb) pb.textContent = (dayRun && timerState !== 'idle') ? '↩ Back to session' : '▶ Play'; }
   { const mi = document.getElementById('dp-mini'); if(mi) mi.textContent = dpDayName(d).replace(/^./, c => c.toUpperCase()) + ' · ' + durLabel(planned) + ' planned' + (w.length ? ' · ⚠️ ' + w.length : ''); }
@@ -5220,7 +5220,7 @@ function dpCatchUp(auto){
   const sn = dpSnap(), now = dpNowM(), rm = b => { const i = pl.blocks.indexOf(b); if(i > -1) pl.blocks.splice(i, 1); };
   const dropped = [], redo = [];
   over.forEach(b => { const t = tasks.find(x => x.id === b.taskId); rm(b); (b.fill ? dropped : redo).push(t); });
-  const futureFill = () => pl.blocks.filter(b => b.fill && !b.finished && b.start >= now).sort((a, b) => PRIORITIES.indexOf(tasks.find(x => x.id === b.taskId)?.priority) < PRIORITIES.indexOf(tasks.find(x => x.id === a.taskId)?.priority) ? 1 : -1 || b.start - a.start);
+  const futureFill = () => pl.blocks.filter(b => b.fill && !b.finished && !b.accepted && b.start >= now).sort(dpVictimSort);
   const tmp = {}; tmp[day] = pl.blocks; let kept = 0; const left = [];
   dpOrder(redo, day).forEach(t => { let r = dpSlotFor(t, day, tmp);
     while(r.start == null){ const f = futureFill()[0]; if(!f) break; rm(f); dropped.push(tasks.find(x => x.id === f.taskId)); r = dpSlotFor(t, day, tmp); }
@@ -5268,19 +5268,39 @@ async function dpDropCheck(b, orig, newStart, sn){
 /* a rule changed: re-place what the planner placed (and anything now breaking a rule) so the day works again */
 const dpFp = t => JSON.stringify([t.dueDate, t.scheduledDate, t.notBeforeTime, t.timeConstraint, t.afterId, t.pin, t.mins, t.morning, t.mustDo, t.priority, t.splittable, t.chunkMins, t.snoozeUntil]);
 let dpFpBefore = null;
+/* lowest priority first, latest in the day first: filler tasks are the first to come off the plan */
+const dpPrioRank = b => { const t = tasks.find(x => x.id === b.taskId); return t ? PRIORITIES.indexOf(t.priority) : 9; };
+const dpVictimSort = (a, b) => dpPrioRank(b) - dpPrioRank(a) || b.start - a.start;
+/* something changed: move only what has to move, and only DOWN the day. If the day runs out of room, filler tasks (lowest priority first) come off the plan before anything you scheduled is touched. */
 function dpReflow(day, changed, snapOverride){
   const pl = dpPlan(day); if(!pl.blocks.some(b => b.type === 'task')) return false;
-  const sn = snapOverride || dpSnap();
-  const redo = pl.blocks.filter(b => b.type === 'task' && !b.finished && (changed.has(b.taskId) || (!b.accepted && (b.auto || dpCheck(b, day).length))));
-  if(!redo.length) return false;
-  pl.blocks = pl.blocks.filter(b => !redo.includes(b));
-  const list = dpOrder(redo.map(b => tasks.find(x => x.id === b.taskId)).filter(t => t && !(t.done && !t.recurring)), day);
-  const tmp = {}; Object.keys(dayPlans).forEach(k => { tmp[k] = dayPlans[k].blocks; });
-  let kept = 0, later = 0, out = 0;
-  list.forEach(t => { const r = dpSlotFor(t, day, tmp); if(r.start != null){ pl.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); kept++; return; }
-    const slot = dpFindSlot(t, dpAddDays(day, 1), tmp); if(slot){ const q = dpPlan(slot.day); q.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: slot.start, mins: dpTaskMins(t), auto: true }); tmp[slot.day] = q.blocks; later++; } else out++; });
+  const sn = snapOverride || dpSnap(), now = day === todayStr() ? dpNowM() : 0;
+  const movable = pl.blocks.filter(b => b.type === 'task' && !b.finished && (changed.has(b.taskId) || (!b.accepted && (b.auto || dpCheck(b, day).length))));
+  if(!movable.length) return false;
+  const orig = new Map(movable.map(b => [b, b.start])), mv = new Set(movable);
+  pl.blocks = pl.blocks.filter(b => !mv.has(b));
+  const tmp = {}; Object.keys(dayPlans).forEach(k => { tmp[k] = dayPlans[k].blocks; }); tmp[day] = pl.blocks;
+  const rm = b => { const i = pl.blocks.indexOf(b); if(i > -1) pl.blocks.splice(i, 1); };
+  const queue = movable.sort((a, b) => orig.get(a) - orig.get(b)), skipped = new Set(), seen = new Set();
+  const victims = () => [...pl.blocks.filter(b => b.type === 'task' && b.fill && !b.finished && !b.accepted && b.start >= now), ...queue.filter(x => x.fill && !skipped.has(x) && !seen.has(x))].sort(dpVictimSort);
+  let shifted = 0, later = 0, out = 0, dropped = 0;
+  queue.forEach(b => {
+    if(skipped.has(b)) return; seen.add(b);
+    const t = tasks.find(x => x.id === b.taskId); if(!t || (t.done && !t.recurring)) return;
+    const mins = dpTaskMins(t); let r = dpSlotFor(t, day, tmp, { minStart: orig.get(b), mins });
+    while(r.start == null){ let v = victims().find(x => x !== b); if(v && b.fill && dpPrioRank(v) <= dpPrioRank(b)) v = null; if(!v) break; if(queue.includes(v)) skipped.add(v); else rm(v); dropped++; r = dpSlotFor(t, day, tmp, { minStart: orig.get(b), mins }); }
+    if(r.start != null){ if(r.start !== orig.get(b)) shifted++; b.start = r.start; if(b.auto || changed.has(t.id)) b.mins = mins; pl.blocks.push(b); return; }
+    if(b.fill){ dropped++; return; }
+    const slot = dpFindSlot(t, dpAddDays(day, 1), tmp, { mins });
+    if(slot){ b.start = slot.start; b.mins = mins; const q = dpPlan(slot.day); q.blocks.push(b); tmp[slot.day] = q.blocks; later++; } else out++;
+  });
   dpSave(); dpRender();
-  dpUndo('Rearranged for your change: ' + kept + ' re-placed' + (later ? ', ' + later + ' moved to a later day' : '') + (out ? ', ' + out + ' couldn’t be placed' : '') + '.', sn);
+  const bits = [];
+  if(shifted) bits.push(shifted + ' shifted down');
+  if(dropped) bits.push(dropped + ' filler task' + (dropped > 1 ? 's' : '') + ' taken off the plan (still on your list)');
+  if(later) bits.push(later + ' moved to a later day');
+  if(out) bits.push(out + ' couldn’t be placed');
+  dpUndo('Rearranged: ' + (bits.join(', ') || 'nothing needed to move') + '.', sn);
   return true;
 }
 let dpWizEl = null, dpWizRefresh = null;
