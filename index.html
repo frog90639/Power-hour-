@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-10c one-day -->
+<!-- Power Hour · build 2026-12-14f one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -708,6 +708,7 @@
       <span style="color:var(--muted); font-size:0.85rem;">Filter:</span>
       <div class="tag-picker" id="budget-tag-picker"></div>
     </div>
+    <div id="budget-p1" class="hidden" style="font-size:0.84rem; color:var(--muted); margin:0 0 10px; cursor:pointer;"></div>
     <div id="budget-presets" style="display:flex; gap:6px; margin-bottom:12px;"></div>
     <div style="color:var(--muted); font-size:0.8rem; margin:-4px 0 6px;">Tap a time (minutes) to start, or enter your own:</div>
     <div class="modal-row budget-row">
@@ -1482,7 +1483,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10c</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10f</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3016,6 +3017,7 @@ function tick(){
   if(remaining <= 0){
     if(tasks[currentIndex] && tasks[currentIndex].microGoal){ if(chimedFor !== tasks[currentIndex].id){ chimedFor = tasks[currentIndex].id; chime(); } secondsLeft = 0; refreshTimerDisplays(); return; } // goal breaks wait for you; they never time out into a skip
     chime();
+    { const ct = tasks[currentIndex]; if(sessionMode === 'quick' && !rotateIds && runMins(ct) < remMins(ct)){ secondsLeft = 0; bankCurrentTask(); return; } } /* Quick Fire ran out on a task with more to do: keep the time spent instead of skipping it with nothing credited */
     skipCurrentTask(); return;
   } // time ran out without an explicit Done — ask about it later
   secondsLeft = remaining;
@@ -3106,7 +3108,7 @@ function completeCurrentTask(){
   lastFinishedId = tasks[currentIndex].id;
   if(tasks[currentIndex].microGoal){ finishGoalBreak(true); return; }
   if(isSplit(tasks[currentIndex])){
-    const ct = tasks[currentIndex], spent = spentMins(ct), add = creditChunk(ct, runMins(ct));
+    const ct = tasks[currentIndex], spent = spentMins(ct), add = creditChunk(ct, Math.max(runMins(ct), chunkLen(ct))); /* ticking a bit as done counts the whole bit, even if Quick Fire only gave it fewer minutes */
     sessionMinsSinceBreak += spent;
     sessionCompleted.push({ ...ct, mins: add, name: ct.done ? ct.name : ct.name + ' (' + add + ' min bit)' });
     delete sessionPlan[ct.id]; if(!ct.done){ sessionPartial.push(ct.id); if(ct.autoSplit) ct.chunkMins = Math.max(1, remMins(ct)); showToast('✂️ ' + ct.name + ': ' + ct.doneMins + ' of ' + ct.mins + ' min done'); }
@@ -4057,10 +4059,20 @@ function buildMultiTagPicker(container, selectedSet, onToggle){
     container.appendChild(btn);
   });
 }
+function refreshBudgetP1(){
+  const el = document.getElementById('budget-p1'); if(!el) return;
+  let l = tasks.filter(t => t.priority === 'p1' && !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t));
+  if(budgetTagFilters.size > 0) l = l.filter(t => tagHit(t, budgetTagFilters));
+  const m = l.reduce((a, t) => a + remMins(t), 0);
+  el.classList.toggle('hidden', !l.length);
+  if(!l.length) return;
+  el.textContent = '🌿 Your ' + (l.length === 1 ? 'P1 needs' : l.length + ' P1s need') + ' about ' + m + ' min · tap to use';
+  el.onclick = () => { document.getElementById('budget-input').value = Math.max(5, Math.ceil(m / 5) * 5); };
+}
 function refreshBudgetTagPicker(){
   buildMultiTagPicker(document.getElementById('budget-tag-picker'), budgetTagFilters, tag => {
     if(budgetTagFilters.has(tag)) budgetTagFilters.delete(tag); else budgetTagFilters.add(tag);
-    refreshBudgetTagPicker();
+    refreshBudgetTagPicker(); refreshBudgetP1();
   });
 }
 refreshBudgetTagPicker();
@@ -5641,6 +5653,7 @@ document.getElementById('done-eod-btn').onclick = () => { closeTimerFully(); ope
 /* ---------- pick tasks modal ---------- */
 document.getElementById('open-pick-btn').onclick = () => {
   if(!tasks.some(t => !t.done && !t.microGoal && !isScheduledForFuture(t))){ showToast('Add a task first'); document.getElementById('open-add-btn').click(); return; }
+  try{ refreshBudgetP1(); }catch(e){}
   document.getElementById('pick-modal').classList.remove('hidden');
 };
 document.getElementById('pick-modal-close-btn').onclick = () => {
