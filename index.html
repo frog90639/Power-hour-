@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-14f one-day -->
+<!-- Power Hour · build 2026-12-15j one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -278,6 +278,13 @@
   .modal-card > h3:first-child{position:sticky; top:0; z-index:3; background:var(--card); margin:0; padding:18px 0 12px;}
   .modal-card > .modal-actions:last-child, #add-modal .modal-card > .modal-actions, #edit-modal .modal-card > .modal-actions{position:sticky; bottom:0; z-index:3; background:var(--card); margin:0; padding:12px 0 calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--hairline);}
   .modal-card > :not(h3):not(.modal-actions):last-child{margin-bottom:18px;}
+  .opt-sec{border-top:1px solid var(--hairline); margin-top:6px;}
+  .opt-sec-h{display:flex; align-items:center; gap:8px; width:100%; background:none; border:none; color:var(--text); padding:12px 2px; font-size:0.95rem; font-weight:600; cursor:pointer; text-align:left;}
+  .opt-sec-h .sum{flex:1; min-width:0; text-align:right; font-weight:400; font-size:0.8rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .opt-sec-h .sum.on{color:var(--edit);}
+  .opt-sec-h .chev{color:var(--muted); font-size:0.8rem; transition:transform .15s;}
+  .opt-sec.open .chev{transform:rotate(180deg);}
+  .opt-sec-b{padding:0 0 8px;}
   .opt-head{font-size:0.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:16px 0 8px; padding-top:10px; border-top:1px solid var(--hairline);}
   .modal-row{margin-bottom:12px;}
   .modal-actions{display:flex; gap:10px; margin-top:8px;}
@@ -625,6 +632,7 @@
     </div>
     <button type="button" id="add-more-toggle" class="more-options-toggle">More options ▾</button>
     <div id="add-more-options" class="hidden">
+      <div class="modal-row"><textarea id="add-notes-input" rows="2" placeholder="📝 Notes (optional)"></textarea></div>
       <div class="modal-row budget-row">
         <span style="color:var(--muted); font-size:0.85rem;">Tag:</span>
         <div class="tag-picker" id="add-tag-picker"></div>
@@ -673,7 +681,8 @@
       <label class="modal-row" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="add-morning-checkbox"><span>🌅 Morning routine <span style="color:var(--muted); font-size:0.78rem;">(first thing, before anything else)</span></span></label>
       <label class="modal-row" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="add-direct-checkbox"><span>Back-to-back <span style="color:var(--muted); font-size:0.78rem;">(do it straight after, not just sometime after)</span></span></label>
       <div class="modal-row"><input type="text" id="add-question-input" placeholder="❓ Morning question (e.g. Bottle prep?)" style="width:100%;" maxlength="80"></div>
-      <div class="modal-row"><textarea id="add-notes-input" rows="2" placeholder="📝 Notes (optional)"></textarea></div>
+      <div class="opt-head">✂️ Split up</div>
+      <div class="modal-row" style="flex-direction:column; align-items:flex-start; gap:4px;" id="add-subs-row"><label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="add-subs-checkbox"><span>🪜 Break into named steps</span></label><div id="add-subs-sum" class="hidden" style="color:var(--muted); font-size:0.82rem; margin-left:30px;"></div></div>
       <div class="modal-row budget-row" id="add-split-row" style="flex-wrap:wrap; gap:8px; align-items:center;">
       <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="add-split-checkbox"><span>✂️ Do it in bits</span></label>
       <span id="add-split-opts" class="hidden" style="color:var(--muted); font-size:0.85rem;">in <select id="add-split-chunk"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option></select> min bits until done</span>
@@ -876,6 +885,7 @@
     </div>
     <button type="button" id="edit-more-toggle" class="more-options-toggle">More options ▾</button>
     <div id="edit-more-options" class="hidden">
+    <div class="modal-row"><textarea id="edit-notes-input" rows="2" placeholder="📝 Notes (optional)"></textarea></div>
     <div class="opt-head">⏰ When</div>
       <div style="color:var(--muted); font-size:0.78rem; margin:2px 0 4px;">Must be done by…</div>
       <div class="modal-row budget-row">
@@ -920,8 +930,9 @@
       <label class="modal-row" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="edit-morning-checkbox"><span>🌅 Morning routine <span style="color:var(--muted); font-size:0.78rem;">(first thing, before anything else)</span></span></label>
     <label class="modal-row" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="edit-direct-checkbox"><span>Back-to-back <span style="color:var(--muted); font-size:0.78rem;">(do it straight after, not just sometime after)</span></span></label>
     <div class="modal-row"><input type="text" id="edit-question-input" placeholder="❓ Morning question (e.g. Bottle prep?)" style="width:100%;" maxlength="80"></div>
-    <div class="modal-row"><textarea id="edit-notes-input" rows="2" placeholder="📝 Notes (optional)"></textarea></div>
-    <div class="modal-row budget-row" id="edit-split-row" style="flex-wrap:wrap; gap:8px; align-items:center;">
+    <div class="opt-head">✂️ Split up</div>
+      <div class="modal-row" style="flex-direction:column; align-items:flex-start; gap:4px;" id="edit-subs-row"><label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="edit-subs-checkbox"><span>🪜 Break into named steps</span></label><div id="edit-subs-sum" class="hidden" style="color:var(--muted); font-size:0.82rem; margin-left:30px;"></div></div>
+      <div class="modal-row budget-row" id="edit-split-row" style="flex-wrap:wrap; gap:8px; align-items:center;">
       <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="edit-split-checkbox"><span>✂️ Do it in bits</span></label>
       <span id="edit-split-opts" class="hidden" style="color:var(--muted); font-size:0.85rem;">in <select id="edit-split-chunk"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option></select> min bits until done</span>
     </div>
@@ -972,6 +983,7 @@
     <button id="settings-guide-btn" class="settings-item">❓ How this app works</button>
     <div class="settings-group-label">🧩 Features &amp; behaviour</div>
     <button id="settings-features-btn" class="settings-item">🧩 Features &amp; shortcuts</button>
+    <button id="settings-tags-btn" class="settings-item">🏷️ Tags &amp; groups</button>
     <button id="settings-escalation-btn" class="settings-item">📈 Escalation timing</button>
     <button id="settings-goals-btn" class="settings-item">💧 Daily goal nudges</button>
     <div class="settings-group-label">🎨 Appearance &amp; alerts</div>
@@ -983,6 +995,29 @@
     <button id="settings-daylog-btn" class="settings-item" style="display:none">📅 Day log</button>
     <button id="settings-close-btn" style="width:100%; margin-top:14px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px; cursor:pointer;">Close</button>
     <div style="text-align:center; color:var(--muted); font-size:0.72rem; margin-top:10px;">Power Hour · version <span class="app-version-label"></span></div>
+  </div>
+</div>
+
+<!-- split into named steps -->
+<div class="modal hidden" id="split-modal" style="z-index:800;">
+  <div class="modal-card" style="max-height:88vh; overflow-y:auto;">
+    <h3 style="margin-bottom:2px;">🪜 Break into steps</h3>
+    <p id="split-name" style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;"></p>
+    <div class="modal-row budget-row"><span>Total time</span><input type="number" id="split-total" min="1" step="5" style="margin-left:auto; width:90px;"><span style="margin-left:6px; color:var(--muted);">min</span></div>
+    <div id="split-list"></div>
+    <button type="button" id="split-add-btn" class="settings-item" style="margin-top:8px;">＋ Add a step</button>
+    <p style="color:var(--muted); font-size:0.78rem; margin:10px 0 0;">Time is shared out evenly. Change a step’s minutes (🔒) and the rest adjust around it. Each step becomes its own task, done in order.</p>
+    <div class="modal-actions"><button id="split-cancel-btn" style="background:none; border:1px solid var(--btn); color:var(--text);">Cancel</button><button id="split-done-btn" class="add-btn">Done</button></div>
+  </div>
+</div>
+
+<!-- tags & groups -->
+<div class="modal hidden" id="tag-modal" style="z-index:700;">
+  <div class="modal-card" style="max-height:85vh; overflow-y:auto;">
+    <h3 style="margin-bottom:2px;">🏷️ Tags &amp; groups</h3>
+    <p style="color:var(--muted); font-size:0.84rem; margin:0 0 12px;">Tags help the timer match tasks to your situation. Put tags in a group, and switch on "pick one" if they shouldn't be chosen together.</p>
+    <div id="tag-mgr"></div>
+    <button id="tag-close-btn" class="add-btn" style="width:100%; margin-top:14px;">Done</button>
   </div>
 </div>
 
@@ -1483,7 +1518,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10f</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10j</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -1555,12 +1590,35 @@
 <script>
 const PRIORITIES = ['p1','p2','p3','p4','p5'];
 const PRIORITY_LABELS = {p1:'P1',p2:'P2',p3:'P3',p4:'P4',p5:'P5'};
-const TAGS = ['nohands','errands','movearound'];
-const TAG_LABELS = {nohands:'No hands', errands:'Errands', movearound:'Move around'};
-const TAG_ICONS = {nohands:'🎧', errands:'🏃', movearound:'🚶', selfcare:'💗'};
-const FILTER_TAGS = [...TAGS, 'selfcare']; /* self care is a flag, so a task can be self care and No hands at once */
-TAG_LABELS.selfcare = 'Self care';
-const tagHit = (t, filters) => [...filters].some(f => f === 'selfcare' ? !!t.selfcare : t.tag === f);
+/* ---------- tags: yours to add, edit and group (Settings → Tags) ---------- */
+const TAGCFG_KEY = 'powerHourTagCfg';
+const defaultTagCfg = () => ({ groups: [{ id: 'kind', name: 'Kind', exclusive: true }], tags: [
+  { id: 'nohands', name: 'No hands', icon: '🎧', group: 'kind' }, { id: 'errands', name: 'Errands', icon: '🏃', group: 'kind' }, { id: 'movearound', name: 'Move around', icon: '🚶', group: 'kind' }] });
+let tagCfg = (() => { try{ const c = JSON.parse(localStorage.getItem(TAGCFG_KEY) || 'null'); if(c && Array.isArray(c.tags) && Array.isArray(c.groups)) return c; }catch(e){} return defaultTagCfg(); })();
+const TAGS = [], TAG_LABELS = {}, TAG_ICONS = {}, FILTER_TAGS = []; /* rebuilt from tagCfg by syncTagGlobals */
+function syncTagGlobals(){
+  TAGS.length = 0; FILTER_TAGS.length = 0; [TAG_LABELS, TAG_ICONS].forEach(o => Object.keys(o).forEach(k => delete o[k]));
+  tagCfg.tags.forEach(t => { TAGS.push(t.id); TAG_LABELS[t.id] = t.name; TAG_ICONS[t.id] = t.icon || '🏷️'; });
+  TAG_LABELS.selfcare = 'Self care'; TAG_ICONS.selfcare = '💗'; /* self care is a flag, so a task can be self care and No hands at once */
+  FILTER_TAGS.push(...TAGS, 'selfcare');
+}
+function saveTagCfg(){ try{ localStorage.setItem(TAGCFG_KEY, JSON.stringify(tagCfg)); }catch(e){} syncTagGlobals(); }
+syncTagGlobals();
+/* a task can carry several tags (t.tags); t.tag stays as the first one for older parts of the app */
+const taskTagIds = t => { if(!t) return []; const a = Array.isArray(t.tags) ? t.tags : (t.tag ? [t.tag] : []); return a.filter(id => id !== 'selfcare' && TAG_LABELS[id]); };
+const hasTag = (t, id) => taskTagIds(t).includes(id);
+const tagNames = t => taskTagIds(t).map(id => TAG_LABELS[id]).join(' ');
+const tagBadgeHtml = t => taskTagIds(t).map(id => '<span class="tag-badge" title="' + String(TAG_LABELS[id]).replace(/"/g, '&quot;') + '">' + TAG_ICONS[id] + '</span>').join('');
+const setTaskTags = (t, ids) => { t.tags = ids.slice(); t.tag = ids[0] || null; };
+/* picking from a group that is 'pick one' swaps the choice; other groups mix freely */
+function toggleTagId(sel, id){
+  const tg = tagCfg.tags.find(x => x.id === id); if(!tg) return sel;
+  if(sel.includes(id)) return sel.filter(x => x !== id);
+  const grp = tagCfg.groups.find(g => g.id === tg.group);
+  const out = grp && grp.exclusive ? sel.filter(x => { const o = tagCfg.tags.find(y => y.id === x); return !o || o.group !== grp.id; }) : sel.slice();
+  out.push(id); return out;
+}
+const tagHit = (t, filters) => [...filters].some(f => f === 'selfcare' ? !!t.selfcare : hasTag(t, f));
 
 let tasks = JSON.parse(localStorage.getItem('powerHourTasks') || '[]');
 tasks.forEach(t => { if(!t.createdAt) t.createdAt = Date.now(); if(!t.staleSince) t.staleSince = t.createdAt; }); // backfill for tasks saved before staleness tracking existed
@@ -1570,8 +1628,8 @@ let deletedCompleted = JSON.parse(localStorage.getItem('powerHourDeletedComplete
 let dayLog = JSON.parse(localStorage.getItem('powerHourDayLog') || '[]'); // persistent archive, one entry per day you hit Clear day
 tasks.sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
 let pendingSelfcare = false, editSelfcare = false;
-let pendingMins = 5, pendingPriority = 'p3', pendingTag = null, pendingRecurring = false, pendingTimeLimit = null;
-let editMins = 5, editPriority = 'p3', editTag = null, editRecurring = false, editTaskId = null, editTimeLimit = null;
+let pendingMins = 5, pendingPriority = 'p3', pendingTag = [], pendingRecurring = false, pendingTimeLimit = null;
+let editMins = 5, editPriority = 'p3', editTag = [], editRecurring = false, editTaskId = null, editTimeLimit = null;
 let sessionDeferred = [], lastFinishedId = null;
 let dayRun = null; /* ids in planned order while a session was started from the day plan */
 let currentIndex = -1, secondsLeft = 0, timerInterval = null, sessionTaskIds = null, sessionCompleted = [], sessionSkipped = [];
@@ -1948,23 +2006,21 @@ function formatTimeConstraint(t){
   return `⏰ ${h}:${mins} ${ampm}`;
 }
 
-function buildTagPicker(container, selected, onSelect, sc){
-  container.innerHTML = '';
-  TAGS.forEach(tag => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'tag-btn' + (tag === selected ? ' selected' : '');
-    btn.textContent = TAG_ICONS[tag] + ' ' + TAG_LABELS[tag];
-    btn.onclick = () => onSelect(tag === selected ? null : tag);
-    container.appendChild(btn);
-  });
-  if(sc){ const h = document.createElement('button'); h.type = 'button'; h.className = 'tag-btn' + (sc.on ? ' selected' : ''); h.textContent = '💗 Self care'; h.title = 'Counts towards your daily self care'; h.onclick = sc.toggle; container.appendChild(h); }
+function buildTagPicker(container, selected, onChange, sc){
+  container.innerHTML = ''; container.style.cssText = 'display:flex; flex-direction:column; gap:10px; overflow:visible;';
+  const chip = (label, on, fn, title) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tag-btn' + (on ? ' selected' : ''); btn.textContent = label; if(title) btn.title = title; btn.onclick = fn; return btn; };
+  const row = (label, hint) => { const r = document.createElement('div'); if(label){ const l = document.createElement('div'); l.style.cssText = 'font-size:0.78rem; color:var(--muted); margin-bottom:5px;'; l.textContent = label + (hint ? ' · ' + hint : ''); r.appendChild(l); } const w = document.createElement('div'); w.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px;'; r.appendChild(w); container.appendChild(r); return w; };
+  const mk = tg => chip((tg.icon || '🏷️') + ' ' + tg.name, selected.includes(tg.id), () => onChange(toggleTagId(selected, tg.id)));
+  tagCfg.groups.forEach(g => { const list = tagCfg.tags.filter(t => t.group === g.id); if(!list.length) return; const w = row(g.name, g.exclusive ? 'pick one' : ''); list.forEach(t => w.appendChild(mk(t))); });
+  const loose = tagCfg.tags.filter(t => !tagCfg.groups.some(g => g.id === t.group));
+  if(loose.length || sc){ const w = row(tagCfg.groups.length ? 'Other' : '', ''); loose.forEach(t => w.appendChild(mk(t))); if(sc) w.appendChild(chip('💗 Self care', sc.on, sc.toggle, 'Counts towards your daily self care')); }
+  const m = document.createElement('button'); m.type = 'button'; m.style.cssText = 'background:none; border:none; color:var(--muted); font-size:0.78rem; text-align:left; padding:0; cursor:pointer;'; m.textContent = '⚙︎ Manage tags'; m.onclick = () => openTagManager(); container.appendChild(m);
 }
 function refreshAddTagPicker(){
   buildTagPicker(document.getElementById('add-tag-picker'), pendingTag, t => {
     pendingTag = t; refreshAddTagPicker();
   }, { on: pendingSelfcare, toggle: () => { pendingSelfcare = !pendingSelfcare; refreshAddTagPicker(); } });
-  document.getElementById('add-steps-row').style.display = (pendingTag === 'errands') ? 'flex' : 'none';
+  document.getElementById('add-steps-row').style.display = pendingTag.includes('errands') ? 'flex' : 'none';
 }
 refreshAddTagPicker();
 
@@ -2016,6 +2072,7 @@ function mqState(){ try{ const m = JSON.parse(localStorage.getItem('powerHourMQ'
 function saveMQ(m){ try{ localStorage.setItem('powerHourMQ', JSON.stringify(m)); }catch(e){} }
 function checkMorningQuestions(){
   if(checkStarMorning()) return;
+  return; /* morning questions were removed */
   if(!features.morningQ) return;
   if(mqOpen || timerState === 'running' || timerState === 'paused') return;
   if([...document.querySelectorAll('.modal')].some(m => m.id === 'add-modal' ? m.classList.contains('modal-open') : !m.classList.contains('hidden'))) return;
@@ -2196,7 +2253,7 @@ function homeSearch(){
   if(!q) return;
   box.innerHTML = '';
   const hit = txt => txt.toLowerCase().includes(q);
-  const open = tasks.filter(t => !t.done && !t.microGoal && hit(t.name + ' ' + (t.notes || '') + ' ' + (t.tag ? TAG_LABELS[t.tag] : '')));
+  const open = tasks.filter(t => !t.done && !t.microGoal && hit(t.name + ' ' + (t.notes || '') + ' ' + tagNames(t)));
   const done = allCompletedItems().filter(c => hit(c.name + ' ' + (c.notes || '')));
   const chip = (txt, color) => '<span style="font-size:0.72rem; padding:2px 8px; border-radius:10px; background:var(--chip-bg); color:' + (color || 'var(--chip-fg)') + '; white-space:nowrap;">' + txt + '</span>';
   open.slice(0, 60).forEach(t => {
@@ -2300,7 +2357,7 @@ function getAutoWalkPriority(){
    Only counts errand tasks actually due today (not scheduled for later). */
 function getStepPace(){
   const elapsedFraction = getElapsedDayFraction();
-  const otherPlannedSteps = tasks.filter(t => t.tag === 'errands' && t.steps > 0 && !t.done && !t.autoWalk && !isScheduledForFuture(t)).reduce((s, t) => s + t.steps, 0);
+  const otherPlannedSteps = tasks.filter(t => hasTag(t, 'errands') && t.steps > 0 && !t.done && !t.autoWalk && !isScheduledForFuture(t)).reduce((s, t) => s + t.steps, 0);
   const otherProgress = actualSteps + otherPlannedSteps;
   const remainingGoal = Math.max(0, stepGoal - otherProgress);
   const nothingPlanned = otherPlannedSteps === 0; // no other task is contributing toward the goal at all — don't wait around, add one now
@@ -2376,7 +2433,7 @@ function updateStepsBar(){
   syncAutoWalk(getStepPace());
   { const mb = document.getElementById('mini-steps-bar'); if(mb) mb.style.display = stepGoal > 0 ? '' : 'none'; }
 
-  const plannedSteps = tasks.filter(t => t.tag === 'errands' && t.steps > 0 && !t.done && !isScheduledForFuture(t)).reduce((s, t) => s + t.steps, 0);
+  const plannedSteps = tasks.filter(t => hasTag(t, 'errands') && t.steps > 0 && !t.done && !isScheduledForFuture(t)).reduce((s, t) => s + t.steps, 0);
   const goal = stepGoal > 0 ? stepGoal : 1;
   const completedPct = Math.min(100, (actualSteps / goal) * 100);
   const plannedPct = Math.min(100 - completedPct, (plannedSteps / goal) * 100);
@@ -2422,7 +2479,7 @@ document.getElementById('step-goal-edit-btn').onclick = () => {
   stepGoalInput.focus();
 };
 function renderStepsContributors(){
-  const contributors = tasks.filter(t => t.tag === 'errands' && t.steps > 0 && !t.done && !isScheduledForFuture(t));
+  const contributors = tasks.filter(t => hasTag(t, 'errands') && t.steps > 0 && !t.done && !isScheduledForFuture(t));
   const container = document.getElementById('steps-contributors');
   if(contributors.length === 0){
     container.innerHTML = '';
@@ -2570,6 +2627,95 @@ document.getElementById('done-inbox-btn').onclick = openInbox;
 document.getElementById('inbox-close-btn').onclick = () => document.getElementById('inbox-modal').classList.add('hidden');
 refreshInboxUI();
 
+
+/* ---------- collapsible sections in the add / edit task windows ---------- */
+function buildOptSections(root){
+  if(!root || root.dataset.sections) return; root.dataset.sections = '1';
+  const kids = [...root.children]; let cur = null;
+  kids.forEach(k => {
+    if(k.classList.contains('opt-head')){
+      const sec = document.createElement('div'); sec.className = 'opt-sec';
+      const h = document.createElement('button'); h.type = 'button'; h.className = 'opt-sec-h';
+      h.innerHTML = '<span class="t"></span><span class="sum"></span><span class="chev">▾</span>'; h.querySelector('.t').textContent = k.textContent.trim();
+      const b = document.createElement('div'); b.className = 'opt-sec-b hidden'; sec.appendChild(h); sec.appendChild(b);
+      h.onclick = () => { const open = b.classList.toggle('hidden') === false; sec.classList.toggle('open', open); };
+      root.replaceChild(sec, k); cur = b;
+    } else if(cur){ cur.appendChild(k); }
+  });
+}
+function optSummary(b){
+  const parts = [], hid = n => { for(; n && n !== b; n = n.parentElement) if(n.classList.contains('hidden') || n.style.display === 'none') return true; return false; };
+  b.querySelectorAll('input,select,.time-limit-btn.selected').forEach(c => {
+    if(hid(c)) return;
+    if(c.tagName === 'INPUT'){
+      if(c.type === 'checkbox'){ if(c.checked){ const sp = c.closest('label') && c.closest('label').querySelector('span'); const tx = sp ? (sp.firstChild ? sp.firstChild.textContent : sp.textContent) : ''; parts.push(tx.replace(/—.*/, '').trim() || '✓'); } }
+      else if(c.type === 'date' && c.value){ const d = new Date(c.value + 'T12:00:00'); parts.push((/due/.test(c.id) ? 'By ' : /date-input/.test(c.id) ? 'From ' : '') + d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })); }
+      else if(c.type === 'time' && c.value) parts.push((/not-before/.test(c.id) ? 'After ' : '') + c.value);
+      else if(c.type === 'number' && parseInt(c.value) > 0 && /age/.test(c.id)) parts.push(c.value + 'd old');
+    } else if(c.tagName === 'SELECT'){ if(/after|before/.test(c.id) && c.selectedIndex > 0) parts.push((/after/.test(c.id) ? 'After ' : 'Before ') + c.options[c.selectedIndex].textContent.replace(/^—.*/, '').slice(0, 18)); }
+    else if(c.textContent.trim() && c.textContent.trim() !== 'Anytime') parts.push(c.textContent.replace(/^\S+\s/, m => m).trim());
+  });
+  return parts.slice(0, 4).join(' · ');
+}
+function refreshOptSummaries(){
+  document.querySelectorAll('#add-more-options .opt-sec, #edit-more-options .opt-sec').forEach(sec => {
+    const sum = sec.querySelector('.sum'), t = optSummary(sec.querySelector('.opt-sec-b')); sum.textContent = t; sum.classList.toggle('on', !!t);
+  });
+}
+buildOptSections(document.getElementById('add-more-options')); buildOptSections(document.getElementById('edit-more-options'));
+setInterval(() => { const a = document.getElementById('add-modal'), e = document.getElementById('edit-modal'); if((a && a.classList.contains('modal-open')) || (e && !e.classList.contains('hidden'))) refreshOptSummaries(); }, 400);
+
+/* ---------- break a task into named steps: each step becomes its own task, done in order ---------- */
+let addSubs = null, editSubs = null;
+function expandIntoSteps(base, subs){
+  const baseName = base.name, origAfter = base.afterId, ids = [];
+  const dependents = tasks.filter(o => o.afterId === base.id);
+  let prev = null;
+  subs.forEach((st, i) => {
+    let t = base;
+    if(i > 0){ t = JSON.parse(JSON.stringify(base)); t.id = uid(); t.done = false; t.doneMins = 0; t.createdAt = Date.now(); t.staleSince = Date.now(); t.steps = 0; t.morning = undefined; t.afterId = prev.id; t.afterDirect = true; if(i < subs.length - 1) t.pin = null; tasks.push(t); }
+    else if(subs.length > 1 && base.pin === 'last') base.pin = null;
+    t.name = baseName + ': ' + st.name; t.mins = st.mins; t.splittable = false; t.autoSplit = false; t.chunkMins = null; t.doneMins = 0;
+    ids.push(t.id); prev = t;
+  });
+  dependents.forEach(o => { o.afterId = prev.id; });
+  return ids;
+}
+function openStepSplitter(name, total, existing, cb){
+  const m = document.getElementById('split-modal'), list = document.getElementById('split-list'), tot = document.getElementById('split-total');
+  let rows = existing && existing.length ? existing.map(x => ({ name: x.name, mins: x.mins, locked: !!x.locked })) : [{ name: '', mins: 0, locked: false }, { name: '', mins: 0, locked: false }, { name: '', mins: 0, locked: false }];
+  total = Math.max(rows.length, total || 15);
+  const spread = () => { const lockedSum = rows.filter(r => r.locked).reduce((a, r) => a + r.mins, 0), free = rows.filter(r => !r.locked);
+    if(!free.length){ total = Math.max(1, lockedSum); return; }
+    let need = total - lockedSum; if(need < free.length){ need = free.length; total = lockedSum + need; }
+    const base = Math.floor(need / free.length), rem = need % free.length; free.forEach((r, i) => { r.mins = base + (i < rem ? 1 : 0); }); };
+  const draw = () => {
+    list.innerHTML = ''; tot.value = total;
+    rows.forEach((r, i) => {
+      const row = document.createElement('div'); row.style.cssText = 'display:flex; gap:6px; align-items:center; margin:6px 0;';
+      const nm = document.createElement('input'); nm.type = 'text'; nm.placeholder = 'Step ' + (i + 1); nm.value = r.name; nm.style.cssText = 'flex:1; min-width:0; font-size:16px;'; nm.oninput = () => { r.name = nm.value; };
+      const mn = document.createElement('input'); mn.type = 'number'; mn.min = 1; mn.value = r.mins; mn.style.cssText = 'width:64px; font-size:16px;'; mn.onchange = () => { r.mins = Math.max(1, parseInt(mn.value) || 1); r.locked = true; spread(); draw(); };
+      const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'board-chip-btn'; lk.textContent = r.locked ? '🔒' : '🔓'; lk.title = r.locked ? 'Fixed time. Tap to let it share evenly' : 'Shares evenly. Change the minutes to fix it'; lk.onclick = () => { r.locked = !r.locked; spread(); draw(); };
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'board-chip-btn'; rm.textContent = '✕'; rm.onclick = () => { rows.splice(i, 1); if(rows.length < 2) rows.push({ name: '', mins: 0, locked: false }); spread(); draw(); };
+      [nm, mn, lk, rm].forEach(x => row.appendChild(x)); list.appendChild(row);
+    });
+  };
+  document.getElementById('split-name').textContent = name || 'This task';
+  tot.onchange = () => { total = Math.max(rows.length, parseInt(tot.value) || 1); spread(); draw(); };
+  document.getElementById('split-add-btn').onclick = () => { rows.push({ name: '', mins: 0, locked: false }); total = Math.max(total, rows.length); spread(); draw(); };
+  document.getElementById('split-cancel-btn').onclick = () => { m.classList.add('hidden'); cb(null); };
+  document.getElementById('split-done-btn').onclick = () => { m.classList.add('hidden'); cb({ total, steps: rows.map((r, i) => ({ name: r.name.trim() || 'Step ' + (i + 1), mins: r.mins, locked: r.locked })) }); };
+  spread(); draw(); m.classList.remove('hidden');
+}
+function wireSubs(P, getName, getMins, setMins, get, set){
+  const cb = document.getElementById(P + '-subs-checkbox'), sum = document.getElementById(P + '-subs-sum');
+  const show = () => { const v = get(); cb.checked = !!v; sum.classList.toggle('hidden', !v); sum.innerHTML = ''; if(v){ sum.textContent = v.length + ' steps · ' + v.reduce((a, x) => a + x.mins, 0) + ' min · '; const a = document.createElement('a'); a.href = '#'; a.textContent = 'edit'; a.onclick = e => { e.preventDefault(); open(); }; sum.appendChild(a); } };
+  const open = () => openStepSplitter(getName(), getMins(), get(), r => { if(r){ set(r.steps); setMins(r.total); } else if(!get()) set(null); show(); });
+  cb.onchange = () => { if(cb.checked) open(); else { set(null); show(); } };
+  return show;
+}
+const showAddSubs = wireSubs('add', () => document.getElementById('task-input').value.trim(), () => pendingMins, v => { pendingMins = v; minsDisplay.textContent = v + ' min'; }, () => addSubs, v => { addSubs = v; });
+const showEditSubs = wireSubs('edit', () => document.getElementById('edit-name-input').value.trim(), () => editMins, v => { editMins = v; document.getElementById('edit-mins-display').textContent = v + ' min'; }, () => editSubs, v => { editSubs = v; });
 function addTaskNow(){
   const name = taskInput.value.trim();
   if(!name) return;
@@ -2579,14 +2725,14 @@ function addTaskNow(){
   const dateInput = document.getElementById('add-date-input');
   const specificTimeInput = document.getElementById('add-time-specific-input');
   const notBeforeInput = document.getElementById('add-not-before-input');
-  const steps = pendingTag === 'errands' ? (parseInt(stepsInput.value) || 0) : 0;
+  const steps = pendingTag.includes('errands') ? (parseInt(stepsInput.value) || 0) : 0;
   const scheduledDate = dateInput.value || null;
   const dueDate = document.getElementById('add-due-date-input').value || null;
   const timeConstraint = pendingTimeLimit === 'specific' ? (specificTimeInput.value || null) : pendingTimeLimit;
   const notBeforeTime = notBeforeInput.value || null;
   const recurEveryDays = Math.max(1, parseInt(recurIntervalInput.value) || 1);
   const afterRaw = document.getElementById('add-after-select').value, beforeRaw = document.getElementById('add-before-select').value;
-  const newTask = { id: uid(), name, mins: pendingMins, priority: pendingPriority, tag: pendingTag, selfcare: pendingSelfcare, steps, recurring: recurringCb.checked, recurEveryDays, recurDays: addRecur.get(), ...addSplit.get(), doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate, dueDate, timeConstraint, notBeforeTime };
+  const newTask = { id: uid(), name, mins: pendingMins, priority: pendingPriority, tag: pendingTag[0] || null, tags: pendingTag.slice(), selfcare: pendingSelfcare, steps, recurring: recurringCb.checked, recurEveryDays, recurDays: addRecur.get(), ...addSplit.get(), doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate, dueDate, timeConstraint, notBeforeTime };
   newTask.notes = (document.getElementById('add-notes-input').value || '').trim() || null;
   newTask.question = (document.getElementById('add-question-input').value || '').trim() || null;
   newTask.pin = beforeRaw === '__first' ? 'first' : (afterRaw === '__last' ? 'last' : null);
@@ -2595,12 +2741,13 @@ function addTaskNow(){
   const direct = document.getElementById('add-direct-checkbox').checked;
   if(afterRaw && afterRaw !== '__last'){ newTask.afterId = afterRaw; if(direct) newTask.afterDirect = true; }
   tasks.push(newTask);
+  let stepIds = [newTask.id]; if(addSubs && addSubs.length > 1) stepIds = expandIntoSteps(newTask, addSubs); const chainEndId = stepIds[stepIds.length - 1];
   const fromNote = !!inboxPendingId;
   if(inboxPendingId){ inbox = inbox.filter(x => x.id !== inboxPendingId); inboxPendingId = null; saveInbox(); if(inbox.length){ setTimeout(() => { document.getElementById('add-modal').classList.remove('modal-open'); openInbox(); }, 250); } }
-  if(beforeRaw && beforeRaw !== '__first'){ const o = tasks.find(x => x.id === beforeRaw); if(o && !wouldCycle(o.id, newTask.id)){ o.afterId = newTask.id; o.afterDirect = direct; } }
+  if(beforeRaw && beforeRaw !== '__first'){ const o = tasks.find(x => x.id === beforeRaw); if(o && !wouldCycle(o.id, chainEndId)){ o.afterId = chainEndId; o.afterDirect = direct; } }
   if(fromNote) setTimeout(() => bumpNoteIntoSession(newTask), 0);
-  taskInput.value = '';
-  pendingMins = 5; pendingPriority = 'p3'; pendingTag = null; pendingSelfcare = false; pendingTimeLimit = null;
+  taskInput.value = ''; addSubs = null; showAddSubs();
+  pendingMins = 5; pendingPriority = 'p3'; pendingTag = []; pendingSelfcare = false; pendingTimeLimit = null;
   recurringCb.checked = false;
   recurIntervalInput.value = '1'; addRecur.set(null); addSplit.set(null);
   document.getElementById('add-recur-interval-row').classList.add('hidden');
@@ -2615,7 +2762,7 @@ function addTaskNow(){
   refreshAddTagPicker();
   refreshAddTimeLimitPicker();
   save(); render();
-  showToast('✓ Added: ' + name, 'Undo', () => deleteTaskById(newTask.id));
+  showToast('✓ Added: ' + name + (stepIds.length > 1 ? ' (' + stepIds.length + ' steps)' : ''), 'Undo', () => stepIds.forEach(id => deleteTaskById(id)));
   document.getElementById('add-modal-close-btn').textContent = 'Done';
 }
 document.getElementById('add-due-date-clear-btn').onclick = () => { document.getElementById('add-due-date-input').value = ''; };
@@ -2747,6 +2894,7 @@ function fillDepSelects(t){
   b.value = t.pin === 'first' ? '__first' : (dependent ? dependent.id : '');
 }
 function openEditModal(id){
+  editSubs = null; try{ showEditSubs(); }catch(e){}
   const t = tasks.find(t => t.id === id);
   if(!t) return;
   editTaskId = id;
@@ -2759,13 +2907,13 @@ function openEditModal(id){
     document.getElementById('edit-more-toggle').textContent = 'More options' + (n ? ' (' + n + ' set)' : '') + ' ▾'; }
   editMins = t.mins;
   editPriority = t.priority;
-  editTag = t.tag || null; editSelfcare = !!t.selfcare;
+  editTag = taskTagIds(t); editSelfcare = !!t.selfcare;
   document.getElementById('edit-mins-display').textContent = editMins + ' min';
   document.getElementById('edit-recurring-checkbox').checked = !!t.recurring;
   document.getElementById('edit-recur-interval-input').value = t.recurEveryDays || 1; editRecur.set(t.recurDays); editSplit.set(t);
   document.getElementById('edit-recur-interval-row').classList.toggle('hidden', !t.recurring);
   document.getElementById('edit-steps-input').value = t.steps || '';
-  document.getElementById('edit-steps-row').style.display = (editTag === 'errands') ? 'flex' : 'none';
+  document.getElementById('edit-steps-row').style.display = editTag.includes('errands') ? 'flex' : 'none';
   document.getElementById('edit-date-input').value = t.scheduledDate || '';
   document.getElementById('edit-due-date-input').value = t.dueDate || '';
   document.getElementById('edit-not-before-input').value = t.notBeforeTime || '';
@@ -2799,7 +2947,7 @@ function refreshEditPriorityPicker(){
 function refreshEditTagPicker(){
   buildTagPicker(document.getElementById('edit-tag-picker'), editTag, t => {
     editTag = t; refreshEditTagPicker();
-    document.getElementById('edit-steps-row').style.display = (editTag === 'errands') ? 'flex' : 'none';
+    document.getElementById('edit-steps-row').style.display = editTag.includes('errands') ? 'flex' : 'none';
   }, { on: editSelfcare, toggle: () => { editSelfcare = !editSelfcare; refreshEditTagPicker(); } });
 }
 function refreshEditTimeLimitPicker(){
@@ -2822,7 +2970,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
   const t = tasks.find(t => t.id === editTaskId);
   let onceSnap = null;
   if(t && t.recurring && document.getElementById('edit-recurring-checkbox').checked){
-    const nowVals = { name: document.getElementById('edit-name-input').value.trim() || t.name, mins: editMins, priority: editPriority, tag: editTag, selfcare: editSelfcare, notes: (document.getElementById('edit-notes-input').value || '').trim() || null,
+    const nowVals = { name: document.getElementById('edit-name-input').value.trim() || t.name, mins: editMins, priority: editPriority, tag: editTag[0] || null, selfcare: editSelfcare, notes: (document.getElementById('edit-notes-input').value || '').trim() || null,
       timeConstraint: editTimeLimit === 'specific' ? (document.getElementById('edit-time-specific-input').value || null) : editTimeLimit, notBeforeTime: document.getElementById('edit-not-before-input').value || null };
     const changed = Object.keys(nowVals).filter(k => (t[k] || null) !== (nowVals[k] || null));
     if(changed.length){
@@ -2844,8 +2992,8 @@ document.getElementById('edit-save-btn').onclick = async () => {
     t.notes = (document.getElementById('edit-notes-input').value || '').trim() || null;
     t.question = (document.getElementById('edit-question-input').value || '').trim() || null;
     t.priority = editPriority;
-    t.tag = editTag; t.selfcare = editSelfcare;
-    t.steps = editTag === 'errands' ? (parseInt(document.getElementById('edit-steps-input').value) || 0) : 0;
+    setTaskTags(t, editTag); t.selfcare = editSelfcare;
+    t.steps = editTag.includes('errands') ? (parseInt(document.getElementById('edit-steps-input').value) || 0) : 0;
     t.recurring = document.getElementById('edit-recurring-checkbox').checked;
     t.recurEveryDays = Math.max(1, parseInt(document.getElementById('edit-recur-interval-input').value) || 1);
     t.recurDays = editRecur.get();
@@ -2884,6 +3032,8 @@ document.getElementById('edit-save-btn').onclick = async () => {
     }
     if(inSess){ if(isSplit(t) && sessionPlan[t.id]) delete sessionPlan[t.id]; growth = runMins(t) - wasRun;
       if(isCur && growth){ /* the running timer follows the edit */ const d = Math.max(growth * 60, -Math.max(0, secondsLeft - 1)); secondsLeft += d; taskEndTime += d * 1000; persistSession(); } }
+    if(editSubs && editSubs.length > 1) expandIntoSteps(t, editSubs);
+    editSubs = null;
     save(); refreshTimerDisplays();
   }
   editModal.classList.add('hidden'); editTaskId = null;
@@ -3796,7 +3946,7 @@ function refreshTimerDisplays(){
         <span style="color:var(--accent); flex-shrink:0;">✓</span>
         <span class="priority-badge" style="color:var(--${t.priority})">${PRIORITY_LABELS[t.priority]}</span>
         <span class="name">${t.name}</span>
-        ${t.tag ? `<span class="tag-badge">${TAG_ICONS[t.tag]}</span>` : ''}${t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''}
+        ${tagBadgeHtml(t)}${t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''}
         <span class="mins">${t.mins} min</span>
       </div>
     `).join('');
@@ -3817,7 +3967,7 @@ function refreshTimerDisplays(){
           <input type="checkbox" data-id="${s.id}" ${live && live.done ? 'checked' : ''}>
           <span class="priority-badge" style="color:var(--${s.priority})">${PRIORITY_LABELS[s.priority]}</span>
           <span class="name">${s.name}</span>
-          ${s.tag ? `<span class="tag-badge">${TAG_ICONS[s.tag]}</span>` : ''}
+          ${tagBadgeHtml(s)}
           <span class="mins">${s.mins} min</span>
         </div>
       `;
@@ -3947,6 +4097,52 @@ document.getElementById('skip-btn').onclick = skipCurrentTask;
 document.getElementById('open-settings-btn').onclick = () => {
   document.getElementById('settings-modal').classList.remove('hidden');
 };
+
+/* ---------- tags & groups manager ---------- */
+let tagMgrEdit = null; /* null | { id|null, icon, name, group } */
+function tagCfgChanged(){ saveTagCfg(); try{ refreshAddTagPicker(); }catch(e){} try{ if(typeof editTaskId !== 'undefined' && editTaskId) refreshEditTagPicker(); }catch(e){} try{ refreshBudgetTagPicker(); }catch(e){} try{ save(); render(); }catch(e){} }
+function openTagManager(){ tagMgrEdit = null; drawTagManager(); document.getElementById('tag-modal').classList.remove('hidden'); }
+function drawTagManager(){
+  const box = document.getElementById('tag-mgr'); box.innerHTML = '';
+  const el = (tag, css, txt) => { const e = document.createElement(tag); if(css || tag === 'input' || tag === 'select') e.style.cssText = (tag === 'input' || tag === 'select' ? 'background:var(--bg); color:var(--text); border:1px solid var(--btn); border-radius:10px; ' : '') + (css || ''); if(txt != null) e.textContent = txt; return e; };
+  const btn = (txt, fn, css) => { const b = el('button', 'background:none; border:1px solid var(--btn); color:var(--text); border-radius:10px; padding:6px 10px; cursor:pointer; font-size:0.85rem;' + (css || ''), txt); b.type = 'button'; b.onclick = fn; return b; };
+  const tagRow = tg => { const r = el('div', 'display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--btn);');
+    r.appendChild(el('span', 'font-size:1.2rem; width:28px; text-align:center;', tg.icon || '🏷️')); r.appendChild(el('span', 'flex:1; min-width:0;', tg.name));
+    if(tg.id === 'errands') r.children[1].title = 'Tasks with this tag can have a step count';
+    r.appendChild(btn('Edit', () => { tagMgrEdit = { id: tg.id, icon: tg.icon, name: tg.name, group: tg.group || '' }; drawTagManager(); }));
+    r.appendChild(btn('✕', async () => { const n = tasks.filter(t => hasTag(t, tg.id)).length; const c = await askChoice('Delete “' + tg.name + '”?', n ? n + ' task' + (n > 1 ? 's' : '') + ' will lose this tag.' : 'No tasks use it.', ['Delete tag', 'Keep it'], 0); if(c !== 0) return;
+      tasks.forEach(t => { if(hasTag(t, tg.id)) setTaskTags(t, taskTagIds(t).filter(x => x !== tg.id)); }); budgetTagFilters.delete(tg.id); tagCfg.tags = tagCfg.tags.filter(x => x.id !== tg.id); tagCfgChanged(); drawTagManager(); }));
+    return r; };
+  const editor = () => { const f = el('div', 'background:var(--btn); border-radius:12px; padding:12px; margin:8px 0;');
+    f.appendChild(el('div', 'font-weight:600; margin-bottom:8px;', tagMgrEdit.id ? 'Edit tag' : 'New tag'));
+    const row = el('div', 'display:flex; gap:8px; margin-bottom:8px;'); const ic = el('input', 'width:64px; text-align:center; font-size:1.3rem; padding:8px;'); ic.value = tagMgrEdit.icon || ''; ic.placeholder = '🏷️'; ic.maxLength = 4; ic.oninput = () => tagMgrEdit.icon = ic.value;
+    const nm = el('input', 'flex:1; min-width:0; padding:8px; font-size:16px;'); nm.placeholder = 'Name, e.g. Phone calls'; nm.value = tagMgrEdit.name || ''; nm.oninput = () => tagMgrEdit.name = nm.value; row.appendChild(ic); row.appendChild(nm); f.appendChild(row);
+    const sel = el('select', 'width:100%; padding:8px; font-size:16px; margin-bottom:8px;'); const o0 = el('option', '', 'No group (mix freely)'); o0.value = ''; sel.appendChild(o0); tagCfg.groups.forEach(g => { const o = el('option', '', 'Group: ' + g.name + (g.exclusive ? ' (pick one)' : '')); o.value = g.id; sel.appendChild(o); }); sel.value = tagMgrEdit.group || ''; sel.onchange = () => tagMgrEdit.group = sel.value; f.appendChild(sel);
+    const acts = el('div', 'display:flex; gap:8px;'); acts.appendChild(btn('Cancel', () => { tagMgrEdit = null; drawTagManager(); }, 'flex:1;'));
+    const save1 = btn('Save', () => { const name = (tagMgrEdit.name || '').trim(); if(!name){ showToast('Give the tag a name'); return; }
+      if(tagCfg.tags.some(x => x.id !== tagMgrEdit.id && x.name.toLowerCase() === name.toLowerCase())){ showToast('You already have a tag called ' + name); return; }
+      const icon = (tagMgrEdit.icon || '').trim() || '🏷️', group = tagMgrEdit.group || null;
+      if(tagMgrEdit.id){ const tg = tagCfg.tags.find(x => x.id === tagMgrEdit.id); Object.assign(tg, { name, icon, group }); const g = tagCfg.groups.find(x => x.id === group); if(g && g.exclusive) tasks.forEach(t => { const ids = taskTagIds(t).filter(id => { const o = tagCfg.tags.find(y => y.id === id); return o && o.group === g.id; }); if(ids.length > 1) setTaskTags(t, taskTagIds(t).filter(id => id === ids[0] || !ids.includes(id))); }); }
+      else tagCfg.tags.push({ id: 't' + uid(), name, icon, group });
+      tagMgrEdit = null; tagCfgChanged(); drawTagManager(); }, 'flex:1; background:var(--edit); color:#fff; border-color:var(--edit);'); acts.appendChild(save1); f.appendChild(acts); return f; };
+  tagCfg.groups.forEach(g => {
+    const card = el('div', 'border:1px solid var(--btn); border-radius:14px; padding:10px 12px; margin-bottom:12px;');
+    const head = el('div', 'display:flex; align-items:center; gap:8px; margin-bottom:6px;'); const gi = el('input', 'flex:1; min-width:0; font-weight:600; padding:6px 8px; font-size:16px;'); gi.value = g.name; gi.onchange = () => { g.name = gi.value.trim() || g.name; tagCfgChanged(); drawTagManager(); }; head.appendChild(gi);
+    head.appendChild(btn('Delete group', async () => { const c = await askChoice('Delete the group “' + g.name + '”?', 'Its tags stay, they just won’t be in a group.', ['Delete group', 'Keep it'], 0); if(c !== 0) return; tagCfg.tags.forEach(t => { if(t.group === g.id) t.group = null; }); tagCfg.groups = tagCfg.groups.filter(x => x.id !== g.id); tagCfgChanged(); drawTagManager(); }, 'font-size:0.78rem;')); card.appendChild(head);
+    const lab = el('label', 'display:flex; align-items:center; gap:8px; color:var(--muted); font-size:0.84rem; margin-bottom:4px;'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!g.exclusive; cb.style.cssText = 'width:20px; height:20px; margin:0;';
+    cb.onchange = () => { g.exclusive = cb.checked; if(g.exclusive) tasks.forEach(t => { const ids = taskTagIds(t).filter(id => (tagCfg.tags.find(y => y.id === id) || {}).group === g.id); if(ids.length > 1) setTaskTags(t, taskTagIds(t).filter(id => id === ids[0] || !ids.includes(id))); }); tagCfgChanged(); };
+    lab.appendChild(cb); lab.appendChild(el('span', '', 'Pick one only: these can’t be chosen together')); card.appendChild(lab);
+    tagCfg.tags.filter(t => t.group === g.id).forEach(t => card.appendChild(tagRow(t)));
+    card.appendChild(btn('＋ Add a tag here', () => { tagMgrEdit = { id: null, icon: '', name: '', group: g.id }; drawTagManager(); }, 'margin-top:6px; width:100%;'));
+    box.appendChild(card); });
+  const loose = tagCfg.tags.filter(t => !tagCfg.groups.some(g => g.id === t.group));
+  const lc = el('div', 'border:1px dashed var(--btn); border-radius:14px; padding:10px 12px; margin-bottom:12px;'); lc.appendChild(el('div', 'font-weight:600;', 'No group')); lc.appendChild(el('div', 'color:var(--muted); font-size:0.84rem; margin-bottom:4px;', 'Mix these with anything.'));
+  loose.forEach(t => lc.appendChild(tagRow(t))); lc.appendChild(btn('＋ Add a tag', () => { tagMgrEdit = { id: null, icon: '', name: '', group: '' }; drawTagManager(); }, 'margin-top:6px; width:100%;')); box.appendChild(lc);
+  box.appendChild(btn('＋ New group', () => { tagCfg.groups.push({ id: 'g' + uid(), name: 'New group', exclusive: false }); tagCfgChanged(); drawTagManager(); }, 'width:100%;'));
+  if(tagMgrEdit){ const ed = editor(); box.insertBefore(ed, box.firstChild); setTimeout(() => { try{ ed.scrollIntoView({ block: 'nearest' }); }catch(e){} }, 0); }
+}
+document.getElementById('settings-tags-btn').onclick = () => { document.getElementById('settings-modal').classList.add('hidden'); openTagManager(); };
+document.getElementById('tag-close-btn').onclick = () => { document.getElementById('tag-modal').classList.add('hidden'); tagMgrEdit = null; };
 document.getElementById('settings-close-btn').onclick = () => {
   document.getElementById('settings-modal').classList.add('hidden');
 };
@@ -4017,7 +4213,7 @@ document.getElementById('bulk-save-btn').onclick = () => {
     if(!parsed.name) return;
     if(!done && (findSimilarTasks(parsed.name).length || seenNames.some(n => namesSimilar(n, parsed.name)))){ skipped.push(parsed.name); return; }
     seenNames.push(parsed.name);
-    tasks.push({ id: uid(), name: parsed.name, mins: parsed.mins, priority: parsed.priority, tag: parsed.tag, steps: parsed.steps || 0, done, createdAt: Date.now(), staleSince: Date.now() });
+    tasks.push({ id: uid(), name: parsed.name, mins: parsed.mins, priority: parsed.priority, tag: parsed.tag, tags: parsed.tag ? [parsed.tag] : [], steps: parsed.steps || 0, done, createdAt: Date.now(), staleSince: Date.now() });
   });
   save(); render();
   bulkModal.classList.add('hidden');
@@ -4063,11 +4259,11 @@ function refreshBudgetP1(){
   const el = document.getElementById('budget-p1'); if(!el) return;
   let l = tasks.filter(t => t.priority === 'p1' && !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t));
   if(budgetTagFilters.size > 0) l = l.filter(t => tagHit(t, budgetTagFilters));
-  const m = l.reduce((a, t) => a + remMins(t), 0);
+  const m = l.reduce((a, t) => a + (isSplit(t) ? chunkLen(t) : remMins(t)), 0), nSplit = l.filter(isSplit).length; /* a task done in bits only runs one bit per session, so that's the time it takes now */
   el.classList.toggle('hidden', !l.length);
   if(!l.length) return;
-  el.textContent = '🌿 Your ' + (l.length === 1 ? 'P1 needs' : l.length + ' P1s need') + ' about ' + m + ' min · tap to use';
-  el.onclick = () => { document.getElementById('budget-input').value = Math.max(5, Math.ceil(m / 5) * 5); };
+  el.textContent = '🌿 Your ' + (l.length === 1 ? 'P1 needs' : l.length + ' P1s need') + ' about ' + m + ' min' + (nSplit ? ' (' + (nSplit === 1 ? 'one task counts' : nSplit + ' tasks count') + ' just one bit)' : '') + ' · tap to use';
+  el.onclick = () => { document.getElementById('budget-input').value = Math.max(1, m); };
 }
 function refreshBudgetTagPicker(){
   buildMultiTagPicker(document.getElementById('budget-tag-picker'), budgetTagFilters, tag => {
@@ -4415,7 +4611,7 @@ function planMins(t){ return isSplit(t) ? (lastPickPlan.get(t.id) || chunkLen(t)
 /* ---------- learning from plan overrides (rule-based, no AI) ---------- */
 let learnData = (() => { try{ const d = JSON.parse(localStorage.getItem('powerHourLearn') || '{}'); return { net: d.net || {}, names: d.names || {} }; }catch(e){ return { net: {}, names: {} }; } })();
 function saveLearn(){ try{ localStorage.setItem('powerHourLearn', JSON.stringify(learnData)); }catch(e){} }
-function learnKeysFor(t){ const k = ['task:' + t.id]; if(t.tag) k.push('tag:' + t.tag); if(t.mins <= 10) k.push('short'); if(t.mins >= 25) k.push('long'); return k; }
+function learnKeysFor(t){ const k = ['task:' + t.id]; taskTagIds(t).forEach(id => k.push('tag:' + id)); if(t.mins <= 10) k.push('short'); if(t.mins >= 25) k.push('long'); return k; }
 function learnedWeight(t){
   let w = 0;
   if(!features.learn) return 0;
@@ -4424,7 +4620,7 @@ function learnedWeight(t){
 }
 function learnLabel(key, t){
   if(key.startsWith('task:')) return '“' + (t ? t.name : (learnData.names[key] || 'a task')) + '”';
-  if(key.startsWith('tag:')) return TAG_ICONS[key.slice(4)] + ' ' + TAG_LABELS[key.slice(4)] + ' tasks';
+  if(key.startsWith('tag:')) return (TAG_ICONS[key.slice(4)] || '🏷️') + ' ' + (TAG_LABELS[key.slice(4)] || 'Old tag') + ' tasks';
   return key === 'short' ? 'Short tasks (10 min or less)' : 'Long tasks (25 min or more)';
 }
 function learnReasons(t, up){
@@ -4436,11 +4632,11 @@ function learnReasons(t, up){
     ['task', 'It can wait'],
     ['long', 'Too long for now'],
   ];
-  if(t.tag) r.push(['tag', up ? 'I want to do this kind of task more' : 'Not in the mood for this kind of task']);
+  if(taskTagIds(t).length) r.push(['tag', up ? 'I want to do this kind of task more' : 'Not in the mood for this kind of task']);
   return r;
 }
 function applyLearn(t, kind, up){
-  const key = kind === 'task' ? 'task:' + t.id : kind === 'tag' ? 'tag:' + t.tag : kind;
+  const key = kind === 'task' ? 'task:' + t.id : kind === 'tag' ? 'tag:' + (taskTagIds(t)[0] || t.tag) : kind;
   const before = learnData.net[key] || 0, d = up ? 1 : -1;
   learnData.net[key] = before + d; if(learnData.net[key] === 0) delete learnData.net[key];
   learnData.names[key] = t.name; saveLearn();
@@ -4706,7 +4902,7 @@ function renderReviewList(pending, selectedIds){
         <span class="priority-badge" style="color:var(--${t.priority})">${PRIORITY_LABELS[t.priority]}</span>
         <span class="name-col"><span class="name review-edit-trigger" data-id="${t.id}" style="cursor:pointer;">${t.name}${isSplit(t) ? ' ✂️' : ''}
           ${isIn ? '' : '<div style="color:var(--muted); font-size:0.75rem; font-weight:400;">' + reasonFor(t) + '</div>'}</span>
-        ${(() => { const c = (isIn ? chips(t) : '') + (t.tag ? `<span class="tag-badge">${TAG_ICONS[t.tag]}</span>` : '') + (t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''); return c ? '<span class="chips-line">' + c + '</span>' : ''; })()}</span>
+        ${(() => { const c = (isIn ? chips(t) : '') + tagBadgeHtml(t) + (t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''); return c ? '<span class="chips-line">' + c + '</span>' : ''; })()}</span>
         <span class="mins">${planMins(t)} min</span>
         <span class="drag-handle" ${features.planMove ? '' : 'hidden'} aria-hidden="true" style="cursor:grab; color:var(--muted); padding:0 4px; user-select:none;">⠿</span>
       `;
@@ -5671,7 +5867,7 @@ async function addMoreOf(src){
   const opts = [5, 10, 15, 20, 30, 45, 60];
   const i = await askChoice('More time on “' + base + '”', 'How long for the next portion? It becomes a new task you can do now.', opts.map(m => '➕ ' + m + ' min'), -1);
   if(i < 0) return;
-  const t = { id: uid(), name: base, mins: opts[i], priority: src.priority || 'p3', tag: src.tag || null, steps: [], recurring: false, recurEveryDays: null, recurDays: null, doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate: null, timeConstraint: null, notBeforeTime: null, notes: src.notes || null, question: null, pin: null };
+  const t = { id: uid(), name: base, mins: opts[i], priority: src.priority || 'p3', tag: src.tag || null, tags: taskTagIds(src), steps: [], recurring: false, recurEveryDays: null, recurDays: null, doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate: null, timeConstraint: null, notBeforeTime: null, notes: src.notes || null, question: null, pin: null };
   tasks.push(t); save();
   const live = !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
   if(live) bumpNoteIntoSession(t);
@@ -5693,7 +5889,7 @@ function openReportModal(){
       <span style="color:var(--accent); flex-shrink:0;">✓</span>
       <span class="priority-badge" style="color:var(--${t.priority})">${PRIORITY_LABELS[t.priority]}</span>
       <span class="name">${t.name}</span>
-      ${t.tag ? `<span class="tag-badge">${TAG_ICONS[t.tag]}</span>` : ''}${t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''}
+      ${tagBadgeHtml(t)}${t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''}
       <span class="mins">${t.mins} min</span>
       ${t.partial ? '' : `<button type="button" class="board-chip-btn report-more-btn" data-id="${t.id}" title="Needs more time: add another portion">➕</button>`}
       <button type="button" class="board-chip-btn report-undo-btn" data-id="${t.id}" title="Undo — mark as not done">↩</button>
@@ -5743,7 +5939,7 @@ function openHighlights(){
     const conqueredIds = new Set(conquered.map(t => t.id));
     const wellDone = completed.filter(t => (t.escalated || t.mustDo) && !conqueredIds.has(t.id));
     const longest = completed.reduce((max, t) => t.mins > max.mins ? t : max, completed[0]);
-    const totalSteps = completed.filter(t => t.tag === 'errands' && t.steps > 0).reduce((s, t) => s + t.steps, 0);
+    const totalSteps = completed.filter(t => hasTag(t, 'errands') && t.steps > 0).reduce((s, t) => s + t.steps, 0);
 
     let html = starBanner(openDay < todayStr() ? openDay : todayStr()) + `
       <div class="highlight-hero">
@@ -6064,7 +6260,7 @@ function renderDayLog(){
         <span style="color:var(--accent); flex-shrink:0;">✓</span>
         <span class="priority-badge" style="color:var(--${t.priority})">${PRIORITY_LABELS[t.priority]}</span>
         <span class="name">${t.name}</span>
-        ${t.tag ? `<span class="tag-badge">${TAG_ICONS[t.tag]}</span>` : ''}${t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''}
+        ${tagBadgeHtml(t)}${t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''}
         <span class="mins">${t.mins} min</span>
       </div>
     `).join('')}
@@ -6201,7 +6397,7 @@ function renderTaskList(){
   const q = listSearch.toLowerCase();
   // searching looks at every open task, including ones scheduled for later, in names and notes
   const pool = q ? tasks.filter(t => !t.done && !t.microGoal) : allVisible;
-  const visible = pool.filter(t => (!q || (t.name + ' ' + (t.notes || '') + ' ' + (t.tag ? TAG_LABELS[t.tag] : '')).toLowerCase().includes(q)) && (!listTagFilter || t.tag === listTagFilter));
+  const visible = pool.filter(t => (!q || (t.name + ' ' + (t.notes || '') + ' ' + tagNames(t)).toLowerCase().includes(q)) && (!listTagFilter || hasTag(t, listTagFilter)));
   const filtering = !!(listSearch || listTagFilter);
   { const el = document.getElementById('list-summary'); const m = visible.reduce((a, t) => a + (t.mins || 0), 0);
     const dur = m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm';
@@ -6642,7 +6838,7 @@ function completedRow(c){
 }
 function renderCompleted(container){
   const q = listSearch.toLowerCase();
-  const all = allCompletedItems().filter(c => !q || (c.name + ' ' + (c.notes || '')).toLowerCase().includes(q)).filter(c => !listTagFilter || c.tag === listTagFilter);
+  const all = allCompletedItems().filter(c => !q || (c.name + ' ' + (c.notes || '')).toLowerCase().includes(q)).filter(c => !listTagFilter || hasTag(c, listTagFilter));
   const wrap = document.createElement('div'); wrap.className = 'done-today'; wrap.id = 'completed-anchor';
   const todayN = all.filter(c => c.today).length;
   wrap.innerHTML = '<div class="done-today-head"><span>✓ COMPLETED (' + (q || listTagFilter ? all.length : 'today ' + todayN) + ')</span></div>';
@@ -6680,7 +6876,7 @@ function checkTagTidy(){
   if(!document.getElementById('rollover-modal').classList.contains('hidden')) return; // let the day-rollover prompt go first
   localStorage.setItem('powerHourLastOpen', String(now));
   if(!last || now - last < TIDY_GAP_MS) return;
-  const untagged = tasks.filter(t => !t.done && !t.microGoal && !t.autoWalk && !t.tag && !isScheduledForFuture(t));
+  const untagged = tasks.filter(t => !t.done && !t.microGoal && !t.autoWalk && !taskTagIds(t).length && !isScheduledForFuture(t));
   if(untagged.length === 0) return;
   const list = document.getElementById('tidy-list');
   list.innerHTML = '';
@@ -6692,7 +6888,7 @@ function checkTagTidy(){
     TAGS.forEach(tag => {
       const c = document.createElement('button'); c.className = 'tidy-chip'; c.textContent = TAG_ICONS[tag] + ' ' + TAG_LABELS[tag];
       c.onclick = () => {
-        t.tag = tag; save(); render();
+        setTaskTags(t, [tag]); save(); render();
         row.classList.add('tidy-done');
         chips.querySelectorAll('.tidy-chip').forEach(x => x.classList.remove('on')); c.classList.add('on');
       };
@@ -6766,7 +6962,6 @@ function confetti(n){
 const FEATURE_TOGGLES = [
   ['habits', '🔥 Habits & streaks', 'Mark tasks like flossing as habits. Every completion gives instant XP, confetti and a streak that grows day by day (one "freeze" a week forgives a missed day). Level up and earn badges.'],
   ['intentions', '⭐ Star task (intentions)', 'At the end of the day, pick the one thing you will be proudest of doing tomorrow. It pops up each morning, is favoured over other tasks of the same priority, and gets a big celebration in your end-of-day report.'],
-  ['morningQ', '❓ Morning questions', 'Ask a question about a task the first time you open the app each day.'],
   ['morningRoutine', '🌅 Morning routine first', 'Tasks marked as morning routine are planned and done before everything else, until the cut-off hour below.'],
   ['quickNote', '📝 Quick notes', 'A button on the timer to jot down a thought and sort it later.'],
   ['bankTime', '⏳ Bank time', 'An Interrupted button on the timer that keeps the time you spent and plans the rest for later.'],
@@ -6777,7 +6972,7 @@ const FEATURE_TOGGLES = [
 function applyFeatures(){
   const qn = document.getElementById('quick-note-btn'); if(qn) qn.style.display = features.quickNote ? '' : 'none';
   const bb = document.getElementById('bank-btn'); if(bb) bb.style.display = features.bankTime ? '' : 'none'; const nl = document.getElementById('needs-longer-btn'); if(nl) nl.style.display = features.bankTime ? '' : 'none';
-  ['add-question-input', 'edit-question-input'].forEach(id => { const el = document.getElementById(id); if(el && el.parentElement) el.parentElement.style.display = features.morningQ ? '' : 'none'; });
+  ['add-question-input', 'edit-question-input'].forEach(id => { const el = document.getElementById(id); if(el && el.parentElement) el.parentElement.style.display = 'none'; });
   const lb = document.getElementById('settings-learn-btn'); if(lb) lb.style.display = features.learn ? '' : 'none';
   buildBudgetPresets();
 }
