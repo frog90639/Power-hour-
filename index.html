@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-15zd one-day -->
+<!-- Power Hour · build 2026-12-15ze one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1537,7 +1537,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11d</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11e</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -1556,7 +1556,7 @@
       <div id="dp-summary" style="font-size:0.88rem; margin:2px 0;"></div>
       <div id="dp-warn" style="font-size:0.8rem; color:var(--danger); margin:2px 0 4px;"></div>
       <div style="display:flex; gap:8px; margin:6px 0 8px; flex-wrap:wrap;">
-        <button type="button" id="dp-fill-btn" class="review-action-compact review-action-compact-accent" style="flex:1 1 100%;">✨ Fill the gaps with other tasks</button>
+        <button type="button" id="dp-fill-btn" class="review-action-compact review-action-compact-accent" style="flex:1 1 100%;">✨ Fill part of the day with tasks…</button>
         <button type="button" id="dp-wiz-btn" class="review-action-compact" style="flex:1 1 0; padding-left:6px; padding-right:6px;">← Back to planning</button>
         <button type="button" id="dp-busy-btn" class="review-action-compact" style="flex:1 1 0; padding-left:6px; padding-right:6px;">🚫 Block time</button>
         <button type="button" id="dp-clear-btn" class="review-action-compact" style="flex:1 1 0; padding-left:6px; padding-right:6px;">Clear</button>
@@ -5115,19 +5115,20 @@ document.getElementById('review-start-btn').onclick = () => {
 };
 
 /* ---------- 🗓 day planner: lay a day out hour by hour ---------- */
-/* time axis: time runs down the page at a steady rate, except where several short blocks sit together. Those get stretched to a readable height and the hour labels stretch with them, so every block lines up with its own time. */
+/* time axis: every hour is a band. A band is as tall as its busiest content needs, so an hour with lots of short tasks grows taller and the tasks, hour labels and times all line up. */
 function dpBuildY(blocks, lo, hi, k, need){
   let top = hi; blocks.forEach(b => { top = Math.max(top, b.start + Math.max(b.mins, 1)); });
-  const segs = blocks.map(b => ({ a: Math.max(lo, b.start), z: Math.max(lo, b.start + Math.max(b.mins, 1)) })).filter(g => g.z > g.a), set = new Set([lo, top]);
-  segs.forEach(g => { set.add(g.a); set.add(g.z); });
-  const pts = [...set].sort((a, b) => a - b), n = pts.length - 1, h = [], ix = new Map(pts.map((m, i) => [m, i]));
-  for(let i = 0; i < n; i++) h[i] = (pts[i + 1] - pts[i]) * k;
-  segs.sort((p, q) => p.z - q.z).forEach(g => { const a = ix.get(g.a), z = ix.get(g.z); let sum = 0; for(let i = a; i < z; i++) sum += h[i]; if(sum < need) h[z - 1] += need - sum; });
-  const ys = [0]; for(let i = 0; i < n; i++) ys.push(ys[i] + h[i]);
-  const find = (arr, v) => { let l = 0, r = n - 1; while(l < r){ const mid = (l + r + 1) >> 1; if(arr[mid] <= v) l = mid; else r = mid - 1; } return l; };
-  const yOf = m => { if(m <= pts[0]) return (m - pts[0]) * k; if(m >= pts[n]) return ys[n] + (m - pts[n]) * k; const l = find(pts, m); return ys[l] + (m - pts[l]) / (pts[l + 1] - pts[l]) * h[l]; };
-  const minOf = y => { if(y <= 0) return pts[0] + y / k; if(y >= ys[n]) return pts[n] + (y - ys[n]) / k; const l = find(ys, y); return pts[l] + (y - ys[l]) / h[l] * (pts[l + 1] - pts[l]); };
-  return { yOf, minOf, bottom: ys[n] };
+  const nb = Math.max(1, Math.ceil((top - lo) / 60)), sp = new Array(nb).fill(k); /* px per minute in each hour */
+  blocks.forEach(b => {
+    const a = Math.max(lo, b.start), z = Math.max(a + 1, b.start + Math.max(b.mins, 1)), segs = [];
+    for(let i = Math.floor((a - lo) / 60); i < nb; i++){ const bs = lo + i * 60, seg = Math.min(z, bs + 60) - Math.max(a, bs); if(bs >= z) break; if(seg > 0) segs.push([i, seg]); }
+    const span = segs.reduce((n, [i, g]) => n + g * sp[i], 0);
+    if(span < need && segs.length){ const [i, g] = segs.reduce((m, x) => x[1] > m[1] ? x : m); sp[i] += (need - span) / g; }
+  });
+  const ys = [0]; for(let i = 0; i < nb; i++) ys.push(ys[i] + 60 * sp[i]);
+  const yOf = m => { if(m <= lo) return (m - lo) * k; if(m >= lo + 60 * nb) return ys[nb] + (m - lo - 60 * nb) * k; const i = Math.min(nb - 1, Math.floor((m - lo) / 60)); return ys[i] + (m - lo - 60 * i) * sp[i]; };
+  const minOf = y => { if(y <= 0) return lo + y / k; if(y >= ys[nb]) return lo + 60 * nb + (y - ys[nb]) / k; let i = 0; while(i < nb - 1 && ys[i + 1] <= y) i++; return lo + 60 * i + (y - ys[i]) / sp[i]; };
+  return { yOf, minOf, bottom: ys[nb] };
 }
 let DP_ROW = Math.min(160, Math.max(22, +localStorage.getItem('powerHourDpRow') || 48)); let dpY = { yOf: m => (m - dpHours.start) / 30 * DP_ROW, minOf: y => dpHours.start + y / DP_ROW * 30, bottom: 0 }; const DP_MINV = 15; /* px per half hour; blocks shorter than 15 min are drawn 15 min tall so they stay readable */
 let dayPlans = (() => { try{ return JSON.parse(localStorage.getItem('powerHourDayPlans') || '{}') || {}; }catch(e){ return {}; } })();
@@ -5179,7 +5180,7 @@ function dpRender(scrollTo){
   document.querySelectorAll('.dp-day').forEach(b => b.classList.toggle('selected', dpOffsetStr(+b.dataset.off) === d));
   document.getElementById('dp-date').value = d;
   const start = dpHours.start, end = dpHours.end, rows = Math.max(1, Math.ceil((end - start) / 30)), grid = document.getElementById('dp-grid');
-  const MINH = 40; dpY = dpBuildY(blocks, start, end, DP_ROW / 30, MINH + 2);
+  const MINH = 6; dpY = dpBuildY(blocks, start, end, DP_ROW / 30, 24);
   grid.innerHTML = ''; grid.style.height = dpY.bottom + 'px';
   const isToday = d === todayStr(), nowM = new Date().getHours() * 60 + new Date().getMinutes();
   for(let i = 0; i < rows; i++){
@@ -5208,6 +5209,9 @@ function dpRender(scrollTo){
     el.innerHTML = '<b style="display:block;"></b><div style="color:var(--muted); font-size:0.72rem;">' + mLabel(b.start) + (short ? ' · ' : '–' + mLabel(b.start + b.mins) + ' · ') + durLabel(b.mins) + '</div>';
     const fin = !!(b.finished || (t && t.done && !t.recurring)); if(fin) el.querySelector('b').style.textDecoration = 'line-through';
     const overdue = !fin && b.type === 'task' && d === todayStr() && b.start + b.mins <= dpNowM(); el.querySelector('b').textContent = (overdue ? '⏰ ' : '') + (fin ? '✓ ' : '') + (dayRun && t && tasks[currentIndex] && tasks[currentIndex].id === t.id && timerState !== 'idle' ? '▶ ' : '') + (bad.length ? '⚠️ ' : '') + name;
+    if(h < 46){ /* short blocks keep their true length and read as one line */
+      Object.assign(el.style, { display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '0', paddingBottom: '0', whiteSpace: 'nowrap', lineHeight: '1.1', fontSize: h < 24 ? '0.7rem' : '0.8rem' });
+      const nb = el.querySelector('b'), sd = el.querySelector('div'); Object.assign(nb.style, { display: 'block', flex: '1', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis' }); Object.assign(sd.style, { flex: 'none', fontSize: '0.7rem' }); }
     el.addEventListener('click', ev => ev.stopPropagation()); tapOrDouble(el, '.nothing', () => { if(Date.now() - dpDragEnd < 450) return; dpBlockSheet(b.id); }, () => { if(Date.now() - dpDragEnd < 450) return; if(b.type === 'task') dpRulesSheet(b.id); else dpBlockSheet(b.id); });
     dpMakeDraggable(el, b);
     grid.appendChild(el);
@@ -5405,7 +5409,8 @@ function dpSlotFor(t, day, tmp, o){
   const mins = o.mins || dpTaskMins(t), busy = blocks.slice().sort((a, b) => a.start - b.start); let at = Math.ceil(lo / 5) * 5;
   const gap = dpHours.gap || 0;
   for(const b of busy){ if(b.start + b.mins + gap <= at) continue; if(b.start >= at + mins + gap) break; at = Math.ceil((b.start + b.mins + gap) / 5) * 5; }
-  return at + mins <= hi ? { start: at } : { why: 'no room' };
+  const cap = o.maxEnd != null ? Math.min(hi, o.maxEnd) : hi;
+  return at + mins <= cap ? { start: at } : { why: 'no room' };
 }
 /* next valid slot from a given day on, not past its due date (unless nothing else is possible) */
 /* the planner is a one-day view: it only ever looks for room on the day you're planning */
@@ -5435,17 +5440,33 @@ function dpCheck(b, day){
   return r;
 }
 /* fill the free gaps in rule order; anything that can't fit gets a suggested later slot */
-function dpAutoFill(chosenOnly){
+function dpAutoFill(chosenOnly, win){
   const snapA = dpSnap(), d = dpDate, plan = dpPlan(d), elsewhere = new Set();
   Object.keys(dayPlans).forEach(k => { if(k !== d && k >= todayStr()) dayPlans[k].blocks.forEach(b => { if(b.type === 'task') elsewhere.add(b.taskId); }); });
   const list = dpOrder(dpUnplaced(d, !chosenOnly).filter(t => !elsewhere.has(t.id)), d);
   const tmp = {}; tmp[d] = plan.blocks;
   let placedN = 0; const left = [];
-  list.forEach(t => { const r = dpSlotFor(t, d, tmp); if(r.start != null){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true, fill: !chosenOnly }); placedN++; } else left.push({ t, why: r.why }); });
+  list.forEach(t => { const r = dpSlotFor(t, d, tmp, win ? { minStart: win.from, maxEnd: win.to } : undefined); if(r.start != null){ plan.blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true, fill: !chosenOnly }); placedN++; } else left.push({ t, why: r.why }); });
   dpSave(); dpRender();
+  if(win && !chosenOnly){ const w = mLabel(win.from) + '–' + mLabel(win.to); if(placedN) dpUndo('✨ Filled ' + w + ' with ' + placedN + (placedN > 1 ? ' tasks.' : ' task.'), snapA); else showToast('Nothing else fits between ' + mLabel(win.from) + ' and ' + mLabel(win.to) + '.'); return; }
   if(!chosenOnly){ if(placedN) dpUndo('✨ Filled the gaps with ' + placedN + (placedN > 1 ? ' more tasks' : ' more task') + (left.length ? '. ' + left.length + ' didn’t fit.' : '.'), snapA); else showToast('Nothing else fits in the free time.'); return; }
   if(!left.length){ if(placedN) dpUndo('✓ Placed your ' + placedN + (placedN > 1 ? ' tasks' : ' task') + ' by their rules. Now fill the gaps if you like.', snapA); else showToast('Nothing more to place.'); return; }
   dpUndo((placedN ? 'Placed ' + placedN + ' by their rules. ' : '') + left.length + ' didn’t fit today and stay on your list: ' + left.slice(0, 3).map(x => x.t.name).join(', ') + (left.length > 3 ? '…' : '') + '.', snapA);
+}
+function dpFillSheet(){
+  dpSheet((card, close) => {
+    const d = dpDate, blocks = dpPlan(d).blocks, lo0 = d === todayStr() ? Math.min(dpHours.end - 15, Math.max(dpHours.start, dpNowM())) : dpHours.start;
+    let best = [lo0, Math.min(dpHours.end, lo0 + 180)], bestLen = 14, cur = lo0;
+    const consider = (a, z) => { if(z - a > bestLen){ bestLen = z - a; best = [a, z]; } };
+    blocks.map(b => [b.start, b.start + b.mins]).sort((a, b) => a[0] - b[0]).forEach(([a, z]) => { if(a > cur) consider(cur, a); cur = Math.max(cur, z); }); if(dpHours.end > cur) consider(cur, dpHours.end);
+    card.innerHTML = '<h3 style="margin:12px 0 2px;">✨ Fill with tasks</h3><p style="color:var(--muted); font-size:0.85rem; margin:0 0 10px;">Choose the part of the day to fill. Nothing outside it is touched.</p><div class="dpl-chips" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div><div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;"><span>From</span><input type="time" class="dpl-from" step="300" style="padding:8px;"><span>to</span><input type="time" class="dpl-to" step="300" style="padding:8px;"></div><button type="button" class="add-btn dpl-go" style="width:100%; margin:6px 0 14px;"></button>';
+    const fr = card.querySelector('.dpl-from'), to = card.querySelector('.dpl-to'), go = card.querySelector('.dpl-go');
+    const sync = () => { const a = s2m(fr.value), z = s2m(to.value); go.textContent = a != null && z != null && z > a ? 'Fill ' + mLabel(a) + '–' + mLabel(z) : 'Pick a start and end'; };
+    const setR = (a, z) => { fr.value = m2s(a); to.value = m2s(z); sync(); };
+    [['Biggest gap', best[0], best[1]], ['Morning', dpHours.start, 720], ['Afternoon', 720, 1020], ['Evening', 1020, dpHours.end], ['Whole day', dpHours.start, dpHours.end]].forEach(([l, a, z]) => { if(z - a < 15) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'tag-btn'; b.textContent = l; b.onclick = () => setR(a, z); card.querySelector('.dpl-chips').appendChild(b); });
+    fr.onchange = sync; to.onchange = sync; setR(best[0], best[1]);
+    go.onclick = () => { const a = s2m(fr.value), z = s2m(to.value); if(a == null || z == null || z - a < 5){ showToast('Pick an end time after the start.'); return; } close(); dpAutoFill(false, { from: a, to: z }); };
+  });
 }
 let dpPendingSugg = null, dpPendingDay = null;
 /* after a rule was changed from the "didn't fit" list, try again with the new rules */
@@ -5825,7 +5846,7 @@ document.getElementById('dp-date').onchange = e => { if(e.target.value){ dpDate 
 document.getElementById('dp-gap').onchange = e => dpApplyGap(+e.target.value, dpDate);
 document.getElementById('dp-from').onchange = e => { const v = s2m(e.target.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.start); };
 document.getElementById('dp-to').onchange = e => { const v = s2m(e.target.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.end); };
-document.getElementById('dp-fill-btn').onclick = () => dpAutoFill(false);
+document.getElementById('dp-fill-btn').onclick = () => dpFillSheet();
 document.getElementById('dp-busy-btn').onclick = () => { const nowM = dpNowM(); dpBusySheet(dpDate === todayStr() ? Math.min(dpHours.end - 30, Math.max(dpHours.start, Math.ceil(nowM / 30) * 30)) : Math.min(dpHours.end - 30, dpHours.start + 120)); };
 document.getElementById('dp-clear-btn').onclick = async () => { const p = dpPlan(dpDate); if(!p.blocks.length) return; if(await appConfirm({ title: 'Clear this day’s plan?', text: 'Your tasks stay on your list. Only the timings are removed.', okLabel: 'Clear plan' })){ const sn = dpSnap(); p.blocks = []; dpSave(); dpRender(); dpUndo('Cleared this day’s plan.', sn); } };
 setInterval(dpUpdateNext, 60000); setTimeout(dpUpdateNext, 800);
