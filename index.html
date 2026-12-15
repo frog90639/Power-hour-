@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-15r one-day -->
+<!-- Power Hour · build 2026-12-15u one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -86,13 +86,14 @@
 
   .tag-picker{display:flex; gap:6px; overflow-x:auto; padding-bottom:2px;}
   #budget-tag-picker{flex-wrap:wrap; overflow:visible; gap:6px;}
+  #pick-modal #budget-input{flex:0 0 80px;}
   #pick-modal .modal-card{padding-top:6px;}
   #pick-modal .budget-row.filter-row{flex-direction:column; align-items:flex-start; gap:8px;}
   #pick-modal #budget-tag-picker .tag-btn{padding:5px 9px; font-size:0.8rem;}
   #pick-modal #budget-build-btn{white-space:nowrap;}
   #pick-modal #budget-input{width:84px; font-size:1.15rem; text-align:center; padding:8px; margin-left:auto;}
   #budget-info{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 2px 14px; margin:0; font-size:0.84rem; color:var(--muted);}
-  #budget-use{display:block; width:100%; background:none; border:1px solid var(--edit); color:var(--edit); border-radius:14px; padding:11px 12px; font-size:0.92rem; font-weight:600; cursor:pointer; margin-bottom:12px;}
+  #budget-use{display:block; width:100%; background:none; border:1px solid var(--edit); color:var(--edit); border-radius:14px; padding:12px 12px; margin-top:2px; font-size:0.92rem; font-weight:600; cursor:pointer; margin-bottom:12px;}
   #budget-use.hidden{display:none;}
   .more-options-toggle{
     width:100%; text-align:left; background:none; border:none; color:var(--edit);
@@ -719,9 +720,11 @@
   <div class="modal-card">
     <h3>Pick tasks for my time</h3>
     <div id="mode-toggle" style="display:flex; gap:6px; margin-bottom:12px;">
-      <button type="button" class="tag-btn mode-opt selected" data-mode="power" style="flex:1; padding:10px 6px;"><b>⏱ Power Hour</b><div style="font-size:0.72rem; font-weight:400;">tasks that fit in full</div></button>
-      <button type="button" class="tag-btn mode-opt" data-mode="quick" style="flex:1; padding:10px 6px;"><b>⚡ Quick fire</b><div style="font-size:0.72rem; font-weight:400;">more tasks, less time each</div></button>
+      <button type="button" class="tag-btn mode-opt selected" data-mode="power" title="Tasks that fit in full" style="flex:1; padding:14px 6px;"><b>⏱ Power Hour</b></button>
+      <button type="button" class="tag-btn mode-opt" data-mode="quick" title="More tasks, less time each" style="flex:1; padding:14px 6px;"><b>⚡ Quick fire</b></button>
+      <button type="button" id="mode-info-btn" aria-label="What's the difference?" style="flex:0 0 40px; background:none; border:1px solid var(--btn); color:var(--muted); border-radius:50%; width:40px; height:40px; align-self:center; font-size:1rem; cursor:pointer;">ⓘ</button>
     </div>
+    <div id="mode-info" class="hidden" style="font-size:0.84rem; color:var(--muted); margin:-4px 0 12px; line-height:1.45;"><b>Power Hour:</b> tasks that fit in full. <b>Quick fire:</b> more tasks, less time each.</div>
     <div id="budget-filter-wrap" style="margin-top:2px;">
       <button type="button" id="budget-filter-toggle" style="display:flex; width:100%; justify-content:space-between; align-items:center; background:none; border:none; color:var(--muted); padding:6px 2px 8px; font-size:0.88rem; font-weight:500; cursor:pointer; text-align:left;"><span id="budget-filter-label">Filter by tag</span><span id="budget-filter-chev" style="font-size:0.8rem;">▾</span></button>
       <div class="hidden" id="budget-filter-body" style="padding-bottom:6px;"><div class="tag-picker" id="budget-tag-picker"></div></div>
@@ -730,14 +733,12 @@
     <div style="color:var(--muted); font-size:0.88rem; margin:0 0 8px;">How long have you got? Tap a time to start.</div>
     <div id="budget-presets" style="display:flex; gap:6px; margin-bottom:10px;"></div>
     <button type="button" id="budget-use" class="hidden"></button>
-    <div class="modal-row budget-row">
-      <span style="color:var(--muted); font-size:0.88rem;">Or type your own</span>
+    <div style="color:var(--muted); font-size:0.88rem; margin:4px 0 8px;">Or enter your own time</div>
+    <div style="display:flex; gap:10px; align-items:center;">
       <input type="number" id="budget-input" min="5" step="5" value="60">
-      <span style="color:var(--muted); font-size:0.88rem;">min</span>
-    </div>
-    <div class="modal-actions">
-      <button id="pick-modal-close-btn">Cancel</button>
-      <button class="add-btn" id="budget-build-btn">Pick tasks</button>
+      <span style="color:var(--muted); font-size:0.9rem;">min</span>
+      <button class="add-btn" id="budget-build-btn" style="flex:1;">Pick tasks</button>
+      <button id="pick-modal-close-btn" style="display:none;">Cancel</button>
     </div>
   </div>
 </div>
@@ -1528,7 +1529,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10r</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10u</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -4261,12 +4262,12 @@ function buildMultiTagPicker(container, selectedSet, onToggle){
   container.innerHTML = '';
   const mk = tag => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tag-btn' + (selectedSet.has(tag) ? ' selected' : ''); btn.textContent = TAG_ICONS[tag] + ' ' + TAG_LABELS[tag]; btn.onclick = () => onToggle(tag); return btn; };
   if(container.id !== 'budget-tag-picker'){ FILTER_TAGS.forEach(tag => container.appendChild(mk(tag))); return; }
-  /* the pick screen shows your tags next to their group names, one line per group */
-  const line = name => { const d = document.createElement('div'); d.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:100%;'; if(name){ const l = document.createElement('span'); l.style.cssText = 'font-size:0.78rem; color:var(--text); opacity:.7; margin-right:2px;'; l.textContent = name; d.appendChild(l); } container.appendChild(d); return d; };
+  /* calm flow: tags stay together by group, with no labels (groups are managed in Settings) */
+  let flow = null; const line = () => flow || (flow = (() => { const d = document.createElement('div'); d.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px; width:100%;'; container.appendChild(d); return d; })());
   const placed = new Set();
-  tagCfg.groups.forEach(g => { const ids = tagCfg.tags.filter(t => t.group === g.id).map(t => t.id); if(!ids.length) return; const d = line(g.name); ids.forEach(id => { d.appendChild(mk(id)); placed.add(id); }); });
+  tagCfg.groups.forEach(g => { const ids = tagCfg.tags.filter(t => t.group === g.id).map(t => t.id); if(!ids.length) return; const d = line(); ids.forEach(id => { d.appendChild(mk(id)); placed.add(id); }); });
   const rest = FILTER_TAGS.filter(id => !placed.has(id));
-  if(rest.length){ const d = line(placed.size ? 'Other' : ''); rest.forEach(id => d.appendChild(mk(id))); }
+  if(rest.length){ const d = line(); rest.forEach(id => d.appendChild(mk(id))); }
 }
 
 function refreshBudgetFilterLabel(){
@@ -4275,6 +4276,7 @@ function refreshBudgetFilterLabel(){
   l.textContent = on.length ? 'Filter: ' + on.join(', ') : 'Filter by tag';
   l.style.color = on.length ? 'var(--edit)' : '';
 }
+document.getElementById('mode-info-btn').onclick = () => document.getElementById('mode-info').classList.toggle('hidden');
 function setBudgetFilterOpen(open, remember){ document.getElementById('budget-filter-body').classList.toggle('hidden', !open); document.getElementById('budget-filter-chev').textContent = open ? '▴' : '▾'; if(remember){ try{ localStorage.setItem('powerHourPickFilterOpen', open ? '1' : '0'); }catch(e){} } }
 document.getElementById('budget-filter-toggle').onclick = () => setBudgetFilterOpen(document.getElementById('budget-filter-body').classList.contains('hidden'), true);
 function refreshBudgetP1(){
@@ -4287,7 +4289,7 @@ function refreshBudgetP1(){
     if(cEl) cEl.textContent = all.length + ' task' + (all.length === 1 ? '' : 's') + ' · ' + cm + ' min' + (budgetTagFilters.size ? ' match' : ' now'); }
   el.classList.toggle('hidden', !l.length); { const ub0 = document.getElementById('budget-use'); if(ub0) ub0.classList.toggle('hidden', !l.length); }
   if(!l.length) return;
-  const ub = document.getElementById('budget-use'); ub.classList.remove('hidden'); ub.textContent = '🌿 Start with your ' + (l.length > 1 ? l.length + ' P1s' : 'P1') + ' · ' + m + ' min' + (nSplit ? ' (split tasks count one bit)' : '');
+  const ub = document.getElementById('budget-use'); ub.classList.remove('hidden'); ub.textContent = '🌿 Your ' + (l.length > 1 ? l.length + ' P1s' : 'P1') + ' · ' + m + ' min'; ub.title = nSplit ? 'Split tasks count one bit' : '';
   ub.onclick = () => { document.getElementById('budget-input').value = Math.max(1, m); document.getElementById('budget-build-btn').click(); };
 }
 function refreshBudgetTagPicker(){
