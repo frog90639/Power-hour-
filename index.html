@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-15u one-day -->
+<!-- Power Hour · build 2026-12-15w one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -89,11 +89,21 @@
   #pick-modal #budget-input{flex:0 0 80px;}
   #pick-modal .modal-card{padding-top:6px;}
   #pick-modal .budget-row.filter-row{flex-direction:column; align-items:flex-start; gap:8px;}
-  #pick-modal #budget-tag-picker .tag-btn{padding:5px 9px; font-size:0.8rem;}
-  #pick-modal #budget-build-btn{white-space:nowrap;}
-  #pick-modal #budget-input{width:84px; font-size:1.15rem; text-align:center; padding:8px; margin-left:auto;}
-  #budget-info{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 2px 14px; margin:0; font-size:0.84rem; color:var(--muted);}
-  #budget-use{display:block; width:100%; background:none; border:1px solid var(--edit); color:var(--edit); border-radius:14px; padding:12px 12px; margin-top:2px; font-size:0.92rem; font-weight:600; cursor:pointer; margin-bottom:12px;}
+  #pick-modal #budget-tag-picker .tag-btn{padding:6px 11px; font-size:0.8rem; border-color:transparent; background:var(--btn);}
+  #pick-modal #budget-tag-picker .tag-btn.selected{background:var(--edit); color:#fff;}
+  #pick-modal #mode-row{display:flex; gap:8px; align-items:center; margin:2px 0 14px;}
+  #pick-modal #mode-toggle{flex:1; display:flex; padding:3px; border-radius:14px; background:var(--btn);}
+  #pick-modal .mode-opt{flex:1; background:none; border:none; color:var(--muted); padding:10px 6px; border-radius:11px; font-size:0.9rem; font-weight:600; cursor:pointer;}
+  #pick-modal .mode-opt.selected{background:var(--edit); color:#fff;}
+  #pick-modal #mode-info-btn{flex:0 0 36px; width:36px; height:36px; background:none; border:none; color:var(--muted); font-size:1.05rem; cursor:pointer;}
+  #pick-modal #mode-info{font-size:0.84rem; color:var(--muted); margin:-6px 0 12px; line-height:1.45;}
+  #pick-modal #budget-presets{display:flex; gap:8px; margin:16px 0 12px;}
+  #pick-modal #pick-custom{display:flex; gap:10px; align-items:center; margin-top:4px; padding-top:14px; border-top:1px solid var(--btn);}
+  #pick-modal #pick-custom span{color:var(--muted); font-size:0.9rem;}
+  #pick-modal #budget-build-btn{white-space:nowrap; flex:1;}
+  #pick-modal #budget-input{width:84px; font-size:1.15rem; text-align:center; padding:8px; margin-left:0;}
+  #budget-info{align-items:center; gap:10px; padding:8px 2px 0; margin:0; font-size:0.82rem; color:var(--muted);}
+  #budget-use{display:block; width:100%; background:none; border:1px solid var(--edit); color:var(--edit); border-radius:14px; padding:12px 12px; margin-top:0; font-size:0.92rem; font-weight:600; cursor:pointer; margin-bottom:14px;}
   #budget-use.hidden{display:none;}
   .more-options-toggle{
     width:100%; text-align:left; background:none; border:none; color:var(--edit);
@@ -718,26 +728,23 @@
 <!-- pick tasks modal -->
 <div class="modal hidden" id="pick-modal">
   <div class="modal-card">
-    <h3>Pick tasks for my time</h3>
-    <div id="mode-toggle" style="display:flex; gap:6px; margin-bottom:12px;">
-      <button type="button" class="tag-btn mode-opt selected" data-mode="power" title="Tasks that fit in full" style="flex:1; padding:14px 6px;"><b>⏱ Power Hour</b></button>
-      <button type="button" class="tag-btn mode-opt" data-mode="quick" title="More tasks, less time each" style="flex:1; padding:14px 6px;"><b>⚡ Quick fire</b></button>
-      <button type="button" id="mode-info-btn" aria-label="What's the difference?" style="flex:0 0 40px; background:none; border:1px solid var(--btn); color:var(--muted); border-radius:50%; width:40px; height:40px; align-self:center; font-size:1rem; cursor:pointer;">ⓘ</button>
+    <h3>How long have you got?</h3>
+    <div id="mode-row">
+      <div id="mode-toggle">
+        <button type="button" class="mode-opt selected" data-mode="power">⏱ Power Hour</button>
+        <button type="button" class="mode-opt" data-mode="quick">⚡ Quick fire</button>
+      </div>
+      <button type="button" id="mode-info-btn" aria-label="What's the difference?">ⓘ</button>
     </div>
-    <div id="mode-info" class="hidden" style="font-size:0.84rem; color:var(--muted); margin:-4px 0 12px; line-height:1.45;"><b>Power Hour:</b> tasks that fit in full. <b>Quick fire:</b> more tasks, less time each.</div>
-    <div id="budget-filter-wrap" style="margin-top:2px;">
-      <button type="button" id="budget-filter-toggle" style="display:flex; width:100%; justify-content:space-between; align-items:center; background:none; border:none; color:var(--muted); padding:6px 2px 8px; font-size:0.88rem; font-weight:500; cursor:pointer; text-align:left;"><span id="budget-filter-label">Filter by tag</span><span id="budget-filter-chev" style="font-size:0.8rem;">▾</span></button>
-      <div class="hidden" id="budget-filter-body" style="padding-bottom:6px;"><div class="tag-picker" id="budget-tag-picker"></div></div>
-    </div>
-    <div id="budget-info"><div id="budget-count"></div><div id="budget-p1" class="hidden"></div></div>
-    <div style="color:var(--muted); font-size:0.88rem; margin:0 0 8px;">How long have you got? Tap a time to start.</div>
-    <div id="budget-presets" style="display:flex; gap:6px; margin-bottom:10px;"></div>
+    <div id="mode-info" class="hidden"><b>Power Hour:</b> tasks that fit in full. <b>Quick fire:</b> more tasks, less time each.</div>
+    <div class="tag-picker" id="budget-tag-picker"></div>
+    <div id="budget-info" style="display:none;"><div id="budget-count"></div><div id="budget-p1" class="hidden"></div></div>
+    <div id="budget-presets"></div>
     <button type="button" id="budget-use" class="hidden"></button>
-    <div style="color:var(--muted); font-size:0.88rem; margin:4px 0 8px;">Or enter your own time</div>
-    <div style="display:flex; gap:10px; align-items:center;">
-      <input type="number" id="budget-input" min="5" step="5" value="60">
-      <span style="color:var(--muted); font-size:0.9rem;">min</span>
-      <button class="add-btn" id="budget-build-btn" style="flex:1;">Pick tasks</button>
+    <div id="pick-custom">
+      <input type="number" id="budget-input" min="5" step="5" value="60" aria-label="Minutes">
+      <span>min</span>
+      <button class="add-btn" id="budget-build-btn">Pick tasks</button>
       <button id="pick-modal-close-btn" style="display:none;">Cancel</button>
     </div>
   </div>
@@ -1529,7 +1536,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10u</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10w</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -2848,6 +2855,7 @@ function askChoice(title, text, labels, dangerIdx){
 function skipOccurrence(id){
   const idx = tasks.findIndex(t => t.id === id); if(idx === -1) return;
   const orig = tasks[idx];
+  if(orig.done) deletedCompleted.push({ ...orig }); /* skipping the next one must not wipe what you already did today */
   const r = resetRecurringTask({ ...orig, done: true });
   if(!r.scheduledDate){ const d = new Date(); d.setDate(d.getDate() + 1); r.scheduledDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   r.scheduleArrived = false; r.doneMins = 0;
@@ -2855,7 +2863,7 @@ function skipOccurrence(id){
   tasks[idx] = r;
   if(wasCurrent){ sessionTaskIds = sessionTaskIds ? sessionTaskIds.filter(x => x !== id) : null; advanceAfterCurrent(idx); }
   save(); render(); refreshTimerDisplays();
-  showToast('⏭ Skipped this time: ' + orig.name + '. Back ' + niceDate(r.scheduledDate), 'Undo', () => { const i = tasks.findIndex(t => t.id === id); if(i !== -1){ tasks[i] = orig; save(); render(); } });
+  showToast('⏭ Skipped this time: ' + orig.name + '. Back ' + niceDate(r.scheduledDate), 'Undo', () => { const i = tasks.findIndex(t => t.id === id); if(i !== -1){ tasks[i] = orig; deletedCompleted = deletedCompleted.filter(x => x !== deletedCompleted.find(y => y.id === id && y.done)); save(); render(); } });
 }
 async function requestDeleteTask(id){
   const t = tasks.find(x => x.id === id); if(!t) return false;
@@ -2870,6 +2878,8 @@ function deleteTaskById(id){
   const idx = tasks.findIndex(t => t.id === id);
   if(idx === -1) return;
   if(tasks[idx].done) deletedCompleted.push({ ...tasks[idx] }); // keep it in the report until Clear day
+  else { const d = tasks[idx], sm = Math.round((d.secsBanked || 0) / 60); /* time banked in seconds today but not yet a whole minute credited */
+    if(sm >= 1 && d.partialOn === todayStr()){ chunkToday.push({ id: d.id, name: d.name + ' (+' + sm + ' min)', mins: sm, priority: d.priority, tag: d.tag || null, tags: d.tags || null, steps: 0, partial: true, at: Date.now() }); saveChunkToday(); } }
   const wasCurrent = currentIndex === idx && (timerState === 'running' || timerState === 'paused');
   tasks.splice(idx, 1);
   if(currentIndex === idx){ currentIndex = -1; }
@@ -4277,8 +4287,6 @@ function refreshBudgetFilterLabel(){
   l.style.color = on.length ? 'var(--edit)' : '';
 }
 document.getElementById('mode-info-btn').onclick = () => document.getElementById('mode-info').classList.toggle('hidden');
-function setBudgetFilterOpen(open, remember){ document.getElementById('budget-filter-body').classList.toggle('hidden', !open); document.getElementById('budget-filter-chev').textContent = open ? '▴' : '▾'; if(remember){ try{ localStorage.setItem('powerHourPickFilterOpen', open ? '1' : '0'); }catch(e){} } }
-document.getElementById('budget-filter-toggle').onclick = () => setBudgetFilterOpen(document.getElementById('budget-filter-body').classList.contains('hidden'), true);
 function refreshBudgetP1(){
   const el = document.getElementById('budget-p1'); if(!el) return; refreshBudgetFilterLabel();
   let l = tasks.filter(t => t.priority === 'p1' && !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t));
@@ -4286,10 +4294,10 @@ function refreshBudgetP1(){
   const m = l.reduce((a, t) => a + (isSplit(t) ? chunkLen(t) : remMins(t)), 0), nSplit = l.filter(isSplit).length; /* a task done in bits only runs one bit per session, so that's the time it takes now */
   { const all = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (budgetTagFilters.size === 0 || tagHit(t, budgetTagFilters)));
     const cm = all.reduce((x, t) => x + remMins(t), 0), cEl = document.getElementById('budget-count');
-    if(cEl) cEl.textContent = all.length + ' task' + (all.length === 1 ? '' : 's') + ' · ' + cm + ' min' + (budgetTagFilters.size ? ' match' : ' now'); }
+    if(cEl){ cEl.textContent = budgetTagFilters.size ? all.length + ' task' + (all.length === 1 ? '' : 's') + ' · ' + cm + ' min' : ''; document.getElementById('budget-info').style.display = budgetTagFilters.size ? 'flex' : 'none'; } }
   el.classList.toggle('hidden', !l.length); { const ub0 = document.getElementById('budget-use'); if(ub0) ub0.classList.toggle('hidden', !l.length); }
   if(!l.length) return;
-  const ub = document.getElementById('budget-use'); ub.classList.remove('hidden'); ub.textContent = '🌿 Your ' + (l.length > 1 ? l.length + ' P1s' : 'P1') + ' · ' + m + ' min'; ub.title = nSplit ? 'Split tasks count one bit' : '';
+  const ub = document.getElementById('budget-use'); ub.classList.remove('hidden'); ub.textContent = '🌿 ' + l.length + ' P1' + (l.length > 1 ? 's' : '') + ' · ' + m + ' min'; ub.title = nSplit ? 'Split tasks count one bit' : '';
   ub.onclick = () => { document.getElementById('budget-input').value = Math.max(1, m); document.getElementById('budget-build-btn').click(); };
 }
 function refreshBudgetTagPicker(){
@@ -4303,11 +4311,10 @@ refreshBudgetTagPicker();
 function buildBudgetPresets(){
   const box = document.getElementById('budget-presets'); box.innerHTML = '';
   const list = (features.presetList || []).filter(m => m > 0).slice(0, 6);
-  const hint = box.previousElementSibling;
-  box.style.display = features.timePresets && list.length ? 'flex' : 'none'; if(hint) hint.style.display = box.style.display;
+  box.style.display = features.timePresets && list.length ? 'flex' : 'none';
   list.forEach(m => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tag-btn'; b.textContent = m;
-    b.style.cssText = 'flex:1; min-width:0; padding:12px 4px; font-weight:700; font-size:1rem;';
+    b.style.cssText = 'flex:1; min-width:0; padding:16px 2px; font-weight:700; font-size:1.1rem; border-radius:16px;';
     b.onclick = () => { document.getElementById('budget-input').value = m; document.getElementById('budget-build-btn').click(); };
     box.appendChild(b);
   });
@@ -4867,7 +4874,7 @@ async function openTaskMenu(id, fromPlan){
     if(t.recurring){ await requestDeleteTask(id); refreshReviewList(id, true); return; }
     const snap = { ...t }, at = tasks.findIndex(x => x.id === id);
     deleteTaskById(id); refreshReviewList(id, true); render();
-    showToast('🗑 Deleted.' + backfillNote(), 'Undo', () => { if(!tasks.some(x => x.id === snap.id)){ tasks.splice(Math.min(at, tasks.length), 0, snap); save(); render(); refreshReviewList(); } });
+    showToast('🗑 Deleted.' + backfillNote(), 'Undo', () => { if(!tasks.some(x => x.id === snap.id)){ deletedCompleted = deletedCompleted.filter(x => x.id !== snap.id); tasks.splice(Math.min(at, tasks.length), 0, snap); save(); render(); refreshReviewList(); } });
   });
   const i = await askChoice(t.name.length > 40 ? t.name.slice(0, 40) + '…' : t.name, PRIORITY_LABELS[t.priority] + ' · ' + (isSplit(t) ? (t.doneMins || 0) + '/' + t.mins : t.mins) + ' min', items.map(x => x.label), items.length - 1);
   if(i >= 0) items[i].fn();
@@ -5877,7 +5884,6 @@ document.getElementById('done-eod-btn').onclick = () => { closeTimerFully(); ope
 document.getElementById('open-pick-btn').onclick = () => {
   if(!tasks.some(t => !t.done && !t.microGoal && !isScheduledForFuture(t))){ showToast('Add a task first'); document.getElementById('open-add-btn').click(); return; }
   try{ refreshBudgetP1(); }catch(e){}
-  { let o = true; try{ o = localStorage.getItem('powerHourPickFilterOpen') !== '0'; }catch(e){} setBudgetFilterOpen(o || budgetTagFilters.size > 0, false); } /* open unless you closed it last time */
   document.getElementById('pick-modal').classList.remove('hidden');
 };
 document.getElementById('pick-modal-close-btn').onclick = () => {
