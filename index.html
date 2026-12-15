@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-15w one-day -->
+<!-- Power Hour · build 2026-12-15x one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -830,6 +830,7 @@
       <div class="timer-task" id="done-headline">Well done!</div>
       <div id="done-summary" style="color:var(--muted); font-size:0.9rem; margin-bottom:16px;"></div>
       <div id="done-list" style="width:100%; max-width:420px; text-align:left; max-height:32vh; overflow-y:auto; margin-bottom:16px;"></div>
+      <div id="steps-next-section" class="hidden" style="width:100%; max-width:420px; text-align:left; margin-bottom:16px;"></div>
       <div id="skipped-section" class="hidden" style="width:100%; max-width:420px; text-align:left; margin-bottom:20px;">
         <div style="font-weight:600; margin-bottom:6px;">Did you complete these?</div>
         <div style="color:var(--muted); font-size:0.8rem; margin-bottom:8px;">The timer passed through these without them being ticked off — check any you actually finished.</div>
@@ -1536,7 +1537,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10w</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10x</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -2688,23 +2689,62 @@ setInterval(() => { const a = document.getElementById('add-modal'), e = document
 
 /* ---------- break a task into named steps: each step becomes its own task, done in order ---------- */
 let addSubs = null, editSubs = null;
+let sessionStepOk = new Set(); /* steps you said "start it now" to this session */
+function stepLocked(t){ if(!t || !t.stepOf) return false; const p = getPrereq(t); return !!(p && !p.done); } /* an earlier step is still to do */
+function stepHeld(t){ return !!(t && t.stepOf && t.afterId && !sessionStepOk.has(t.id) && sessionCompleted.some(c => c.id === t.afterId)); } /* the step before it was finished this session, so it waits for the end-of-session question */
+function stepBlocked(t){ return stepLocked(t) || stepHeld(t); }
 function expandIntoSteps(base, subs){
-  const baseName = base.name, origAfter = base.afterId, ids = [];
+  const baseName = base.name, origAfter = base.afterId, ids = [], gid = base.stepOf || base.id;
   const dependents = tasks.filter(o => o.afterId === base.id);
   let prev = null;
   subs.forEach((st, i) => {
     let t = base;
-    if(i > 0){ t = JSON.parse(JSON.stringify(base)); t.id = uid(); t.done = false; t.doneMins = 0; t.createdAt = Date.now(); t.staleSince = Date.now(); t.steps = 0; t.morning = undefined; t.afterId = prev.id; t.afterDirect = true; if(i < subs.length - 1) t.pin = null; tasks.push(t); }
+    if(i > 0){ t = JSON.parse(JSON.stringify(base)); t.id = uid(); t.done = false; t.doneMins = 0; t.createdAt = Date.now(); t.staleSince = Date.now(); t.steps = 0; t.morning = undefined; t.afterId = prev.id; t.afterDirect = false; if(i < subs.length - 1) t.pin = null; tasks.push(t); }
     else if(subs.length > 1 && base.pin === 'last') base.pin = null;
-    t.name = baseName + ': ' + st.name; t.mins = st.mins; t.splittable = false; t.autoSplit = false; t.chunkMins = null; t.doneMins = 0;
+    t.name = baseName + ': ' + st.name; t.mins = st.mins; t.splittable = false; t.autoSplit = false; t.chunkMins = null; t.doneMins = 0; t.stepOf = gid; t.stepParent = baseName; t.stepNo = i + 1;
     ids.push(t.id); prev = t;
   });
   dependents.forEach(o => { o.afterId = prev.id; });
   return ids;
 }
+function stepChain(t){ /* the steps of this task's group that are still to do, in order */
+  const rem = tasks.filter(x => x.stepOf === t.stepOf && !x.done); const out = [];
+  let cur = rem.find(x => !rem.some(y => y.id === x.afterId)); let g = 0;
+  while(cur && g++ < 60){ out.push(cur); cur = rem.find(x => x.afterId === cur.id && !out.includes(x)); }
+  return out;
+}
+function editStepsOf(taskId){
+  const t = tasks.find(x => x.id === taskId); if(!t || !t.stepOf) return;
+  const chain = stepChain(t); if(!chain.length) return;
+  if((timerState === 'running' || timerState === 'paused') && chain.includes(tasks[currentIndex])){ showToast('Finish or stop the current step first'); return; }
+  const parent = t.stepParent || t.name.split(': ')[0], pre = parent + ': ';
+  const done = tasks.filter(x => x.stepOf === t.stepOf && x.done).length;
+  openStepSplitter(parent + (done ? ' · ' + done + ' step' + (done > 1 ? 's' : '') + ' done already' : ''), chain.reduce((a, x) => a + x.mins, 0), chain.map(x => ({ id: x.id, name: x.name.startsWith(pre) ? x.name.slice(pre.length) : x.name, mins: x.mins, locked: true })), r => { if(r) applyStepEdit(chain, parent, r.steps); });
+}
+function applyStepEdit(chain, parent, steps){
+  const gid = chain[0].stepOf, firstAfter = chain[0].afterId || null, firstDirect = !!chain[0].afterDirect, tpl = chain[0];
+  const oldIds = new Set(chain.map(x => x.id)), oldLastId = chain[chain.length - 1].id;
+  const doneCount = tasks.filter(x => x.stepOf === gid && x.done).length;
+  const at = Math.min(...chain.map(x => tasks.indexOf(x)));
+  const next = []; let prev = null;
+  steps.forEach((st, i) => {
+    let t = st.id ? chain.find(x => x.id === st.id) : null;
+    if(!t){ t = JSON.parse(JSON.stringify(tpl)); t.id = uid(); t.done = false; t.doneMins = 0; t.createdAt = Date.now(); t.staleSince = Date.now(); t.pin = null; t.snoozeUntil = null; }
+    t.name = parent + ': ' + st.name; t.mins = st.mins; t.stepOf = gid; t.stepParent = parent; t.stepNo = doneCount + i + 1;
+    t.afterId = prev ? prev.id : firstAfter; t.afterDirect = prev ? false : firstDirect;
+    next.push(t); prev = t;
+  });
+  const lastId = prev.id, kept = new Set(next.map(x => x.id));
+  tasks.forEach(o => { if(!oldIds.has(o.id) && o.afterId === oldLastId) o.afterId = lastId; });
+  chain.forEach(x => { const i = tasks.indexOf(x); if(i !== -1) tasks.splice(i, 1); });
+  tasks.splice(Math.min(at, tasks.length), 0, ...next);
+  if(sessionTaskIds) sessionTaskIds = sessionTaskIds.filter(id => !oldIds.has(id) || kept.has(id));
+  if(currentIndex >= tasks.length) currentIndex = -1;
+  save(); render(); refreshTimerDisplays(); showToast('🪜 Steps updated');
+}
 function openStepSplitter(name, total, existing, cb){
   const m = document.getElementById('split-modal'), list = document.getElementById('split-list'), tot = document.getElementById('split-total');
-  let rows = existing && existing.length ? existing.map(x => ({ name: x.name, mins: x.mins, locked: !!x.locked })) : [{ name: '', mins: 0, locked: false }, { name: '', mins: 0, locked: false }, { name: '', mins: 0, locked: false }];
+  let rows = existing && existing.length ? existing.map(x => ({ id: x.id, name: x.name, mins: x.mins, locked: !!x.locked })) : [{ name: '', mins: 0, locked: false }, { name: '', mins: 0, locked: false }, { name: '', mins: 0, locked: false }];
   total = Math.max(rows.length, total || 15);
   const spread = () => { const lockedSum = rows.filter(r => r.locked).reduce((a, r) => a + r.mins, 0), free = rows.filter(r => !r.locked);
     if(!free.length){ total = Math.max(1, lockedSum); return; }
@@ -2718,14 +2758,16 @@ function openStepSplitter(name, total, existing, cb){
       const mn = document.createElement('input'); mn.type = 'number'; mn.min = 1; mn.value = r.mins; mn.style.cssText = 'width:64px; font-size:16px;'; mn.onchange = () => { r.mins = Math.max(1, parseInt(mn.value) || 1); r.locked = true; spread(); draw(); };
       const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'board-chip-btn'; lk.textContent = r.locked ? '🔒' : '🔓'; lk.title = r.locked ? 'Fixed time. Tap to let it share evenly' : 'Shares evenly. Change the minutes to fix it'; lk.onclick = () => { r.locked = !r.locked; spread(); draw(); };
       const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'board-chip-btn'; rm.textContent = '✕'; rm.onclick = () => { rows.splice(i, 1); if(rows.length < 2) rows.push({ name: '', mins: 0, locked: false }); spread(); draw(); };
-      [nm, mn, lk, rm].forEach(x => row.appendChild(x)); list.appendChild(row);
+      const ord = document.createElement('div'); ord.style.cssText = 'display:flex; flex-direction:column; gap:2px; flex:0 0 auto;';
+      [['▲', -1], ['▼', 1]].forEach(([tx, d]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = tx; b.setAttribute('aria-label', d < 0 ? 'Move step up' : 'Move step down'); const j = i + d, off = j < 0 || j >= rows.length; b.disabled = off; b.style.cssText = 'background:var(--btn); border:none; color:var(--text); width:30px; height:20px; border-radius:6px; font-size:0.65rem; padding:0; cursor:pointer; opacity:' + (off ? 0.25 : 1) + ';'; b.onclick = () => { [rows[i], rows[j]] = [rows[j], rows[i]]; draw(); }; ord.appendChild(b); });
+      [ord, nm, mn, lk, rm].forEach(x => row.appendChild(x)); list.appendChild(row);
     });
   };
   document.getElementById('split-name').textContent = name || 'This task';
   tot.onchange = () => { total = Math.max(rows.length, parseInt(tot.value) || 1); spread(); draw(); };
   document.getElementById('split-add-btn').onclick = () => { rows.push({ name: '', mins: 0, locked: false }); total = Math.max(total, rows.length); spread(); draw(); };
   document.getElementById('split-cancel-btn').onclick = () => { m.classList.add('hidden'); cb(null); };
-  document.getElementById('split-done-btn').onclick = () => { m.classList.add('hidden'); cb({ total, steps: rows.map((r, i) => ({ name: r.name.trim() || 'Step ' + (i + 1), mins: r.mins, locked: r.locked })) }); };
+  document.getElementById('split-done-btn').onclick = () => { m.classList.add('hidden'); cb({ total, steps: rows.map((r, i) => ({ id: r.id, name: r.name.trim() || 'Step ' + (i + 1), mins: r.mins, locked: r.locked })) }); };
   spread(); draw(); m.classList.remove('hidden');
 }
 function wireSubs(P, getName, getMins, setMins, get, set){
@@ -2736,7 +2778,8 @@ function wireSubs(P, getName, getMins, setMins, get, set){
   return show;
 }
 const showAddSubs = wireSubs('add', () => document.getElementById('task-input').value.trim(), () => pendingMins, v => { pendingMins = v; minsDisplay.textContent = v + ' min'; }, () => addSubs, v => { addSubs = v; });
-const showEditSubs = wireSubs('edit', () => document.getElementById('edit-name-input').value.trim(), () => editMins, v => { editMins = v; document.getElementById('edit-mins-display').textContent = v + ' min'; }, () => editSubs, v => { editSubs = v; });
+const editDoneMins = () => { const t0 = tasks.find(x => x.id === editTaskId); return t0 ? Math.max(0, Math.min(t0.doneMins || 0, editMins - 1)) : 0; }; /* time already done on this task: steps only cover what's left */
+const showEditSubs = wireSubs('edit', () => { const d = editDoneMins(), n = document.getElementById('edit-name-input').value.trim(); return d ? n + ' · ' + d + ' min already done, so steps cover the ' + (editMins - d) + ' min left' : n; }, () => Math.max(1, editMins - editDoneMins()), v => { editMins = v + editDoneMins(); document.getElementById('edit-mins-display').textContent = editMins + ' min'; }, () => editSubs, v => { editSubs = v; });
 function addTaskNow(){
   const name = taskInput.value.trim();
   if(!name) return;
@@ -2922,6 +2965,10 @@ function openEditModal(id){
   const t = tasks.find(t => t.id === id);
   if(!t) return;
   editTaskId = id;
+  { const row = document.getElementById('edit-subs-row'); let b = document.getElementById('edit-steps-link');
+    if(!b){ b = document.createElement('button'); b.type = 'button'; b.id = 'edit-steps-link'; b.className = 'settings-item'; b.style.cssText = 'width:100%;'; row.appendChild(b); }
+    const isStep = !!t.stepOf; row.querySelector('label').style.display = isStep ? 'none' : 'flex'; b.style.display = isStep ? '' : 'none';
+    if(isStep){ b.textContent = '🪜 Step ' + (t.stepNo || '') + ' · edit steps & order'; b.onclick = () => { editModal.classList.add('hidden'); editTaskId = null; editStepsOf(t.id); }; } }
   document.getElementById('edit-name-input').value = t.name;
   fillDepSelects(t);
   document.getElementById('edit-notes-input').value = t.notes || '';
@@ -3123,7 +3170,7 @@ function findNextIndexInner(from){
 }
 function isMorningNow(t){ return !!(t && t.morning && features.morningRoutine && !t.microGoal && new Date().getHours() < (features.routineUntil || 12)); }
 function findNextCore(from, withDeferred, only){
-  const ok = i => (only === undefined || i === only) && (withDeferred || !sessionDeferred.includes(tasks[i].id)) && !tasks[i].done && !sessionPartial.includes(tasks[i].id) && !sessionSkipped.some(s => s.id === tasks[i].id) && !isScheduledForFuture(tasks[i]) && (!sessionTaskIds || sessionTaskIds.includes(tasks[i].id)) && !isHeldBack(tasks[i]) && !(holdTimed && timedWaiting(tasks[i]));
+  const ok = i => (only === undefined || i === only) && (withDeferred || !sessionDeferred.includes(tasks[i].id)) && !tasks[i].done && !sessionPartial.includes(tasks[i].id) && !sessionSkipped.some(s => s.id === tasks[i].id) && !isScheduledForFuture(tasks[i]) && (!sessionTaskIds || sessionTaskIds.includes(tasks[i].id)) && !isHeldBack(tasks[i]) && !stepHeld(tasks[i]) && !(holdTimed && timedWaiting(tasks[i]));
   const free = i => i !== currentIndex && !sessionSkipped.some(s => s.id === tasks[i].id) && ok(i);
   if(sessionNextId){ const ni = tasks.findIndex(t => t.id === sessionNextId); if(ni !== -1 && free(ni)) return ni; }
   if(dayRun){ for(const id of dayRun){ const di = tasks.findIndex(t => t.id === id); if(di !== -1 && free(di) && !getPrereq(tasks[di])) return di; } }
@@ -3162,7 +3209,7 @@ function beginRun(){
     save();
   }
   if(timerState === 'idle'){
-    sessionCompleted = [];
+    sessionCompleted = []; sessionStepOk = new Set();
     sessionSkipped = []; sessionDeferred = []; lastFinishedId = null; sessionNextId = null; rotateIds = null;
     sessionPartial = [];
     lastMotivationTaskId = null; // fresh session — re-roll the message even if it's the same task as last time
@@ -3952,6 +3999,33 @@ function getCelebration(count, mins, worked){
   return { emoji: tier.emoji, headline, detail };
 }
 
+function startStepNow(id){
+  const t = tasks.find(x => x.id === id); if(!t) return;
+  sessionStepOk.add(id); if(sessionTaskIds) sessionTaskIds = [...new Set([...sessionTaskIds, id])]; sessionNextId = id; sessionPartial = sessionPartial.filter(x => x !== id);
+  if(timerState === 'done'){
+    currentIndex = findNextIndex(0);
+    if(currentIndex !== -1){ taskEndTime = Date.now() + startSecs(tasks[currentIndex]) * 1000; secondsLeft = startSecs(tasks[currentIndex]); timerState = 'running'; lastMotivationTaskId = null; unlockAudio(); requestWake(); startInterval(); }
+  }
+  persistSession(); refreshTimerDisplays();
+}
+function drawNextSteps(){
+  const box = document.getElementById('steps-next-section'); if(!box) return;
+  const items = [];
+  tasks.forEach(d => { if(!d.stepOf || !d.done || !sessionCompleted.some(c => c.id === d.id)) return;
+    const n = tasks.find(x => x.stepOf === d.stepOf && x.afterId === d.id && !x.done); if(n && !isScheduledForFuture(n) && !items.includes(n)) items.push(n); });
+  box.classList.toggle('hidden', !items.length); box.innerHTML = '';
+  items.forEach(n => {
+    const card = document.createElement('div'); card.style.cssText = 'border:1px solid var(--edit); border-radius:14px; padding:12px; margin-bottom:8px;';
+    const h = document.createElement('div'); h.style.cssText = 'font-weight:600;'; h.textContent = '🪜 Ready for step ' + (n.stepNo || '') + '?';
+    const d = document.createElement('div'); d.style.cssText = 'color:var(--muted); font-size:0.86rem; margin:2px 0 10px;'; d.textContent = n.name + ' · ' + n.mins + ' min';
+    const row = document.createElement('div'); row.style.cssText = 'display:flex; gap:8px;';
+    const mk = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.className = cls; b.style.cssText = 'flex:1; padding:11px 6px; border-radius:12px; font-size:0.9rem; font-weight:600; cursor:pointer;' + (cls ? '' : ' background:none; border:1px solid var(--btn); color:var(--text);'); b.onclick = fn; row.appendChild(b); };
+    mk('Start now', 'add-btn', () => startStepNow(n.id));
+    mk('Snooze', '', async () => { await snoozeFromReview(n.id); refreshTimerDisplays(); });
+    mk('Edit', '', () => openEditModal(n.id));
+    card.append(h, d, row); box.appendChild(card);
+  });
+}
 function refreshTimerDisplays(){
   render(); updateRotateUI();
   if(timerState === 'done'){
@@ -3976,6 +4050,7 @@ function refreshTimerDisplays(){
     `).join('');
     document.getElementById('done-eod-btn').classList.toggle('hidden', tasks.some(t => !t.done && !t.microGoal));
     document.getElementById('done-more-btn').classList.toggle('hidden', eligibleExtra().length === 0);
+    try{ drawNextSteps(); }catch(e){}
 
     const skippedSection = document.getElementById('skipped-section');
     const stillPendingSkips = sessionSkipped.filter(s => tasks.some(t => t.id === s.id));
@@ -4289,10 +4364,10 @@ function refreshBudgetFilterLabel(){
 document.getElementById('mode-info-btn').onclick = () => document.getElementById('mode-info').classList.toggle('hidden');
 function refreshBudgetP1(){
   const el = document.getElementById('budget-p1'); if(!el) return; refreshBudgetFilterLabel();
-  let l = tasks.filter(t => t.priority === 'p1' && !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t));
+  let l = tasks.filter(t => t.priority === 'p1' && !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t));
   if(budgetTagFilters.size > 0) l = l.filter(t => tagHit(t, budgetTagFilters));
   const m = l.reduce((a, t) => a + (isSplit(t) ? chunkLen(t) : remMins(t)), 0), nSplit = l.filter(isSplit).length; /* a task done in bits only runs one bit per session, so that's the time it takes now */
-  { const all = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (budgetTagFilters.size === 0 || tagHit(t, budgetTagFilters)));
+  { const all = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t) && (budgetTagFilters.size === 0 || tagHit(t, budgetTagFilters)));
     const cm = all.reduce((x, t) => x + remMins(t), 0), cEl = document.getElementById('budget-count');
     if(cEl){ cEl.textContent = budgetTagFilters.size ? all.length + ' task' + (all.length === 1 ? '' : 's') + ' · ' + cm + ' min' : ''; document.getElementById('budget-info').style.display = budgetTagFilters.size ? 'flex' : 'none'; } }
   el.classList.toggle('hidden', !l.length); { const ub0 = document.getElementById('budget-use'); if(ub0) ub0.classList.toggle('hidden', !l.length); }
@@ -4481,7 +4556,7 @@ function routineRoot(t){
 function routineDepth(t){ let d = 0, cur = t; while(cur && cur.pin !== 'first' && d < 25){ cur = cur.afterId ? tasks.find(x => x.id === cur.afterId) : null; d++; } return d; }
 function isRoutineMember(t){ return !t.microGoal && !!routineRoot(t); }
 function pickTasksForBudget(pendingOrig, budget){
-  pendingOrig = pendingOrig.filter(t => !(isSplit(t) && remMins(t) <= 0)); // never plan a 0-minute task
+  pendingOrig = pendingOrig.filter(t => !(isSplit(t) && remMins(t) <= 0) && !stepBlocked(t)); // never plan a 0-minute task, or a step whose earlier step isn't done
   const sz = t => isSplit(t) ? chunkLen(t) : t.mins;
   const claimed = new Set(); let rleft = budget;
   // the morning routine is planned before anything else, in list order, as far as the time allows
@@ -5739,7 +5814,7 @@ function qfSuggest(items, budget, ratio){
   return new Set(picked.map(x => x.id));
 }
 function qfEligible(budget){
-  let pending = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget)) && !(isSplit(t) && remMins(t) <= 0));
+  let pending = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget)) && !(isSplit(t) && remMins(t) <= 0) && !stepBlocked(t));
   if(budgetTagFilters.size > 0) pending = pending.filter(t => tagHit(t, budgetTagFilters));
   return pending.map((t, i) => ({ t, i })).sort((a, b) => (PRIORITIES.indexOf(a.t.priority) - PRIORITIES.indexOf(b.t.priority)) || (a.i - b.i)).map(x => ({ id: x.t.id, orig: Math.max(1, isSplit(x.t) ? chunkLen(x.t) : x.t.mins), pri: x.t.priority, t: x.t }));
 }
