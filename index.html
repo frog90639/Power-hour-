@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-15k one-day -->
+<!-- Power Hour · build 2026-12-15r one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -85,12 +85,15 @@
   .priority-btn.p5{background:var(--p5);}
 
   .tag-picker{display:flex; gap:6px; overflow-x:auto; padding-bottom:2px;}
-  #budget-tag-picker{flex-wrap:wrap; overflow:visible; gap:8px;}
-  #pick-modal .modal-card{min-height:72vh; min-height:72dvh; padding-top:6px;}
+  #budget-tag-picker{flex-wrap:wrap; overflow:visible; gap:6px;}
+  #pick-modal .modal-card{padding-top:6px;}
   #pick-modal .budget-row.filter-row{flex-direction:column; align-items:flex-start; gap:8px;}
-  #pick-modal #budget-presets .preset-btn, #pick-modal #budget-presets button{flex:1; padding:16px 0; font-size:1.15rem;}
-  #pick-modal #budget-input{width:96px; font-size:1.3rem; text-align:center; padding:10px;}
-  #budget-info{display:flex; flex-direction:column; gap:4px; background:var(--btn); border-radius:12px; padding:10px 12px; margin:2px 0 14px; font-size:0.86rem; color:var(--muted);}
+  #pick-modal #budget-tag-picker .tag-btn{padding:5px 9px; font-size:0.8rem;}
+  #pick-modal #budget-build-btn{white-space:nowrap;}
+  #pick-modal #budget-input{width:84px; font-size:1.15rem; text-align:center; padding:8px; margin-left:auto;}
+  #budget-info{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 2px 14px; margin:0; font-size:0.84rem; color:var(--muted);}
+  #budget-use{display:block; width:100%; background:none; border:1px solid var(--edit); color:var(--edit); border-radius:14px; padding:11px 12px; font-size:0.92rem; font-weight:600; cursor:pointer; margin-bottom:12px;}
+  #budget-use.hidden{display:none;}
   .more-options-toggle{
     width:100%; text-align:left; background:none; border:none; color:var(--edit);
     font-size:0.85rem; font-weight:600; padding:8px 0; cursor:pointer;
@@ -719,17 +722,18 @@
       <button type="button" class="tag-btn mode-opt selected" data-mode="power" style="flex:1; padding:10px 6px;"><b>⏱ Power Hour</b><div style="font-size:0.72rem; font-weight:400;">tasks that fit in full</div></button>
       <button type="button" class="tag-btn mode-opt" data-mode="quick" style="flex:1; padding:10px 6px;"><b>⚡ Quick fire</b><div style="font-size:0.72rem; font-weight:400;">more tasks, less time each</div></button>
     </div>
-    <div class="modal-row budget-row filter-row">
-      <span style="color:var(--muted); font-size:0.85rem;">Only show tasks tagged…</span>
-      <div class="tag-picker" id="budget-tag-picker"></div>
+    <div id="budget-filter-wrap" style="margin-top:2px;">
+      <button type="button" id="budget-filter-toggle" style="display:flex; width:100%; justify-content:space-between; align-items:center; background:none; border:none; color:var(--muted); padding:6px 2px 8px; font-size:0.88rem; font-weight:500; cursor:pointer; text-align:left;"><span id="budget-filter-label">Filter by tag</span><span id="budget-filter-chev" style="font-size:0.8rem;">▾</span></button>
+      <div class="hidden" id="budget-filter-body" style="padding-bottom:6px;"><div class="tag-picker" id="budget-tag-picker"></div></div>
     </div>
-    <div id="budget-info"><div id="budget-count"></div><div id="budget-p1" class="hidden" style="cursor:pointer; color:var(--edit);"></div></div>
-    <div style="color:var(--muted); font-size:0.85rem; margin:0 0 6px;">How long have you got? Tap a time (minutes) to start, or type your own.</div>
-    <div id="budget-presets" style="display:flex; gap:6px; margin-bottom:12px;"></div>
+    <div id="budget-info"><div id="budget-count"></div><div id="budget-p1" class="hidden"></div></div>
+    <div style="color:var(--muted); font-size:0.88rem; margin:0 0 8px;">How long have you got? Tap a time to start.</div>
+    <div id="budget-presets" style="display:flex; gap:6px; margin-bottom:10px;"></div>
+    <button type="button" id="budget-use" class="hidden"></button>
     <div class="modal-row budget-row">
-      <span>I have</span>
+      <span style="color:var(--muted); font-size:0.88rem;">Or type your own</span>
       <input type="number" id="budget-input" min="5" step="5" value="60">
-      <span>minutes</span>
+      <span style="color:var(--muted); font-size:0.88rem;">min</span>
     </div>
     <div class="modal-actions">
       <button id="pick-modal-close-btn">Cancel</button>
@@ -1524,7 +1528,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10k</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v10r</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -1602,11 +1606,13 @@ const defaultTagCfg = () => ({ groups: [{ id: 'kind', name: 'Kind', exclusive: t
   { id: 'nohands', name: 'No hands', icon: '🎧', group: 'kind' }, { id: 'errands', name: 'Errands', icon: '🏃', group: 'kind' }, { id: 'movearound', name: 'Move around', icon: '🚶', group: 'kind' }] });
 let tagCfg = (() => { try{ const c = JSON.parse(localStorage.getItem(TAGCFG_KEY) || 'null'); if(c && Array.isArray(c.tags) && Array.isArray(c.groups)) return c; }catch(e){} return defaultTagCfg(); })();
 const TAGS = [], TAG_LABELS = {}, TAG_ICONS = {}, FILTER_TAGS = []; /* rebuilt from tagCfg by syncTagGlobals */
+/* if you made your own 'Self care' tag it stands in for the built-in one, so there is only one chip */
+const selfcareTagId = () => { const t = tagCfg.tags.find(x => x.name.trim().toLowerCase() === 'self care'); return t ? t.id : null; };
 function syncTagGlobals(){
   TAGS.length = 0; FILTER_TAGS.length = 0; [TAG_LABELS, TAG_ICONS].forEach(o => Object.keys(o).forEach(k => delete o[k]));
   tagCfg.tags.forEach(t => { TAGS.push(t.id); TAG_LABELS[t.id] = t.name; TAG_ICONS[t.id] = t.icon || '🏷️'; });
   TAG_LABELS.selfcare = 'Self care'; TAG_ICONS.selfcare = '💗'; /* self care is a flag, so a task can be self care and No hands at once */
-  FILTER_TAGS.push(...TAGS, 'selfcare');
+  FILTER_TAGS.push(...TAGS); if(!selfcareTagId()) FILTER_TAGS.push('selfcare');
 }
 function saveTagCfg(){ try{ localStorage.setItem(TAGCFG_KEY, JSON.stringify(tagCfg)); }catch(e){} syncTagGlobals(); }
 syncTagGlobals();
@@ -1624,7 +1630,7 @@ function toggleTagId(sel, id){
   const out = grp && grp.exclusive ? sel.filter(x => { const o = tagCfg.tags.find(y => y.id === x); return !o || o.group !== grp.id; }) : sel.slice();
   out.push(id); return out;
 }
-const tagHit = (t, filters) => [...filters].some(f => f === 'selfcare' ? !!t.selfcare : hasTag(t, f));
+const tagHit = (t, filters) => [...filters].some(f => f === 'selfcare' ? !!t.selfcare : (hasTag(t, f) || (f === selfcareTagId() && !!t.selfcare)));
 
 let tasks = JSON.parse(localStorage.getItem('powerHourTasks') || '[]');
 tasks.forEach(t => { if(!t.createdAt) t.createdAt = Date.now(); if(!t.staleSince) t.staleSince = t.createdAt; }); // backfill for tasks saved before staleness tracking existed
@@ -2016,10 +2022,11 @@ function buildTagPicker(container, selected, onChange, sc){
   container.innerHTML = ''; container.style.cssText = 'display:flex; flex-direction:column; gap:10px; overflow:visible;';
   const chip = (label, on, fn, title) => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tag-btn' + (on ? ' selected' : ''); btn.textContent = label; if(title) btn.title = title; btn.onclick = fn; return btn; };
   const row = (label, hint) => { const r = document.createElement('div'); if(label){ const l = document.createElement('div'); l.style.cssText = 'font-size:0.78rem; color:var(--muted); margin-bottom:5px;'; l.textContent = label + (hint ? ' · ' + hint : ''); r.appendChild(l); } const w = document.createElement('div'); w.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px;'; r.appendChild(w); container.appendChild(r); return w; };
-  const mk = tg => chip((tg.icon || '🏷️') + ' ' + tg.name, selected.includes(tg.id), () => onChange(toggleTagId(selected, tg.id)));
+  const dupId = selfcareTagId();
+  const mk = tg => { const isSc = sc && tg.id === dupId; return chip((tg.icon || '🏷️') + ' ' + tg.name, isSc ? sc.on : selected.includes(tg.id), () => { if(isSc){ sc.toggle(); return; } onChange(toggleTagId(selected, tg.id)); }); };
   tagCfg.groups.forEach(g => { const list = tagCfg.tags.filter(t => t.group === g.id); if(!list.length) return; const w = row(g.name, g.exclusive ? 'pick one' : ''); list.forEach(t => w.appendChild(mk(t))); });
   const loose = tagCfg.tags.filter(t => !tagCfg.groups.some(g => g.id === t.group));
-  if(loose.length || sc){ const w = row(tagCfg.groups.length ? 'Other' : '', ''); loose.forEach(t => w.appendChild(mk(t))); if(sc) w.appendChild(chip('💗 Self care', sc.on, sc.toggle, 'Counts towards your daily self care')); }
+  if(loose.length || (sc && !dupId)){ const w = row(tagCfg.groups.length ? 'Other' : '', ''); loose.forEach(t => w.appendChild(mk(t))); if(sc && !dupId) w.appendChild(chip('💗 Self care', sc.on, sc.toggle, 'Counts towards your daily self care')); }
   const m = document.createElement('button'); m.type = 'button'; m.style.cssText = 'background:none; border:none; color:var(--muted); font-size:0.78rem; text-align:left; padding:0; cursor:pointer;'; m.textContent = '⚙︎ Manage tags'; m.onclick = () => openTagManager(); container.appendChild(m);
 }
 function refreshAddTagPicker(){
@@ -4252,27 +4259,36 @@ let budgetTagFilters = new Set(); // empty = no filter, show tasks with any/no t
 
 function buildMultiTagPicker(container, selectedSet, onToggle){
   container.innerHTML = '';
-  FILTER_TAGS.forEach(tag => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'tag-btn' + (selectedSet.has(tag) ? ' selected' : '');
-    btn.textContent = TAG_ICONS[tag] + ' ' + TAG_LABELS[tag];
-    btn.onclick = () => onToggle(tag);
-    container.appendChild(btn);
-  });
+  const mk = tag => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tag-btn' + (selectedSet.has(tag) ? ' selected' : ''); btn.textContent = TAG_ICONS[tag] + ' ' + TAG_LABELS[tag]; btn.onclick = () => onToggle(tag); return btn; };
+  if(container.id !== 'budget-tag-picker'){ FILTER_TAGS.forEach(tag => container.appendChild(mk(tag))); return; }
+  /* the pick screen shows your tags next to their group names, one line per group */
+  const line = name => { const d = document.createElement('div'); d.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:100%;'; if(name){ const l = document.createElement('span'); l.style.cssText = 'font-size:0.78rem; color:var(--text); opacity:.7; margin-right:2px;'; l.textContent = name; d.appendChild(l); } container.appendChild(d); return d; };
+  const placed = new Set();
+  tagCfg.groups.forEach(g => { const ids = tagCfg.tags.filter(t => t.group === g.id).map(t => t.id); if(!ids.length) return; const d = line(g.name); ids.forEach(id => { d.appendChild(mk(id)); placed.add(id); }); });
+  const rest = FILTER_TAGS.filter(id => !placed.has(id));
+  if(rest.length){ const d = line(placed.size ? 'Other' : ''); rest.forEach(id => d.appendChild(mk(id))); }
 }
+
+function refreshBudgetFilterLabel(){
+  const l = document.getElementById('budget-filter-label'); if(!l) return;
+  const on = [...budgetTagFilters].map(id => TAG_LABELS[id]).filter(Boolean);
+  l.textContent = on.length ? 'Filter: ' + on.join(', ') : 'Filter by tag';
+  l.style.color = on.length ? 'var(--edit)' : '';
+}
+function setBudgetFilterOpen(open, remember){ document.getElementById('budget-filter-body').classList.toggle('hidden', !open); document.getElementById('budget-filter-chev').textContent = open ? '▴' : '▾'; if(remember){ try{ localStorage.setItem('powerHourPickFilterOpen', open ? '1' : '0'); }catch(e){} } }
+document.getElementById('budget-filter-toggle').onclick = () => setBudgetFilterOpen(document.getElementById('budget-filter-body').classList.contains('hidden'), true);
 function refreshBudgetP1(){
-  const el = document.getElementById('budget-p1'); if(!el) return;
+  const el = document.getElementById('budget-p1'); if(!el) return; refreshBudgetFilterLabel();
   let l = tasks.filter(t => t.priority === 'p1' && !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t));
   if(budgetTagFilters.size > 0) l = l.filter(t => tagHit(t, budgetTagFilters));
   const m = l.reduce((a, t) => a + (isSplit(t) ? chunkLen(t) : remMins(t)), 0), nSplit = l.filter(isSplit).length; /* a task done in bits only runs one bit per session, so that's the time it takes now */
   { const all = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (budgetTagFilters.size === 0 || tagHit(t, budgetTagFilters)));
     const cm = all.reduce((x, t) => x + remMins(t), 0), cEl = document.getElementById('budget-count');
-    if(cEl) cEl.textContent = all.length + ' task' + (all.length === 1 ? '' : 's') + (budgetTagFilters.size ? ' match your filter' : ' available now') + ' · ' + cm + ' min in total'; }
-  el.classList.toggle('hidden', !l.length);
+    if(cEl) cEl.textContent = all.length + ' task' + (all.length === 1 ? '' : 's') + ' · ' + cm + ' min' + (budgetTagFilters.size ? ' match' : ' now'); }
+  el.classList.toggle('hidden', !l.length); { const ub0 = document.getElementById('budget-use'); if(ub0) ub0.classList.toggle('hidden', !l.length); }
   if(!l.length) return;
-  el.textContent = '🌿 ' + (l.length === 1 ? '1 P1 needs' : l.length + ' P1s need') + ' about ' + m + ' min' + (nSplit ? ' (' + nSplit + ' split task' + (nSplit > 1 ? 's' : '') + ' count one bit)' : '') + ' · tap to use';
-  el.onclick = () => { document.getElementById('budget-input').value = Math.max(1, m); };
+  const ub = document.getElementById('budget-use'); ub.classList.remove('hidden'); ub.textContent = '🌿 Start with your ' + (l.length > 1 ? l.length + ' P1s' : 'P1') + ' · ' + m + ' min' + (nSplit ? ' (split tasks count one bit)' : '');
+  ub.onclick = () => { document.getElementById('budget-input').value = Math.max(1, m); document.getElementById('budget-build-btn').click(); };
 }
 function refreshBudgetTagPicker(){
   buildMultiTagPicker(document.getElementById('budget-tag-picker'), budgetTagFilters, tag => {
@@ -4285,7 +4301,7 @@ refreshBudgetTagPicker();
 function buildBudgetPresets(){
   const box = document.getElementById('budget-presets'); box.innerHTML = '';
   const list = (features.presetList || []).filter(m => m > 0).slice(0, 6);
-  const hint = box.nextElementSibling;
+  const hint = box.previousElementSibling;
   box.style.display = features.timePresets && list.length ? 'flex' : 'none'; if(hint) hint.style.display = box.style.display;
   list.forEach(m => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tag-btn'; b.textContent = m;
@@ -4296,7 +4312,7 @@ function buildBudgetPresets(){
 }
 buildBudgetPresets();
 let pickMode = 'power'; /* which kind of session the picker builds: 'power' (existing) or 'quick' (quick fire) */
-document.querySelectorAll('.mode-opt').forEach(b => b.onclick = () => { pickMode = b.dataset.mode; document.querySelectorAll('.mode-opt').forEach(x => x.classList.toggle("selected", x === b)); document.getElementById('budget-build-btn').textContent = pickMode === 'quick' ? 'Pick quick fire tasks' : 'Pick tasks'; });
+document.querySelectorAll('.mode-opt').forEach(b => b.onclick = () => { pickMode = b.dataset.mode; document.querySelectorAll('.mode-opt').forEach(x => x.classList.toggle("selected", x === b)); document.getElementById('budget-build-btn').textContent = 'Pick tasks'; });
 document.getElementById('budget-build-btn').onclick = () => {
   const budget = parseInt(document.getElementById('budget-input').value);
   if(!budget || budget <= 0) return;
@@ -5859,6 +5875,7 @@ document.getElementById('done-eod-btn').onclick = () => { closeTimerFully(); ope
 document.getElementById('open-pick-btn').onclick = () => {
   if(!tasks.some(t => !t.done && !t.microGoal && !isScheduledForFuture(t))){ showToast('Add a task first'); document.getElementById('open-add-btn').click(); return; }
   try{ refreshBudgetP1(); }catch(e){}
+  { let o = true; try{ o = localStorage.getItem('powerHourPickFilterOpen') !== '0'; }catch(e){} setBudgetFilterOpen(o || budgetTagFilters.size > 0, false); } /* open unless you closed it last time */
   document.getElementById('pick-modal').classList.remove('hidden');
 };
 document.getElementById('pick-modal-close-btn').onclick = () => {
