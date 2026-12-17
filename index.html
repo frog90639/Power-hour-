@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-15ze one-day -->
+<!-- Power Hour · build 2026-12-17zb one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -295,6 +295,7 @@
   /* every sheet fits the screen and scrolls inside itself; the title and the action buttons stay put */
   .modal{overscroll-behavior:contain;}
   .modal-card{max-height:92vh; max-height:92dvh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-top:0; padding-bottom:0;}
+  .modal-card > h3:first-child + p{margin-top:0 !important; margin-bottom:12px;} /* a subtitle never tucks under the sticky title */
   .modal-card > h3:first-child{position:sticky; top:0; z-index:3; background:var(--card); margin:0; padding:18px 0 12px;}
   .modal-card > .modal-actions:last-child, #add-modal .modal-card > .modal-actions, #edit-modal .modal-card > .modal-actions{position:sticky; bottom:0; z-index:3; background:var(--card); margin:0; padding:12px 0 calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--hairline);}
   .modal-card > :not(h3):not(.modal-actions):last-child{margin-bottom:18px;}
@@ -424,12 +425,12 @@
   .cal-cell{
     aspect-ratio:1; border-radius:8px; border:1px solid transparent; background:none; color:var(--text);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    font-size:0.85rem; cursor:pointer; padding:0; gap:2px;
+    font-size:0.85rem; cursor:pointer; padding:0; gap:2px; position:relative;
   }
   .cal-cell.empty{cursor:default;}
   .cal-cell.cal-today{border-color:var(--accent); font-weight:700;}
   .cal-cell.cal-selected{background:var(--edit); color:#fff;}
-  .cal-dot{width:5px; height:5px; border-radius:50%; background:var(--accent2); flex-shrink:0;}
+  .cal-dot{width:5px; height:5px; border-radius:50%; background:var(--accent2); flex-shrink:0; position:absolute; bottom:18%; left:50%; margin-left:-2.5px;} /* the dot sits under the number, so every number lines up */
   .cal-selected .cal-dot{background:#fff;}
   #calendar-day-detail{margin-top:14px;}
   #calendar-day-detail .cal-day-label{font-weight:600; margin-bottom:8px;}
@@ -447,10 +448,11 @@
   #add-steps-input, #edit-steps-input{background:var(--card); color:var(--text);}
   .settings-group-label.collapsible{cursor:pointer; display:flex; justify-content:space-between; align-items:center;}
   .done-today{margin-top:22px;}
-  .done-today-head{display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:0.78rem; font-weight:700; letter-spacing:0.04em; cursor:pointer; padding:6px 0;}
-  .done-today-row{display:flex; align-items:center; gap:10px; padding:10px 12px; margin-top:6px; border-radius:10px; background:var(--card); color:var(--muted); font-size:0.9rem;}
+  .done-today-head{display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:0.88rem; font-weight:600; cursor:pointer; padding:6px 0;}
+  .done-today-row{display:flex; align-items:center; gap:10px; padding:8px 12px; margin-top:4px; border-radius:10px; background:var(--card); color:var(--muted); font-size:0.9rem;}
   .done-today-row span{flex:1; min-width:0; text-decoration:line-through; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .done-today-row button{background:none; border:1px solid var(--hairline); color:var(--text); border-radius:8px; padding:5px 10px; cursor:pointer; font-size:0.8rem;}
+  .done-today-row > span.dt-tick, .done-today-row > span.dt-when{flex:none; overflow:visible; text-decoration:none;}
+  .done-today-row button{background:none; border:none; color:var(--edit); border-radius:8px; padding:8px 4px; cursor:pointer; font-size:0.85rem; font-weight:600; flex:none;}
   .tidy-row{padding:10px 0; border-bottom:1px solid var(--hairline);}
   .tidy-row.tidy-done{opacity:0.45;}
   .tidy-name{font-weight:600; font-size:0.92rem; margin-bottom:8px;}
@@ -806,9 +808,9 @@
         <button id="search-session-btn" class="side-emoji" data-name="Find a task to do next" aria-label="Find a task to do next">🔍</button>
         <button id="quick-note-btn" class="side-emoji" data-name="Add a note" aria-label="Add a note">📝</button>
         <button id="bank-btn" class="side-emoji" data-name="Bank the time left" aria-label="Bank the time left">🏦</button>
-        <button id="add-time-btn" class="side-emoji" data-name="Add tasks" aria-label="Add tasks"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button id="reduce-time-btn" class="side-emoji" data-name="Less time" aria-label="Less time"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
-        <button id="needs-longer-btn" class="side-emoji" data-name="This needs longer" aria-label="This needs longer">⏱</button>
+        <button id="add-time-btn" class="side-emoji" data-name="+1 min for this task · hold: add to session" aria-label="Add a minute to this task; hold to add time to the session"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="reduce-time-btn" class="side-emoji" data-name="−1 min for this task · hold: shorten session" aria-label="Take a minute off this task; hold to shorten the session"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+        
         <button id="rotate-btn" class="side-emoji" data-name="Rotate between a few tasks" aria-label="Rotate between a few tasks">🔀</button>
       </div>
       <div class="timer-controls">
@@ -1282,7 +1284,7 @@
 
 <div class="modal hidden" id="full-list-modal" style="z-index:250;">
   <div class="modal-card" style="height:92vh; max-height:92vh; display:flex; flex-direction:column; padding-bottom:0;">
-    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; padding-top:16px;">
       <h3 style="margin:0;">📋 Full list</h3>
       <button id="full-list-close-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem;">✕</button>
     </div>
@@ -1345,7 +1347,7 @@
       <button id="star-set-skip-btn" style="flex:1; background:var(--btn); color:var(--text); border:none; padding:12px; border-radius:10px; cursor:pointer;">Skip</button>
       <button id="star-set-save-btn" class="add-btn" style="flex:1;">⭐ Save</button>
     </div>
-    <button id="star-set-clear-btn" style="width:100%; margin-top:8px; background:none; border:none; color:var(--muted); cursor:pointer; display:none;">Remove current star task</button>
+    <button id="star-set-clear-btn" style="width:100%; margin-top:10px; background:none; border:1px solid var(--hairline); border-radius:10px; padding:11px; color:var(--text); opacity:0.85; cursor:pointer; display:none;">Remove current star task</button>
   </div>
 </div>
 
@@ -1537,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11e</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11h</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3442,7 +3444,7 @@ function buildWrapBy(){
     grid.appendChild(b);
   }
 }
-document.getElementById('reduce-time-btn').onclick = () => { if(sessionMode === 'quick'){ qfAdjust(-1); return; } buildWrapBy(); document.getElementById('reduce-time-modal').classList.remove('hidden'); };
+function openReduceSession(){ buildWrapBy(); document.getElementById('reduce-time-modal').classList.remove('hidden'); }
 document.getElementById('reduce-time-cancel-btn').onclick = () => document.getElementById('reduce-time-modal').classList.add('hidden');
 document.querySelectorAll('.reduce-time-opt').forEach(b => b.onclick = () => {
   reduceNeed = parseInt(b.dataset.m); reducePicks = {}; reduceLabel = '';
@@ -3683,7 +3685,7 @@ async function needsLongerCurrent(){
     bankCurrentTask();
   }
 }
-document.getElementById('needs-longer-btn').onclick = needsLongerCurrent;
+
 
 /* ---------- rotate: pick a few tasks, Skip flips between just those, bank time on each, then switch it off and what's left rejoins the session ---------- */
 let rotateIds = null;
@@ -4108,8 +4110,8 @@ function refreshTimerDisplays(){
   { const tc = document.getElementById('timer-current'); tc.textContent = isSplit(t) ? `✂️ ${runMins(t)}-min bit (${t.doneMins || 0}${t.secsBanked ? ' min ' + t.secsBanked + ' s' : ''}/${t.mins} done)` : ''; tc.style.display = tc.textContent ? '' : 'none';
     if(sessionMode === 'quick'){ tc.textContent = '⚡ Quick fire' + (quickOrig[t.id] && quickOrig[t.id] !== runMins(t) ? ' · ' + quickOrig[t.id] + ' → ' + runMins(t) + ' min' : '') + (isSplit(t) ? ' · ✂️ bit' : ''); tc.style.display = ''; }
     const qa = document.getElementById('add-time-btn'), qr = document.getElementById('reduce-time-btn');
-    if(qa && qr){ qa.dataset.name = sessionMode === 'quick' ? '+1 min for this task' : 'Add tasks'; qr.dataset.name = sessionMode === 'quick' ? '−1 min for this task' : 'Less time'; } }
-  document.getElementById('timer-task').textContent = t.name; document.getElementById('timer-task').dataset.taskId = t.id;
+    if(qa && qr){ qa.dataset.name = '+1 min for this task · hold: add to session'; qr.dataset.name = '−1 min for this task · hold: shorten session'; } }
+  document.getElementById('timer-task').textContent = t.name; document.getElementById('timer-task').dataset.taskId = t.id; fitTimerTitle();
   if(lastMotivationTaskId !== t.id){
     lastMotivationTaskId = t.id;
     document.getElementById('timer-motivation').textContent = getTaskMotivation(t);
@@ -6028,7 +6030,31 @@ function addMoreTime(mins){
 document.querySelectorAll('.more-time-opt').forEach(b => b.onclick = () => addMoreTime(parseInt(b.dataset.m)));
 document.getElementById('more-time-close-btn').onclick = () => document.getElementById('more-time-modal').classList.add('hidden');
 function openMoreTime(){ document.getElementById('more-time-msg').textContent = ''; document.getElementById('more-time-modal').classList.remove('hidden'); }
-document.getElementById('add-time-btn').onclick = () => { if(sessionMode === 'quick'){ qfAdjust(1); return; } openMoreTime(); };
+/* tap + / − : a minute on or off the task you're on (same in Quick fire and Power Hour); hold: add time to / shorten the whole session */
+function phAdjustTask(delta){
+  const t = tasks[currentIndex]; if(currentIndex === -1 || !t || t.microGoal || timerState === 'done') return;
+  if(sessionMode === 'quick'){ qfAdjust(delta); return; }
+  if(delta < 0 && ((secondsLeft || 0) <= 90 || t.mins <= 1)){ showToast('Already at the minimum for this task'); return; }
+  if(t.recurring){ t.once = Object.assign({}, t.once || {}); if(!('mins' in t.once)) t.once.mins = t.mins; t.partialOn = todayStr(); } /* recurring: this time only */
+  t.mins += delta; if(t.autoSplit && t.splittable) t.chunkMins = Math.max(1, t.mins - (t.doneMins || 0));
+  if(isSplit(t)) sessionPlan[t.id] = Math.max(1, (sessionPlan[t.id] || runMins(t) - delta) + delta);
+  taskEndTime += delta * 60000; secondsLeft = Math.max(1, (secondsLeft || 0) + delta * 60);
+  save(); persistSession(); refreshTimerDisplays();
+  showToast((delta > 0 ? '＋1 min' : '−1 min') + ' for ' + t.name + ' · session ' + (delta > 0 ? 'longer' : 'shorter'));
+}
+function holdable(btn, tap, hold){
+  let timer = null, fired = false, sx = 0, sy = 0;
+  btn.onclick = null;
+  btn.addEventListener('pointerdown', e => { fired = false; sx = e.clientX; sy = e.clientY; clearTimeout(timer); timer = setTimeout(() => { fired = true; if(navigator.vibrate) try{ navigator.vibrate(15); }catch(_){} hold(); }, 500); });
+  const cancel = () => clearTimeout(timer);
+  btn.addEventListener('pointerup', cancel); btn.addEventListener('pointercancel', cancel); btn.addEventListener('pointerleave', cancel);
+  btn.addEventListener('pointermove', e => { if(Math.hypot(e.clientX - sx, e.clientY - sy) > 12) cancel(); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('click', e => { e.preventDefault(); if(fired){ fired = false; return; } tap(); });
+  btn.style.webkitTouchCallout = 'none'; btn.style.webkitUserSelect = 'none'; btn.style.userSelect = 'none';
+}
+holdable(document.getElementById('add-time-btn'), () => phAdjustTask(1), () => openMoreTime());
+holdable(document.getElementById('reduce-time-btn'), () => phAdjustTask(-1), () => openReduceSession());
 document.getElementById('done-more-btn').onclick = openMoreTime;
 document.getElementById('done-eod-btn').onclick = () => { closeTimerFully(); openReportChoice(); };
 
@@ -6262,6 +6288,19 @@ document.getElementById('esc-aging-btn').onclick = () => {
 document.getElementById('aging-close-btn').onclick = () => document.getElementById('aging-modal').classList.add('hidden');
 
 /* ---------- scheduled for later ---------- */
+/* shrink the timer's task title so even a long name fits in 3 lines */
+function fitTimerTitle(){
+  const el = document.getElementById('timer-task'); if(!el) return;
+  el.style.webkitLineClamp = '3'; el.style.fontSize = '';
+  const run = () => {
+    el.style.fontSize = ''; let px = parseFloat(getComputedStyle(el).fontSize) || 24;
+    const lh = 1.18, maxH = () => px * lh * 3 + 1;
+    let n = 0;
+    while(el.scrollHeight > maxH() && px > 15 && n++ < 40){ px -= 1; el.style.fontSize = px + 'px'; }
+  };
+  run(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(run);
+}
+window.addEventListener('resize', () => { try{ fitTimerTitle(); }catch(e){} });
 /* ---------- calendar ---------- */
 let calendarViewDate = new Date();
 let calendarSelectedDate = null;
@@ -6335,7 +6374,7 @@ function renderCalendar(){
             <span class="name">${t.name}</span>
             <span class="mins" style="flex-shrink:0;">${snoozeLabel(t)}</span>
             <button type="button" class="board-chip-btn cal-edit" data-id="${t.id}" title="Edit">✎</button>
-            <button type="button" class="board-chip-btn cal-del" data-id="${t.id}" title="Delete" style="color:var(--danger); border-color:var(--danger);">✕</button>
+            <button type="button" class="board-chip-btn cal-del" data-id="${t.id}" title="Delete" style="color:var(--muted);">✕</button>
           </div>
         `).join('')
     );
@@ -6343,7 +6382,7 @@ function renderCalendar(){
       btn.onclick = () => { document.getElementById('calendar-modal').classList.add('hidden'); openEditModal(btn.dataset.id); };
     });
     detail.querySelectorAll('.cal-del').forEach(btn => {
-      btn.onclick = () => { deleteTaskById(btn.dataset.id); renderCalendar(); };
+      btn.onclick = () => { const id = btn.dataset.id, idx = tasks.findIndex(t => t.id === id); if(idx < 0) return; const snap = JSON.parse(JSON.stringify(tasks[idx])); deleteTaskById(id); renderCalendar(); showToast('🗑 Deleted ' + snap.name, 'Undo', () => { if(!tasks.some(x => x.id === snap.id)){ tasks.splice(Math.min(idx, tasks.length), 0, snap); save(); render(); renderCalendar(); } }); };
     });
     return;
   }
@@ -6358,7 +6397,7 @@ function renderCalendar(){
           <span class="priority-badge" style="color:var(--${t.priority})">${PRIORITY_LABELS[t.priority]}</span>
           <span class="name">${t.name}</span>
           <button type="button" class="board-chip-btn cal-edit" data-id="${t.id}" title="Edit">✎</button>
-          <button type="button" class="board-chip-btn cal-del" data-id="${t.id}" title="Delete" style="color:var(--danger); border-color:var(--danger);">✕</button>
+          <button type="button" class="board-chip-btn cal-del" data-id="${t.id}" title="Delete" style="color:var(--muted);">✕</button>
         </div>
       `).join('')
   );
@@ -6375,7 +6414,7 @@ function renderCalendar(){
     btn.onclick = () => { document.getElementById('calendar-modal').classList.add('hidden'); openEditModal(btn.dataset.id); };
   });
   detail.querySelectorAll('.cal-del').forEach(btn => {
-    btn.onclick = () => { deleteTaskById(btn.dataset.id); renderCalendar(); };
+    btn.onclick = () => { const id = btn.dataset.id, idx = tasks.findIndex(t => t.id === id); if(idx < 0) return; const snap = JSON.parse(JSON.stringify(tasks[idx])); deleteTaskById(id); renderCalendar(); showToast('🗑 Deleted ' + snap.name, 'Undo', () => { if(!tasks.some(x => x.id === snap.id)){ tasks.splice(Math.min(idx, tasks.length), 0, snap); save(); render(); renderCalendar(); } }); };
   });
 }
 
@@ -7015,11 +7054,11 @@ function allCompletedItems(){
 }
 function completedRow(c){
   const row = document.createElement('div'); row.className = 'done-today-row'; row.style.cssText = 'display:flex; align-items:center; gap:8px; padding:8px 4px;';
-  const ck = document.createElement('span'); ck.textContent = '✓'; ck.style.cssText = 'color:var(--accent); font-weight:800;';
-  const nm = document.createElement('span'); nm.style.cssText = 'flex:1; text-decoration:line-through; opacity:0.75;'; nm.textContent = c.name;
-  const when = document.createElement('span'); when.style.cssText = 'color:var(--muted); font-size:0.75rem; white-space:nowrap;'; when.textContent = c.today ? 'Today' : niceDate(c.date);
-  row.append(ck, nm, when);
-  if(c.today && c.id){ const b = document.createElement('button'); b.textContent = '↩ Undo'; b.onclick = () => undoCompletedTask(c.id); row.appendChild(b); }
+  const ck = document.createElement('span'); ck.className = 'dt-tick'; ck.textContent = '✓'; ck.style.cssText = 'color:var(--accent); font-weight:800;';
+  const nm = document.createElement('span'); nm.style.cssText = 'flex:1; min-width:0; text-decoration:line-through; opacity:0.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;'; nm.textContent = c.name;
+  row.append(ck, nm);
+  if(!c.today){ const when = document.createElement('span'); when.className = 'dt-when'; when.style.cssText = 'color:var(--muted); font-size:0.75rem; white-space:nowrap;'; when.textContent = niceDate(c.date); row.appendChild(when); } /* today's rows don't repeat "Today" */
+  if(c.today && c.id){ const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => undoCompletedTask(c.id); row.appendChild(b); }
   return row;
 }
 function renderCompleted(container){
@@ -7027,7 +7066,7 @@ function renderCompleted(container){
   const all = allCompletedItems().filter(c => !q || (c.name + ' ' + (c.notes || '')).toLowerCase().includes(q)).filter(c => !listTagFilter || hasTag(c, listTagFilter));
   const wrap = document.createElement('div'); wrap.className = 'done-today'; wrap.id = 'completed-anchor';
   const todayN = all.filter(c => c.today).length;
-  wrap.innerHTML = '<div class="done-today-head"><span>✓ COMPLETED (' + (q || listTagFilter ? all.length : 'today ' + todayN) + ')</span></div>';
+  wrap.innerHTML = '<div class="done-today-head"><span>✓ Completed' + (q || listTagFilter ? ' · ' + all.length : ' today · ' + todayN) + '</span></div>';
   if(!all.length){ if(q || listTagFilter) return; const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Nothing completed yet today.'; wrap.appendChild(e); container.appendChild(wrap); return; }
   const list = q || listTagFilter ? all : all.filter(c => c.today);
   list.slice(0, 200).forEach(c => wrap.appendChild(completedRow(c)));
@@ -7038,7 +7077,7 @@ function renderDoneToday(container){
   if(done.length === 0) return;
   const wrap = document.createElement('div');
   wrap.className = 'done-today';
-  wrap.innerHTML = `<div class="done-today-head"><span>✓ DONE TODAY (${done.length})</span><span>${doneTodayOpen ? '▴' : '▾'}</span></div>`;
+  wrap.innerHTML = `<div class="done-today-head"><span>✓ Done today · ${done.length}</span><span>${doneTodayOpen ? '▴' : '▾'}</span></div>`;
   wrap.firstChild.onclick = () => { doneTodayOpen = !doneTodayOpen; renderTaskList(); };
   if(doneTodayOpen){
     done.forEach(t => {
@@ -7157,7 +7196,7 @@ const FEATURE_TOGGLES = [
 ];
 function applyFeatures(){
   const qn = document.getElementById('quick-note-btn'); if(qn) qn.style.display = features.quickNote ? '' : 'none';
-  const bb = document.getElementById('bank-btn'); if(bb) bb.style.display = features.bankTime ? '' : 'none'; const nl = document.getElementById('needs-longer-btn'); if(nl) nl.style.display = features.bankTime ? '' : 'none';
+  const bb = document.getElementById('bank-btn'); if(bb) bb.style.display = features.bankTime ? '' : 'none'; 
   ['add-question-input', 'edit-question-input'].forEach(id => { const el = document.getElementById(id); if(el && el.parentElement) el.parentElement.style.display = 'none'; });
   const lb = document.getElementById('settings-learn-btn'); if(lb) lb.style.display = features.learn ? '' : 'none';
   buildBudgetPresets();
