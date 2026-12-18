@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-18zc one-day -->
+<!-- Power Hour · build 2026-12-18zd one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11l</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11m</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3649,6 +3649,7 @@ function bankCurrentTask(){
   const spent = precise ? secs / 60 : Math.round(secs / 60);
   if(precise ? secs < 1 : spent < 1){ showToast(precise ? 'No time spent yet, so there is nothing to bank.' : 'Less than a minute spent, so there is nothing to bank yet.'); return; }
   if(spent >= remMins(t)){ completeCurrentTask(); return; }
+  const qfEarly = sessionMode === 'quick' ? Math.floor((secondsLeft || 0) / 60) : 0; /* quick fire: the unspent minutes of this slice */
   const wasSplit = isSplit(t);
   let add = 0, extra = 0;
   if(precise){ add = Math.floor(secs / 60); extra = secs - add * 60; }
@@ -3665,8 +3666,9 @@ function bankCurrentTask(){
   if(add >= 1) sessionCompleted.push({ ...t, mins: add, name: t.name + ' (banked ' + add + ' min)' });
   sessionPartial.push(t.id);
   const id = t.id, left = Math.max(0, t.mins - (t.doneMins || 0));
+  const qfNote = (sessionMode === 'quick' && qfEarly >= 1) ? qfBumpAfterEarly(qfEarly, id) : ''; /* the slice you didn't use goes back to the other tasks, like finishing early */
   save();
-  showToast('⏳ Banked ' + label.trim() + ' on ' + t.name + '. ' + (left || '<1') + ' min left for later.', 'Tomorrow', () => snoozeTask(id));
+  showToast('⏳ Banked ' + label.trim() + ' on ' + t.name + '. ' + (left || '<1') + ' min left for later.' + qfNote, 'Tomorrow', () => snoozeTask(id));
   advanceAfterCurrent();
   if(!rotateIds && sessionMode !== 'quick'){ if(t.recurring) askRestOfRecurring(id); else askRestOfPartial(id); } /* in a rotation the task simply stays in the rotation */
 }
@@ -5984,8 +5986,10 @@ function qfAdjust(delta){
   const others = sessionPendingTasks().filter(x => x.id !== t.id && !quickLocked[x.id]);
   const rank = x => PRIORITIES.indexOf(x.priority);
   let other = null;
-  if(delta > 0) other = others.filter(x => runMins(x) > Math.min(QF_MIN, quickOrig[x.id] || QF_MIN)).sort((a, b) => rank(b) - rank(a) || runMins(b) - runMins(a))[0] || null;
-  else { const c = others.slice().sort((a, b) => rank(a) - rank(b)); other = c.find(x => runMins(x) < (quickOrig[x.id] || 0)) || c[0] || null; }
+  /* a minute is taken from the lowest priorities but rotates: whoever has lost the smallest share of their usual time (nudged by priority) pays next, so nobody is hit hard; a minute handed back goes to whoever has lost the most */
+  const lostShare = x => { const o = quickOrig[x.id] || runMins(x); return Math.max(0, o - runMins(x)) / Math.max(1, o); };
+  if(delta > 0) other = others.filter(x => runMins(x) > Math.min(QF_MIN, quickOrig[x.id] || QF_MIN)).sort((a, b) => (lostShare(a) - rank(a) * 0.12) - (lostShare(b) - rank(b) * 0.12) || rank(b) - rank(a) || runMins(b) - runMins(a))[0] || null;
+  else { const c = others.filter(x => runMins(x) < (quickOrig[x.id] || 0)).sort((a, b) => lostShare(b) - lostShare(a) || rank(a) - rank(b)); other = c[0] || null; }
   quickAlloc[t.id] = Math.max(1, runMins(t) + delta); quickLocked[t.id] = true;
   secondsLeft = Math.max(1, (secondsLeft || 0) + delta * 60); if(taskEndTime) taskEndTime += delta * 60000;
   if(other){ quickAlloc[other.id] = Math.max(1, runMins(other) - delta); showToast((delta > 0 ? '＋1 min for ' : '−1 min for ') + t.name + '. ' + (delta > 0 ? 'Taken from ' : 'Given to ') + other.name + ' (now ' + runMins(other) + ' min)'); }
