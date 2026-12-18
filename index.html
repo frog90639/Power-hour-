@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-18zf one-day -->
+<!-- Power Hour · build 2026-12-18zg one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11o</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11p</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3555,6 +3555,7 @@ function pickToMoveOut(t, need){
     go.onclick = () => done(items.filter(x => picked.has(x.id)));
   });
 }
+const bankFreed = {};
 async function rejoinWithBump(t){
   if(!sessionTaskIds || !(timerState === 'running' || timerState === 'paused')) return;
   const cur = tasks[currentIndex], rank = p => PRIORITIES.indexOf(p);
@@ -3563,20 +3564,20 @@ async function rejoinWithBump(t){
     .sort((a, b) => rank(b.priority) - rank(a.priority) || runMins(b) - runMins(a));
   const take = need => { const out = []; let freed = 0; for(const x of cands){ if(freed >= need) break; out.push(x); freed += runMins(x); } return { out, freed }; };
   /* the next bit: the person's own bit size, else 5 min (an auto-split task's stored bit is just "the rest") */
-  const bitSize = t.splittable && !t.autoSplit && t.chunkMins ? t.chunkMins : 5;
-  const bit = Math.min(bitSize, whole);
-  const plan = need => { const r = take(need); return { out: r.out, short: Math.max(0, need - r.freed) }; };
-  const desc = (need, p) => (p.out.length ? 'moves out ' + p.out.map(x => x.name).join(', ') : 'nothing moved out') + (p.short > 0 ? '; session ' + p.short + ' min longer' : '');
+  /* a "just N min" bit is only offered for a task the person cut into bits themselves, not one that banking split automatically */
+  const ownBit = t.splittable && !t.autoSplit && t.chunkMins && t.chunkMins < whole ? t.chunkMins : 0;
+  const bit = ownBit ? Math.min(ownBit, whole) : whole;
+  const free = bankFreed[t.id] || 0; /* time already in the session from the slot you banked out of */
+  const plan = need => { const r = take(Math.max(0, need - free)); return { out: r.out, short: Math.max(0, Math.max(0, need - free) - r.freed) }; };
   const pAll = plan(whole), pBit = plan(bit);
-  const opts = [['all', 'All ' + whole + ' min||' + desc(whole, pAll)]];
-  if(bit < whole && isSplit(t)) opts.push(['bit', 'Next ' + bit + ' min only||' + desc(bit, pBit) + '; the rest later']);
-  opts.push(['pick', 'Choose||pick which tasks to move out'], ['later', 'Save for later||leave the rest out of this session']);
-  const ci = await askChoice(whole + ' min of “' + t.name + '” still to do', 'How much should come back into this session?', opts.map(o => o[1]), opts.length - 1);
+  const opts = [['all', 'Carry on · ' + whole + ' min']];
+  if(ownBit && bit < whole) opts.push(['bit', 'Just ' + bit + ' min']);
+  opts.push(['later', 'Later']);
+  const ci = await askChoice(t.name + ': ' + whole + ' min left', '', opts.map(o => o[1]), opts.length - 1);
   const c = ci < 0 ? 'cancel' : opts[ci][0];
   if(c === 'cancel' || c === 'later') return;
   let out = pAll.out, short = pAll.short, addMins = whole;
   if(c === 'bit'){ out = pBit.out; short = pBit.short; addMins = bit; }
-  else if(c === 'pick'){ const picked = await pickToMoveOut(t, whole); if(!picked) return; out = picked; short = Math.max(0, whole - picked.reduce((n, x) => n + runMins(x), 0)); }
   const snap = { ids: sessionTaskIds.slice(), part: sessionPartial.slice(), plan: Object.assign({}, sessionPlan), next: sessionNextId };
   sessionPartial = sessionPartial.filter(x => x !== t.id);
   if(!sessionTaskIds.includes(t.id)) sessionTaskIds.push(t.id);
@@ -3585,7 +3586,7 @@ async function rejoinWithBump(t){
   sessionNextId = t.id;
   persistSession(); refreshTimerDisplays();
   const names = out.map(x => x.name);
-  showToast('“' + t.name + '” is back in' + (names.length ? ', bumped: ' + names.join(', ') : '') + (short > 0 ? '. Session is now ' + short + ' min longer' : ''), 'Undo', () => {
+  showToast('“' + t.name + '” is back in' + (names.length ? '. Bumped: ' + names.join(', ') : '') + (short > 0 ? '. Session is ' + short + ' min longer' : ''), 'Undo', () => {
     sessionTaskIds = snap.ids; sessionPartial = snap.part; sessionPlan = snap.plan; sessionNextId = snap.next;
     persistSession(); refreshTimerDisplays();
   });
@@ -3651,6 +3652,7 @@ function bankCurrentTask(){
   if(precise ? secs < 1 : spent < 1){ showToast(precise ? 'No time spent yet, so there is nothing to bank.' : 'Less than a minute spent, so there is nothing to bank yet.'); return; }
   if(spent >= remMins(t)){ completeCurrentTask(); return; }
   const qfEarly = sessionMode === 'quick' ? Math.floor((secondsLeft || 0) / 60) : 0; /* quick fire: the unspent minutes of this slice */
+  if(sessionMode !== 'quick') bankFreed[t.id] = Math.floor((secondsLeft || 0) / 60); /* the unspent part of this slot stays free for the rest of it */
   const wasSplit = isSplit(t);
   let add = 0, extra = 0;
   if(precise){ add = Math.floor(secs / 60); extra = secs - add * 60; }
