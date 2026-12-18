@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-18zg one-day -->
+<!-- Power Hour · build 2026-12-18zh one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11p</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11q</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -4917,8 +4917,7 @@ async function snoozeFromReview(id){
   }
   if(wasCurrent) advanceAfterCurrent(); else if(live){ persistSession(); refreshTimerDisplays(); }
   refreshReviewList(id, true);
-  showToast('📆 Snoozed ' + ['until ' + lab(h1), 'until ' + lab(h5), 'to tomorrow', custom ? (custom.unit === 'h' ? 'until ' + lab(now + custom.n * 3600000) : 'for ' + custom.n + (custom.n === 1 ? ' day' : ' days')) : ''][i] + ': ' + t.name + '.' + backfillNote() + (liveAdded.length ? ' ➕ Added to your session: ' + liveAdded.map(x => x.name + ' (' + runMins(x) + ' min)').join(', ') : ''), 'Undo', () => { Object.assign(t, prev); if(liveSnap){ sessionTaskIds = liveSnap.ids; sessionPlan = liveSnap.plan; } save(); render(); if(live){ persistSession(); refreshTimerDisplays(); }
-    if(planOpen() && !reviewPending.some(x => x.id === t.id)) reviewPending.push(t); refreshReviewList(); });
+  backfillNote(); /* snoozing is silent: no toast */
 }
 function qfOpen(){ return !document.getElementById('qf-modal').classList.contains('hidden'); }
 function planOpen(){ return !document.getElementById('review-modal').classList.contains('hidden') || qfOpen(); }
@@ -6795,7 +6794,7 @@ function snoozeTask(id){
   t.scheduledDate = newDate; t.scheduleArrived = false;
   if((timerState === 'running' || timerState === 'paused') && currentTaskId() === id){ advanceAfterCurrent(); }
   save(); render();
-  showToast(`📆 Snoozed to tomorrow: ${t.name}`, 'Undo', () => { t.scheduledDate = null; save(); render(); });
+  /* snoozing is silent: the task just quietly leaves the list */
 }
 function bumpPriority(id, dir){ // dir: -1 = toward P1 (up), +1 = toward P5 (down)
   const t = tasks.find(x => x.id === id);
