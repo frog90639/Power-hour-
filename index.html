@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-17zb one-day -->
+<!-- Power Hour · build 2026-12-18zc one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,10 +1539,11 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11h</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11l</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
+        <button id="dp-shuffle-btn" class="icon-btn" aria-label="Reshuffle my day" title="Reshuffle my day" style="font-size:1.1rem; margin-left:6px;">🔀</button>
         <button id="dp-fold-btn" class="icon-btn" aria-label="Show or hide options" style="font-size:1.1rem; margin-left:6px;">▴</button>
         <button id="dp-x-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem;">✕</button>
       </div>
@@ -2688,6 +2689,16 @@ function refreshOptSummaries(){
   });
 }
 buildOptSections(document.getElementById('add-more-options')); buildOptSections(document.getElementById('edit-more-options'));
+/* every time Add task / Edit task opens, "More options" and all its sections start minimised */
+function collapseOptions(kind){
+  const panel = document.getElementById(kind + '-more-options'); if(!panel) return;
+  panel.classList.add('hidden');
+  panel.querySelectorAll('.opt-sec').forEach(sec => { sec.classList.remove('open'); const b = sec.querySelector('.opt-sec-b'); if(b) b.classList.add('hidden'); });
+  if(kind === 'add') document.getElementById('add-more-toggle').textContent = 'More options ▾';
+}
+{ const am = document.getElementById('add-modal'), em = document.getElementById('edit-modal');
+  new MutationObserver(() => { if(am.classList.contains('modal-open') && !am._wasOpen) collapseOptions('add'); am._wasOpen = am.classList.contains('modal-open'); }).observe(am, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { const o = !em.classList.contains('hidden'); if(o && !em._wasOpen) collapseOptions('edit'); em._wasOpen = o; }).observe(em, { attributes: true, attributeFilter: ['class'] }); }
 setInterval(() => { const a = document.getElementById('add-modal'), e = document.getElementById('edit-modal'); if((a && a.classList.contains('modal-open')) || (e && !e.classList.contains('hidden'))) refreshOptSummaries(); }, 400);
 
 /* ---------- break a task into named steps: each step becomes its own task, done in order ---------- */
@@ -5667,32 +5678,39 @@ const dpIsAdhoc = (b, pl) => !!(b.fill || (pl.chosen && !pl.chosen.includes(b.ta
 const dpPrioRank = b => { const t = tasks.find(x => x.id === b.taskId); return t ? PRIORITIES.indexOf(t.priority) : 9; };
 const dpVictimSort = (a, b) => dpPrioRank(b) - dpPrioRank(a) || b.start - a.start;
 /* something changed: move only what has to move, and only DOWN the day. If the day runs out of room, filler tasks (lowest priority first) come off the plan before anything you scheduled is touched. */
-function dpReflow(day, changed, snapOverride){
+function dpReflow(day, changed, snapOverride, opts){
+  opts = opts || {};
   const pl = dpPlan(day); if(!pl.blocks.some(b => b.type === 'task')) return false;
   const sn = snapOverride || dpSnap(), now = day === todayStr() ? dpNowM() : 0;
-  const movable = pl.blocks.filter(b => b.type === 'task' && !b.finished && (changed.has(b.taskId) || (!b.accepted && (b.auto || dpCheck(b, day).length))));
+  const movable = pl.blocks.filter(b => b.type === 'task' && !b.finished && (changed.has(b.taskId) || (opts.all ? (!b.accepted && b.start >= now) : (!b.accepted && (b.auto || dpCheck(b, day).length)))));
   if(!movable.length) return false;
   const orig = new Map(movable.map(b => [b, b.start])), mv = new Set(movable);
   pl.blocks = pl.blocks.filter(b => !mv.has(b));
   const tmp = {}; Object.keys(dayPlans).forEach(k => { tmp[k] = dayPlans[k].blocks; }); tmp[day] = pl.blocks;
   const rm = b => { const i = pl.blocks.indexOf(b); if(i > -1) pl.blocks.splice(i, 1); };
-  const queue = movable.sort((a, b) => (dpIsAdhoc(a, pl) - dpIsAdhoc(b, pl)) || orig.get(a) - orig.get(b)), skipped = new Set(), seen = new Set();
+  /* dynamic refit: everything the planner placed is re-packed from the earliest valid time, not just pushed down. Your own picks go first, tightest rules (morning-only, by-a-time) before the rest, then rule order; "last" tasks at the end. */
+  const taskOf = b => tasks.find(x => x.id === b.taskId);
+  const tight = b => { const t = taskOf(b); return t && (t.timeConstraint && t.timeConstraint !== 'anytime') ? 0 : 1; };
+  const rankOf = new Map(); dpOrder((opts.shuffle ? movable.slice().sort(() => Math.random() - 0.5) : movable).map(taskOf).filter(Boolean), day).forEach((t, i) => rankOf.set(t.id, i));
+  const queue = movable.sort((a, b) => (dpIsAdhoc(a, pl) - dpIsAdhoc(b, pl)) || ((taskOf(a) && taskOf(a).pin === 'last') - (taskOf(b) && taskOf(b).pin === 'last')) || (tight(a) - tight(b)) || ((rankOf.get(a.taskId) ?? 99) - (rankOf.get(b.taskId) ?? 99)) || orig.get(a) - orig.get(b)), skipped = new Set(), seen = new Set(), deferred = new Set();
+  const floor = now;
   const victims = () => [...pl.blocks.filter(b => b.type === 'task' && dpIsAdhoc(b, pl) && !b.finished && !b.accepted && b.start >= now), ...queue.filter(x => dpIsAdhoc(x, pl) && !skipped.has(x) && !seen.has(x))].sort(dpVictimSort);
-  let shifted = 0, out = 0, dropped = 0;
-  queue.forEach(b => {
-    if(skipped.has(b)) return; seen.add(b);
-    const t = tasks.find(x => x.id === b.taskId); if(!t || (t.done && !t.recurring)) return;
-    const mins = dpTaskMins(t); let r = dpSlotFor(t, day, tmp, { minStart: orig.get(b), mins });
-    while(r.start == null){ let v = victims().find(x => x !== b); if(v && dpIsAdhoc(b, pl) && dpPrioRank(v) <= dpPrioRank(b)) v = null; if(!v) break; if(queue.includes(v)) skipped.add(v); else rm(v); dropped++; r = dpSlotFor(t, day, tmp, { minStart: orig.get(b), mins }); }
-    if(r.start != null){ if(r.start !== orig.get(b)) shifted++; b.start = r.start; if(b.auto || changed.has(t.id)) b.mins = mins; pl.blocks.push(b); return; }
+  let shifted = 0, earlier = 0, out = 0, dropped = 0;
+  for(let qi = 0; qi < queue.length; qi++){ const b = queue[qi];
+    if(skipped.has(b)) continue; seen.add(b);
+    const t = tasks.find(x => x.id === b.taskId); if(!t || (t.done && !t.recurring)) continue;
+    const mins = dpTaskMins(t); let r = dpSlotFor(t, day, tmp, { minStart: floor, mins });
+    if(r.start == null && /waiting for/.test(r.why || '') && !deferred.has(b)){ deferred.add(b); queue.push(b); continue; } /* its prerequisite isn't placed yet: try again after the others */
+    while(r.start == null){ let v = victims().find(x => x !== b); if(v && dpIsAdhoc(b, pl) && dpPrioRank(v) <= dpPrioRank(b)) v = null; if(!v) break; if(queue.includes(v)) skipped.add(v); else rm(v); dropped++; r = dpSlotFor(t, day, tmp, { minStart: floor, mins }); }
+    if(r.start != null){ if(r.start !== orig.get(b)){ shifted++; if(r.start < orig.get(b)) earlier++; } b.start = r.start; if(b.auto || changed.has(t.id)) b.mins = mins; pl.blocks.push(b); continue; }
     if(dpIsAdhoc(b, pl)) dropped++; else out++;
-  });
+  }
   dpSave(); dpRender();
   const bits = [];
-  if(shifted) bits.push(shifted + ' shifted down');
+  if(shifted) bits.push(shifted + ' moved' + (earlier ? ' (' + earlier + ' earlier)' : ''));
   if(dropped) bits.push(dropped + ' extra task' + (dropped > 1 ? 's' : '') + ' taken off the plan (still on your list)');
   if(out) bits.push(out + ' of your picks no longer fit today and came off the plan (still on your list)');
-  dpUndo('Rearranged: ' + (bits.join(', ') || 'nothing needed to move') + '.', sn);
+  dpUndo((opts.shuffle ? 'Reshuffled: ' : 'Rearranged: ') + (bits.join(', ') || 'nothing needed to move') + '.', sn);
   return true;
 }
 let dpWizEl = null, dpWizRefresh = null;
@@ -5849,6 +5867,7 @@ document.getElementById('dp-gap').onchange = e => dpApplyGap(+e.target.value, dp
 document.getElementById('dp-from').onchange = e => { const v = s2m(e.target.value); if(v != null && v < dpHours.end - 60){ dpHours.start = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.start); };
 document.getElementById('dp-to').onchange = e => { const v = s2m(e.target.value); if(v != null && v > dpHours.start + 60){ dpHours.end = v; dpSaveHours(); dpRender(); } else e.target.value = m2s(dpHours.end); };
 document.getElementById('dp-fill-btn').onclick = () => dpFillSheet();
+document.getElementById('dp-shuffle-btn').onclick = () => { if(!dpReflow(dpDate, new Set(), null, { all: true, shuffle: true })) showToast('Nothing to reshuffle yet. Place some tasks first.'); };
 document.getElementById('dp-busy-btn').onclick = () => { const nowM = dpNowM(); dpBusySheet(dpDate === todayStr() ? Math.min(dpHours.end - 30, Math.max(dpHours.start, Math.ceil(nowM / 30) * 30)) : Math.min(dpHours.end - 30, dpHours.start + 120)); };
 document.getElementById('dp-clear-btn').onclick = async () => { const p = dpPlan(dpDate); if(!p.blocks.length) return; if(await appConfirm({ title: 'Clear this day’s plan?', text: 'Your tasks stay on your list. Only the timings are removed.', okLabel: 'Clear plan' })){ const sn = dpSnap(); p.blocks = []; dpSave(); dpRender(); dpUndo('Cleared this day’s plan.', sn); } };
 setInterval(dpUpdateNext, 60000); setTimeout(dpUpdateNext, 800);
@@ -6407,7 +6426,7 @@ function renderCalendar(){
       document.getElementById('calendar-modal').classList.add('hidden');
       document.getElementById('open-add-btn').click();
       document.getElementById('add-date-input').value = _selDate;
-      if(document.getElementById('add-more-options').classList.contains('hidden')) document.getElementById('add-more-toggle').click();
+      setTimeout(() => { if(document.getElementById('add-more-options').classList.contains('hidden')) document.getElementById('add-more-toggle').click(); const w = [...document.querySelectorAll('#add-more-options .opt-sec')].find(x => /When/.test(x.textContent)); if(w && w.querySelector('.opt-sec-b').classList.contains('hidden')) w.querySelector('.opt-sec-h').click(); }, 50); /* after the modal's own reset */
     };
     detail.appendChild(ab); }
   detail.querySelectorAll('.cal-edit').forEach(btn => {
