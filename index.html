@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-18zd one-day -->
+<!-- Power Hour · build 2026-12-18zf one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11m</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11o</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -2238,6 +2238,7 @@ function updateHome(){
   const mins = pend.reduce((a, t) => a + (isSplit(t) ? remMins(t) : t.mins || 0), 0);
   const dur = mins >= 60 ? Math.floor(mins / 60) + 'h' + (mins % 60 ? ' ' + (mins % 60) + 'm' : '') : mins + 'm';
   const doneToday = getAllCompleted().filter(t => !t.partial).length;
+  const bankedToday = (chunkToday || []).reduce((n, c) => n + (c.mins || 0), 0);
   const urgent = pend.filter(t => t.mustDo || (t.timeConstraint && (isPastTimeConstraint(t) || isUrgentSlot(t)))).length;
   const starToday = features.intentions && star && star.day === todayStr() && !starDoneOn(todayStr());
   stats.innerHTML = '' +
@@ -2247,7 +2248,7 @@ function updateHome(){
   const sn = document.getElementById('home-star-name'); if(sn){ sn.textContent = star.name; document.getElementById('home-star-card').onclick = () => showStarCard(); }
   const btns = [
     ['📋', 'Full list', 'full', ''],
-    ['✅', 'Done today', 'completed', doneToday ? doneToday + ' 🎉' : ''],
+    ['✅', 'Done today', 'completed', (doneToday ? doneToday + ' 🎉' : '') + (bankedToday ? (doneToday ? ' · ' : '') + '⏳ ' + bankedToday + ' min' : '')],
     ...(features.habits ? [['🔥', 'Habits', 'streaks', 'Lv ' + levelAt(game.xp)]] : []),
     ...(features.intentions ? [['⭐', 'Star task', 'star', star && star.day === todayStr() ? star.name.slice(0, 22) : (star ? 'Set for tomorrow ✓' : '')]] : []),
     ['🗓️', 'Calendar', 'settings-calendar-btn', ''],
@@ -6059,11 +6060,19 @@ function phAdjustTask(delta){
   if(sessionMode === 'quick'){ qfAdjust(delta); return; }
   if(delta < 0 && ((secondsLeft || 0) <= 90 || t.mins <= 1)){ showToast('Already at the minimum for this task'); return; }
   if(t.recurring){ t.once = Object.assign({}, t.once || {}); if(!('mins' in t.once)) t.once.mins = t.mins; t.partialOn = todayStr(); } /* recurring: this time only */
-  t.mins += delta; if(t.autoSplit && t.splittable) t.chunkMins = Math.max(1, t.mins - (t.doneMins || 0));
-  if(isSplit(t)) sessionPlan[t.id] = Math.max(1, (sessionPlan[t.id] || runMins(t) - delta) + delta);
+  let note = '';
+  if(isSplit(t)){
+    /* a bit of a bigger task: extra minutes come out of the whole task (what's left of it), so the total only grows once you go past all of it */
+    const cur = runMins(t), rem = Math.max(1, remMins(t));
+    if(delta > 0 && cur >= rem) t.mins += delta;
+    sessionPlan[t.id] = Math.max(1, cur + delta);
+    note = ' · ' + Math.max(0, remMins(t) - sessionPlan[t.id]) + ' min of the task left after this';
+  } else {
+    t.mins += delta; if(t.autoSplit && t.splittable) t.chunkMins = Math.max(1, t.mins - (t.doneMins || 0));
+  }
   taskEndTime += delta * 60000; secondsLeft = Math.max(1, (secondsLeft || 0) + delta * 60);
   save(); persistSession(); refreshTimerDisplays();
-  showToast((delta > 0 ? '＋1 min' : '−1 min') + ' for ' + t.name + ' · session ' + (delta > 0 ? 'longer' : 'shorter'));
+  showToast((delta > 0 ? '＋1 min' : '−1 min') + ' for ' + t.name + note);
 }
 function holdable(btn, tap, hold){
   let timer = null, fired = false, sx = 0, sy = 0;
@@ -7072,13 +7081,16 @@ let doneTodayOpen = false;
 function allCompletedItems(){
   const seen = new Set(), out = [];
   [...tasks.filter(t => t.done && !t.microGoal), ...deletedCompleted].forEach(t => { if(seen.has(t.id)) return; seen.add(t.id); out.push({ id: t.id, name: t.name, mins: t.mins, priority: t.priority, tag: t.tag, notes: t.notes, date: todayStr(), today: true }); });
+  /* time banked on tasks that aren't finished yet counts as done today too */
+  (chunkToday || []).forEach(c => out.push({ id: null, name: '⏳ ' + c.name.replace(/ \(\+(\d+) min\)$/, ' · $1 min banked'), mins: c.mins, priority: c.priority, tag: c.tag, date: todayStr(), today: true, partial: true }));
+  tasks.forEach(t => { if(!t.done && (t.secsBanked || 0) >= 1 && t.partialOn === todayStr()) out.push({ id: null, name: '⏳ ' + t.name + ' · ' + t.secsBanked + ' s banked', mins: 0, priority: t.priority, tag: t.tag, date: todayStr(), today: true, partial: true }); });
   for(let i = dayLog.length - 1; i >= 0; i--) (dayLog[i].tasks || []).forEach(t => out.push({ id: null, name: t.name, mins: t.mins, priority: t.priority, tag: t.tag, notes: t.notes, date: dayLog[i].date, today: false }));
   return out;
 }
 function completedRow(c){
   const row = document.createElement('div'); row.className = 'done-today-row'; row.style.cssText = 'display:flex; align-items:center; gap:8px; padding:8px 4px;';
   const ck = document.createElement('span'); ck.className = 'dt-tick'; ck.textContent = '✓'; ck.style.cssText = 'color:var(--accent); font-weight:800;';
-  const nm = document.createElement('span'); nm.style.cssText = 'flex:1; min-width:0; text-decoration:line-through; opacity:0.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;'; nm.textContent = c.name;
+  const nm = document.createElement('span'); nm.style.cssText = 'flex:1; min-width:0; text-decoration:' + (c.partial ? 'none' : 'line-through') + '; opacity:0.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;'; nm.textContent = c.name;
   row.append(ck, nm);
   if(!c.today){ const when = document.createElement('span'); when.className = 'dt-when'; when.style.cssText = 'color:var(--muted); font-size:0.75rem; white-space:nowrap;'; when.textContent = niceDate(c.date); row.appendChild(when); } /* today's rows don't repeat "Today" */
   if(c.today && c.id){ const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => undoCompletedTask(c.id); row.appendChild(b); }
