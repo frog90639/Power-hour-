@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-18zh one-day -->
+<!-- Power Hour · build 2026-12-19za one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11q</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11r</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3170,7 +3170,7 @@ function timedWaiting(t){ return sessionTimedIds.includes(t.id) && isBeforeEarli
 function findNextIndex(from){
   holdTimed = true;
   let r = findNextIndexInner(from);
-  if(r === -1){ holdTimed = false; r = findNextIndexInner(from); holdTimed = true; } // nothing else left: don't sit idle waiting for the clock
+  /* a task with a "not before" time never runs early, even when nothing else is left */
   return r;
 }
 function findNextIndexInner(from){
@@ -3185,7 +3185,7 @@ function findNextIndexInner(from){
 }
 function isMorningNow(t){ return !!(t && t.morning && features.morningRoutine && !t.microGoal && new Date().getHours() < (features.routineUntil || 12)); }
 function findNextCore(from, withDeferred, only){
-  const ok = i => (only === undefined || i === only) && (withDeferred || !sessionDeferred.includes(tasks[i].id)) && !tasks[i].done && !sessionPartial.includes(tasks[i].id) && !sessionSkipped.some(s => s.id === tasks[i].id) && !isScheduledForFuture(tasks[i]) && (!sessionTaskIds || sessionTaskIds.includes(tasks[i].id)) && !isHeldBack(tasks[i]) && !stepHeld(tasks[i]) && !(holdTimed && timedWaiting(tasks[i]));
+  const ok = i => (only === undefined || i === only) && (withDeferred || !sessionDeferred.includes(tasks[i].id)) && !tasks[i].done && !stepBlocked(tasks[i]) && !sessionPartial.includes(tasks[i].id) && !sessionSkipped.some(s => s.id === tasks[i].id) && !isScheduledForFuture(tasks[i]) && (!sessionTaskIds || sessionTaskIds.includes(tasks[i].id)) && !isHeldBack(tasks[i]) && !stepHeld(tasks[i]) && !(holdTimed && timedWaiting(tasks[i]));
   const free = i => i !== currentIndex && !sessionSkipped.some(s => s.id === tasks[i].id) && ok(i);
   if(sessionNextId){ const ni = tasks.findIndex(t => t.id === sessionNextId); if(ni !== -1 && free(ni)) return ni; }
   if(dayRun){ for(const id of dayRun){ const di = tasks.findIndex(t => t.id === id); if(di !== -1 && free(di) && !getPrereq(tasks[di])) return di; } }
@@ -4458,7 +4458,7 @@ function openReviewModal(budget){
   if(!keepPickSeed) reviewManual.clear();
   if(!keepPickSeed) pickSeed = String(Math.random()); // a fresh shuffle for every new plan; edits made inside the plan keep it steady
   keepPickSeed = false;
-  let pending = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget))); // current order reflects whichever quick sort is active
+  let pending = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget))); // current order reflects whichever quick sort is active
   if(budgetTagFilters.size > 0) pending = pending.filter(t => tagHit(t, budgetTagFilters));
   const selected = pickTasksForBudget(pending, budget);
   reviewManual.forEach((v, id) => { if(pending.some(x => x.id === id)){ if(v) selected.add(id); else selected.delete(id); } });
@@ -4939,7 +4939,7 @@ function refreshReviewList(dropId, backfill){
     reviewManual.forEach((v, id) => { if(reviewPending.some(x => x.id === id)){ if(v) sel.add(id); else sel.delete(id); } });
   }
   if(backfill && wasTicked){ /* a ticked task left the plan: bring in the next best tasks to fill the time it freed up */
-    let all = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, reviewBudget)));
+    let all = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t) && (!isBeforeEarliestTime(t) || startsWithin(t, reviewBudget)));
     if(budgetTagFilters.size > 0) all = all.filter(t => tagHit(t, budgetTagFilters));
     const used = [...sel].reduce((m, id) => { const t = tasks.find(x => x.id === id); return m + (t ? planMins(t) : 0); }, 0);
     const left = reviewBudget - used;
@@ -6034,7 +6034,7 @@ function resetRecurringTask(t, fromDate){
 
 document.getElementById('done-close-btn').onclick = closeTimerFully;
 function eligibleExtra(){
-  let p = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t) && !(sessionTaskIds || []).includes(t.id) && !sessionSkipped.some(k => k.id === t.id));
+  let p = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t) && !stepBlocked(t) && !(sessionTaskIds || []).includes(t.id) && !sessionSkipped.some(k => k.id === t.id));
   p = p.concat(tasks.filter(t => !t.done && sessionPartial.includes(t.id)));
   if(sessionTagFilters.length > 0) p = p.filter(t => tagHit(t, sessionTagFilters));
   return p;
