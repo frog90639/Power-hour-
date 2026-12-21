@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-20za one-day -->
+<!-- Power Hour · build 2026-12-21za one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11s</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11t</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3663,6 +3663,7 @@ function bankCurrentTask(){
     if(!wasSplit || t.autoSplit) t.chunkMins = Math.max(1, t.mins - (t.doneMins || 0));
   }
   delete sessionPlan[t.id]; /* the old plan for this run is spent */
+  if(sessionMode === 'quick' && add >= 1 && quickAlloc[t.id]) quickAlloc[t.id] = Math.max(1, quickAlloc[t.id] - add); /* quick fire: what you banked comes off this task's slice, so it returns with the time that's left */
   t.secsBanked = precise ? extra : 0; t.partialOn = todayStr(); t.staleSince = Date.now(); t.passedOver = 0;
   const label = precise ? (add ? add + ' min ' : '') + (extra ? extra + ' s' : '') : add + ' min';
   sessionMinsSinceBreak += secs / 60;
