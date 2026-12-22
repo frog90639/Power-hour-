@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-21za one-day -->
+<!-- Power Hour · build 2026-12-22zb one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11t</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11v</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3214,6 +3214,10 @@ function sessionPosition(){
 }
 
 function beginRun(){
+  try{ beginRunInner(); }
+  catch(e){ console.error(e); timerState = 'idle'; currentIndex = -1; sessionTaskIds = null; try{ showToast('Couldn’t start: ' + (e && e.message ? e.message : e)); }catch(_){} }
+}
+function beginRunInner(){
   if(tasks.length === 0) return;
   unlockAudio(); requestWake();
   if(timerState === 'idle' && sessionTaskIds){
@@ -3229,7 +3233,14 @@ function beginRun(){
     sessionPartial = [];
     lastMotivationTaskId = null; // fresh session — re-roll the message even if it's the same task as last time
     currentIndex = findNextIndex(0);
-    if(currentIndex === -1){ timerState = 'done'; }
+    if(currentIndex === -1){
+      /* nothing in this session can start right now (not-before times, or steps waiting on an earlier step): stay put and say why, rather than flashing to the end screen */
+      const w = (sessionTaskIds || []).map(id => tasks.find(x => x.id === id)).filter(Boolean);
+      const timed = w.find(t => !t.done && isBeforeEarliestTime(t)), stp = w.find(t => !t.done && stepBlocked(t));
+      sessionTaskIds = null; dayRun = null; sessionTimedIds = []; timerState = 'idle'; currentIndex = -1; persistSession();
+      showToast(timed ? '“' + timed.name + '” can’t start until ' + timed.notBeforeTime + '. Pick something that can start now.' : stp ? '“' + stp.name + '” is waiting on the step before it. Pick something else.' : 'Nothing in that pick can start right now. Try again.');
+      return;
+    }
     else {
       taskEndTime = Date.now() + startSecs(tasks[currentIndex]) * 1000;
       secondsLeft = startSecs(tasks[currentIndex]);
