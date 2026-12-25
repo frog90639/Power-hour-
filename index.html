@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-22zb one-day -->
+<!-- Power Hour · build 2026-12-25zd one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1539,7 +1539,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11v</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11z</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3486,24 +3486,26 @@ function resumeSessionIfDone(){
   unlockAudio(); requestWake(); startInterval(); persistSession(); refreshTimerDisplays();
   document.getElementById('timer-done-view').classList.add('hidden'); document.getElementById('timer-active-view').classList.remove('hidden');
 }
-async function askRestOfRecurring(id){
+async function askRestOfRecurring(id, idle){ /* idle: no session running, so "keep" just leaves it on the list */
   const t = tasks.find(x => x.id === id);
   if(!t || t.done || !t.recurring) return;
-  const left = remMins(t), lower = PRIORITIES.slice(PRIORITIES.indexOf(t.priority) + 1);
-  const labels = ['Keep it||bring the rest back into this session'].concat(lower.map(p => 'Lower to ' + PRIORITY_LABELS[p] + '||do the rest later, at lower priority')).concat(['Cancel the rest||that was enough for this time']);
-  const c = await askChoice(left + ' min of “' + t.name + '” still to do', 'This is for this time only. It repeats as normal next time.', labels, labels.length - 1);
+  const left = remMins(t), lower = PRIORITIES.slice(PRIORITIES.indexOf(t.priority) + 1, PRIORITIES.indexOf(t.priority) + 2); /* one step down is enough */
+  const labels = [idle ? 'Keep it' : 'Keep it in this session'].concat(lower.map(p => 'Lower to ' + PRIORITY_LABELS[p])).concat(['Cancel the rest']);
+  const c = await askChoice(left + ' min of “' + t.name + '” still to do', '', labels, labels.length - 1);
   if(c < 0) return;
-  if(c === 0){ rejoinWithBump(t); return; }
+  if(c === 0){ if(!idle) rejoinWithBump(t); return; }
   if(c === labels.length - 1){
     t.done = true; t.doneMins = t.mins; sessionPartial = sessionPartial.filter(x => x !== id);
     save(); persistSession(); render(); refreshTimerDisplays();
     showToast('✓ Rest of “' + t.name + '” cancelled for this time');
-    resumeSessionIfDone();
+    if(!idle) resumeSessionIfDone();
   } else {
-    const np = lower[c - 1]; t.once = Object.assign({}, t.once || {}); t.partialOn = todayStr(); if(!('priority' in t.once)) t.once.priority = t.priority;
+    const np = lower[c - 1]; const scope = await askPriorityScope(t, PRIORITY_LABELS[np]);
+    if(!scope){ if(!idle) resumeSessionIfDone(); return; }
+    if(scope === 'once'){ t.once = Object.assign({}, t.once || {}); t.partialOn = todayStr(); if(!('priority' in t.once)) t.once.priority = t.priority; }
     t.priority = np; save(); render();
-    showToast('“' + t.name + '” lowered to ' + PRIORITY_LABELS[np] + ' for this time');
-    resumeSessionIfDone();
+    showToast('“' + t.name + '” lowered to ' + PRIORITY_LABELS[np] + (scope === 'once' ? ' for this time' : ' for good'));
+    if(!idle) resumeSessionIfDone();
   }
 }
 
@@ -6754,6 +6756,7 @@ function boardMarkDone(id){
     confetti(10);
     save(); render(); if(sessionActive) refreshTimerDisplays();
     showToast(t.done ? `✓ All done: ${name}` : `✂️ +${add} min: ${name} (${t.doneMins}/${t.mins})`, 'Undo', () => { uncreditChunk(t, add); save(); render(); });
+    if(!t.done && t.recurring && !sessionActive) askRestOfRecurring(t.id, true); /* a bit of a repeating task: same "lower it?" question as in a session */
     return;
   }
   if(isCur){
@@ -6808,18 +6811,32 @@ function snoozeTask(id){
   save(); render();
   /* snoozing is silent: the task just quietly leaves the list */
 }
-function bumpPriority(id, dir){ // dir: -1 = toward P1 (up), +1 = toward P5 (down)
+/* a repeating task asks whether a priority change is a one-off or permanent; resolves 'once' | 'always' | null (cancelled). Other tasks just change. */
+async function askPriorityScope(t, toLabel){
+  if(!t.recurring) return 'always';
+  const i = await askChoice('Change “' + t.name + '” to ' + toLabel + '?', '', ['Just this time', 'Permanently', 'Cancel'], 2);
+  return i === 0 ? 'once' : i === 1 ? 'always' : null;
+}
+/* moving a repeating task up or down is for today only: it goes back to its usual priority when it resets */
+function priorityOnce(t, from){
+  if(!t.recurring) return null;
+  t.once = Object.assign({}, t.once || {}); const fresh = !('priority' in t.once); if(fresh) t.once.priority = from; t.partialOn = todayStr();
+  return () => { if(fresh){ delete t.once.priority; if(!Object.keys(t.once).length) t.once = undefined; } };
+}
+async function bumpPriority(id, dir){ // dir: -1 = toward P1 (up), +1 = toward P5 (down)
   const t = tasks.find(x => x.id === id);
   if(!t) return;
   const idx = PRIORITIES.indexOf(t.priority);
   const newIdx = Math.max(0, Math.min(PRIORITIES.length - 1, idx + dir));
   if(newIdx === idx) return;
   const from = t.priority;
+  const scope = await askPriorityScope(t, PRIORITY_LABELS[PRIORITIES[newIdx]]); if(!scope) return;
+  const undoOnce = scope === 'once' ? priorityOnce(t, from) : null;
   t.priority = PRIORITIES[newIdx];
   t.staleSince = Date.now(); t.escalated = false; t.mustDo = false;
   save();
   render();
-  showToast(`${dir < 0 ? '⬆' : '⬇'} Now ${PRIORITY_LABELS[t.priority]}: ${t.name}`, 'Undo', () => { t.priority = from; save(); render(); });
+  showToast(`${dir < 0 ? '⬆' : '⬇'} Now ${PRIORITY_LABELS[t.priority]}${undoOnce ? ' today' : ''}: ${t.name}`, 'Undo', () => { t.priority = from; if(undoOnce) undoOnce(); save(); render(); });
 }
 function shiftScheduleDate(id, dir){ // dir: -1 = earlier/up, +1 = later/down
   const t = tasks.find(x => x.id === id);
@@ -6877,16 +6894,18 @@ function reorderWithinPriority(id, targetIdx){
   render();
 }
 
-function setPriorityDirect(id, newIdx){
+async function setPriorityDirect(id, newIdx){
   const t = tasks.find(x => x.id === id);
   if(!t) return;
   const newPriority = PRIORITIES[newIdx];
   if(t.priority === newPriority) return;
   const from = t.priority;
+  const scope = await askPriorityScope(t, PRIORITY_LABELS[newPriority]); if(!scope) return;
+  const undoOnce = scope === 'once' ? priorityOnce(t, from) : null;
   t.priority = newPriority;
   t.staleSince = Date.now(); t.escalated = false; t.mustDo = false;
   save(); render();
-  showToast(`Now ${PRIORITY_LABELS[newPriority]}: ${t.name}`, 'Undo', () => { t.priority = from; save(); render(); });
+  showToast(`Now ${PRIORITY_LABELS[newPriority]}${undoOnce ? ' today' : ''}: ${t.name}`, 'Undo', () => { t.priority = from; if(undoOnce) undoOnce(); save(); render(); });
 }
 
 const PRIORITY_SCRUBBER_STEP_PX = 36; // vertical drag distance per priority level
