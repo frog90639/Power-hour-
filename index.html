@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-25zd one-day -->
+<!-- Power Hour · build 2026-12-25zf one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -578,8 +578,9 @@
 </button>
 <button class="start-btn" id="open-pick-btn" title="Pick tasks for my time">▶ Start a Power Hour</button>
 <div class="top-action-row" style="margin-bottom:6px;">
-  <button class="eod-link" id="open-report-btn" title="End of day — Completed report">🌇 End of day report</button>
+  <button class="eod-link" id="open-report-btn" title="End of day — Completed report">🌇 End of day</button>
   <button class="eod-link" id="open-dayplan-btn" title="Plan when you're doing what">🗓 Plan a day</button>
+  <button class="eod-link" id="holiday-btn" title="Pause the app while you're away">🏖 Holiday</button>
 </div>
 <div id="dp-next" style="display:none; margin:0 0 14px; text-align:center; font-size:0.86rem; color:var(--muted); cursor:pointer;"></div>
 
@@ -1539,7 +1540,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v11z</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v12b</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -1718,12 +1719,44 @@ function habitGap(t){ // the longest normal gap between completions
   if(Array.isArray(t.recurDays) && t.recurDays.length){ const d = [...t.recurDays].sort((a, b) => a - b); let g = 1; for(let i = 0; i < d.length; i++){ const nx = d[(i + 1) % d.length]; g = Math.max(g, ((nx - d[i] + 7) % 7) || 7); } return g; }
   return Math.max(1, t.recurEveryDays || 1);
 }
+/* ---------- 🏖 holiday mode: pauses the app (no nudges, no going stale, no new-day reset) and keeps streaks safe ---------- */
+function holidayState(){ try{ return JSON.parse(localStorage.getItem('powerHourHoliday') || 'null'); }catch(e){ return null; } }
+function holidayDaySet(){ try{ return new Set(JSON.parse(localStorage.getItem('powerHourHolidayDays') || '[]')); }catch(e){ return new Set(); } }
+function isHoliday(){ const h = holidayState(); return !!(h && h.on); }
+function holidayBetween(a, b){ const set = holidayDaySet(); if(!set.size) return 0; let n = 0; const d = new Date(a + 'T12:00:00'), end = new Date(b + 'T12:00:00'); d.setDate(d.getDate() + 1); while(d < end){ const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); if(set.has(k)) n++; d.setDate(d.getDate() + 1); } return n; }
+function holidayMarkToday(){ if(!isHoliday()) return; const set = holidayDaySet(), t = todayStr(); if(!set.has(t)){ set.add(t); try{ localStorage.setItem('powerHourHolidayDays', JSON.stringify([...set])); }catch(e){} } }
+function holidayUI(){
+  const on = isHoliday(), btn = document.getElementById('holiday-btn'), help = document.getElementById('help-line');
+  if(btn){ btn.textContent = on ? '🏖 End holiday' : '🏖 Holiday'; btn.style.color = on ? 'var(--accent)' : ''; }
+  if(help){ if(on){ help.dataset.old = help.dataset.old || help.textContent; help.textContent = '🏖 Holiday mode: the app is paused. Enjoy it.'; } else if(help.dataset.old){ help.textContent = help.dataset.old; delete help.dataset.old; } }
+}
+async function toggleHoliday(){
+  if(!isHoliday()){
+    const i = await askChoice('Start holiday mode?', 'Nothing goes stale, no reminders, repeats stay as they are and streaks are kept safe.', ['Start holiday mode', 'Cancel'], 1);
+    if(i !== 0) return;
+    try{ localStorage.setItem('powerHourHoliday', JSON.stringify({ on: true, since: Date.now(), day: todayStr() })); }catch(e){}
+    holidayMarkToday(); holidayUI(); showToast('🏖 Holiday mode on');
+  } else {
+    const h = holidayState(), away = Math.max(0, Date.now() - (h.since || Date.now()));
+    tasks.forEach(t => { if(t.staleSince) t.staleSince += away; if(t.passedSince) t.passedSince += away; }); /* the time away doesn't count against anything */
+    try{ localStorage.setItem('powerHourHoliday', JSON.stringify({ on: false })); }catch(e){}
+    save(); holidayUI(); render(); showToast('Welcome back ☀️');
+  }
+}
+document.getElementById('holiday-btn').onclick = toggleHoliday;
+/* starting things while on holiday: a gentle check first */
+['open-pick-btn', 'open-dayplan-btn'].forEach(id => { const b = document.getElementById(id); if(b) b.addEventListener('click', async e => {
+  if(!isHoliday() || b._holidayOk) return; e.preventDefault(); e.stopImmediatePropagation();
+  const i = await askChoice('You’re on holiday 🏖', '', ['Start anyway', 'End holiday mode', 'Not now'], 2);
+  if(i === 0){ b._holidayOk = true; b.click(); b._holidayOk = false; } else if(i === 1){ toggleHoliday(); }
+}, true); });
+setInterval(holidayMarkToday, 10 * 60 * 1000); holidayMarkToday(); holidayUI();
 function habitStreak(t){
   const log = [...new Set(t.habitLog || [])].sort().reverse(); if(!log.length) return { cur: 0, best: 0 };
   const g = habitGap(t), today = dayNum(todayStr());
-  const run = (list, startsAlive) => { let n = 1, sinceFreeze = 99; for(let i = 1; i < list.length; i++){ const gap = dayNum(list[i - 1]) - dayNum(list[i]); sinceFreeze += gap;
+  const run = (list, startsAlive) => { let n = 1, sinceFreeze = 99; for(let i = 1; i < list.length; i++){ const gap = dayNum(list[i - 1]) - dayNum(list[i]) - holidayBetween(list[i], list[i - 1]); sinceFreeze += gap; /* holiday days don't count as missed */
       if(gap <= g){ n++; } else if(gap <= g + 1 && sinceFreeze >= 7){ n++; sinceFreeze = 0; } else break; } return n; };
-  const alive = today - dayNum(log[0]) <= g + 1;
+  const alive = today - dayNum(log[0]) - holidayBetween(log[0], todayStr()) <= g + 1;
   const cur = alive ? run(log) : 0;
   let best = cur; for(let s = 0; s < log.length; s++){ best = Math.max(best, run(log.slice(s))); }
   return { cur, best };
@@ -2097,6 +2130,7 @@ let mqOpen = false;
 function mqState(){ try{ const m = JSON.parse(localStorage.getItem('powerHourMQ') || 'null'); if(m && m.day === todayStr()) return m; }catch(e){} return null; }
 function saveMQ(m){ try{ localStorage.setItem('powerHourMQ', JSON.stringify(m)); }catch(e){} }
 function checkMorningQuestions(){
+  if(isHoliday()) return;
   if(checkStarMorning()) return;
   return; /* morning questions were removed */
   if(!features.morningQ) return;
@@ -2142,6 +2176,7 @@ function isRolledOver(t){ if(!t || !t.recurring || t.done || isScheduledForFutur
   if(t.lastDoneAt){ const x = new Date(t.lastDoneAt), ds = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); if(ds >= d) return false; } /* it came back (reset) today, so it's not rolled over */
   return !!((t.scheduledDate && t.scheduledDate < d) || (t.dueSeenOn && t.dueSeenOn < d)); }
 function escalateStaleTasks(){
+  if(isHoliday()) return false; /* holiday: nothing goes stale */
   revertOneOffs();
   { let ch = false; const d = todayStr(); tasks.forEach(t => { if(!t.recurring) return; if(t.done || isScheduledForFuture(t)){ if(t.dueSeenOn){ t.dueSeenOn = null; ch = true; } } else if(!t.dueSeenOn){ t.dueSeenOn = d; ch = true; } }); if(ch) save(); }
   const now = Date.now();
@@ -3689,7 +3724,43 @@ function bankCurrentTask(){
   advanceAfterCurrent();
   if(!rotateIds && sessionMode !== 'quick'){ if(t.recurring) askRestOfRecurring(id); else askRestOfPartial(id); } /* in a rotation the task simply stays in the rotation */
 }
-document.getElementById('bank-btn').onclick = bankCurrentTask;
+/* long-press the bank icon (or a ⏳ row in Done today): set how many minutes are already done on the task; the task shrinks by that much */
+function openBankedEditor(id){
+  const t = tasks.find(x => x.id === id); if(!t || t.microGoal || t.done) return;
+  const old = t.doneMins || 0, max = Math.max(0, t.mins - 1);
+  let n = Math.min(old, max);
+  const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 850;
+  const card = document.createElement('div'); card.className = 'modal-card';
+  const h = document.createElement('h3'); h.textContent = 'Time already done'; card.appendChild(h);
+  const p = document.createElement('p'); p.style.cssText = 'color:var(--muted); font-size:0.88rem; line-height:1.4; margin:0 0 12px;'; p.textContent = t.name; card.appendChild(p);
+  const row = document.createElement('div'); row.style.cssText = 'display:flex; align-items:center; justify-content:center; gap:18px; margin:6px 0 4px;';
+  const mk = (txt, d) => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'width:52px; height:52px; border-radius:50%; font-size:1.6rem; background:var(--card-raised); color:var(--text); border:1px solid var(--hairline); cursor:pointer;'; b.onclick = () => { n = Math.max(0, Math.min(max, n + d)); upd(); }; return b; };
+  const val = document.createElement('div'); val.style.cssText = 'min-width:96px; text-align:center; font-size:2rem; font-weight:800;';
+  row.append(mk('−', -1), val, mk('+', 1)); card.appendChild(row);
+  const left = document.createElement('div'); left.style.cssText = 'text-align:center; color:var(--muted); font-size:0.9rem; margin-bottom:12px;'; card.appendChild(left);
+  const upd = () => { val.textContent = n + ' min'; left.textContent = (t.mins - n) + ' min left of ' + t.mins; };
+  upd();
+  const ok = document.createElement('button'); ok.className = 'settings-item'; ok.textContent = 'Save'; ok.style.textAlign = 'center'; card.appendChild(ok);
+  const c = document.createElement('button'); c.textContent = 'Cancel'; c.style.cssText = 'width:100%; margin-top:10px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px; cursor:pointer;'; card.appendChild(c);
+  m.appendChild(card); document.body.appendChild(m);
+  const close = () => m.remove(); c.onclick = close; m.addEventListener('click', e => { if(e.target === m) close(); });
+  ok.onclick = () => { close(); setBankedMins(t, n); };
+}
+function setBankedMins(t, n){
+  const old = t.doneMins || 0, d = n - old; if(d === 0) return;
+  const live = tasks[currentIndex] === t && timerState !== 'done' && timerState !== 'idle';
+  const oldRun = live ? runMins(t) : 0;
+  if(n > 0){ if(!t.splittable){ t.splittable = true; t.autoSplit = true; } if(t.autoSplit) t.chunkMins = Math.max(1, t.mins - n); t.partialOn = todayStr(); }
+  else if(t.autoSplit){ t.splittable = false; t.autoSplit = false; t.chunkMins = undefined; delete sessionPlan[t.id]; }
+  t.doneMins = n; t.staleSince = Date.now(); t.passedOver = 0;
+  chunkToday = chunkToday.filter(x => x.id !== t.id);
+  if(n > 0) chunkToday.push({ id: t.id, name: t.name + ' (+' + n + ' min)', mins: n, priority: t.priority, tag: t.tag || null, steps: 0, partial: true, at: Date.now() });
+  saveChunkToday();
+  if(sessionMode === 'quick' && quickAlloc && quickAlloc[t.id] != null) quickAlloc[t.id] = Math.max(1, quickAlloc[t.id] - d);
+  if(live){ if(isSplit(t)) sessionPlan[t.id] = Math.max(1, oldRun - d); taskEndTime -= d * 60000; secondsLeft = Math.max(1, (secondsLeft || 0) - d * 60); }
+  save(); try{ persistSession(); refreshTimerDisplays(); }catch(e){} try{ render(); }catch(e){}
+  showToast('⏳ ' + n + ' min done on ' + t.name + ', ' + (t.mins - n) + ' min left');
+}
 /* this task needs longer than estimated: grow its total, then either keep going now or do the extra later */
 async function needsLongerCurrent(){
   const t = tasks[currentIndex];
@@ -6100,6 +6171,7 @@ function holdable(btn, tap, hold){
   btn.addEventListener('click', e => { e.preventDefault(); if(fired){ fired = false; return; } tap(); });
   btn.style.webkitTouchCallout = 'none'; btn.style.webkitUserSelect = 'none'; btn.style.userSelect = 'none';
 }
+holdable(document.getElementById('bank-btn'), () => bankCurrentTask(), () => { const t = tasks[currentIndex]; if(t) openBankedEditor(t.id); });
 holdable(document.getElementById('add-time-btn'), () => phAdjustTask(1), () => openMoreTime());
 holdable(document.getElementById('reduce-time-btn'), () => phAdjustTask(-1), () => openReduceSession());
 document.getElementById('done-more-btn').onclick = openMoreTime;
@@ -6569,6 +6641,7 @@ function resetStalePartials(){
 /* ---------- 💗 self care: one a day, with a nudge every 3 hours until one is done ---------- */
 function selfCareDoneToday(){ return getAllCompleted().some(t => t.selfcare); }
 function checkSelfCare(){
+  if(isHoliday()) return;
   const now = new Date(), h = now.getHours();
   if(h < 9 || h >= 21) return;
   const slot = Math.floor((h - 9) / 3), day = todayStr();
@@ -6589,6 +6662,7 @@ function checkSelfCare(){
 }
 setInterval(checkSelfCare, 60000);
 function checkDayRollover(){
+  if(isHoliday()) return; /* holiday: no new-day reset while the app is paused */
   resetStalePartials();
   const today = todayStr();
   if(openDay >= today) return;
@@ -7114,7 +7188,7 @@ function allCompletedItems(){
   const seen = new Set(), out = [];
   [...tasks.filter(t => t.done && !t.microGoal), ...deletedCompleted].forEach(t => { if(seen.has(t.id)) return; seen.add(t.id); out.push({ id: t.id, name: t.name, mins: t.mins, priority: t.priority, tag: t.tag, notes: t.notes, date: todayStr(), today: true }); });
   /* time banked on tasks that aren't finished yet counts as done today too */
-  (chunkToday || []).forEach(c => out.push({ id: null, name: '⏳ ' + c.name.replace(/ \(\+(\d+) min\)$/, ' · $1 min banked'), mins: c.mins, priority: c.priority, tag: c.tag, date: todayStr(), today: true, partial: true }));
+  (chunkToday || []).forEach(c => out.push({ id: null, taskId: c.id, name: '⏳ ' + c.name.replace(/ \(\+(\d+) min\)$/, ' · $1 min banked'), mins: c.mins, priority: c.priority, tag: c.tag, date: todayStr(), today: true, partial: true }));
   tasks.forEach(t => { if(!t.done && (t.secsBanked || 0) >= 1 && t.partialOn === todayStr()) out.push({ id: null, name: '⏳ ' + t.name + ' · ' + t.secsBanked + ' s banked', mins: 0, priority: t.priority, tag: t.tag, date: todayStr(), today: true, partial: true }); });
   for(let i = dayLog.length - 1; i >= 0; i--) (dayLog[i].tasks || []).forEach(t => out.push({ id: null, name: t.name, mins: t.mins, priority: t.priority, tag: t.tag, notes: t.notes, date: dayLog[i].date, today: false }));
   return out;
@@ -7124,6 +7198,7 @@ function completedRow(c){
   const ck = document.createElement('span'); ck.className = 'dt-tick'; ck.textContent = '✓'; ck.style.cssText = 'color:var(--accent); font-weight:800;';
   const nm = document.createElement('span'); nm.style.cssText = 'flex:1; min-width:0; text-decoration:' + (c.partial ? 'none' : 'line-through') + '; opacity:0.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;'; nm.textContent = c.name;
   row.append(ck, nm);
+  if(c.partial && c.taskId){ holdable(row, () => {}, () => openBankedEditor(c.taskId)); row.title = 'Hold to adjust the time done'; }
   if(!c.today){ const when = document.createElement('span'); when.className = 'dt-when'; when.style.cssText = 'color:var(--muted); font-size:0.75rem; white-space:nowrap;'; when.textContent = niceDate(c.date); row.appendChild(when); } /* today's rows don't repeat "Today" */
   if(c.today && c.id){ const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => undoCompletedTask(c.id); row.appendChild(b); }
   return row;
