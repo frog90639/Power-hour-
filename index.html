@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-25zf one-day -->
+<!-- Power Hour · build 2026-12-26a one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1540,7 +1540,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v12b</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v12c</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3568,7 +3568,7 @@ function openSessionSearch(){
         if(!sessionTaskIds) sessionTaskIds = tasks.map(x => x.id);
         if(!sessionTaskIds.includes(t.id)) sessionTaskIds.push(t.id);
         sessionPartial = sessionPartial.filter(x => x !== t.id); sessionSkipped = sessionSkipped.filter(x => x.id !== t.id); sessionDeferred = sessionDeferred.filter(x => x !== t.id);
-        sessionNextId = t.id; persistSession();
+        sessionNextId = t.id; persistSession(); try{ refreshTimerDisplays(); }catch(e){}
         showToast('🔍 “' + t.name + '” is up next');
       };
       list.appendChild(b);
