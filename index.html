@@ -1248,7 +1248,7 @@
     <p>Everyday tasks can fill all your time, so each Power Hour of 15 minutes or more keeps a small <b>🌱 slot</b> (about 10 minutes) for something that isn’t an everyday task: the highest priority first, then whatever has waited longest. A long task gets just its first few minutes, and the rest is saved. Must-dos and P1s are never moved out for it. Tap a longer task and choose <b>Just do 10 min now</b> to make a start any time. <b>End of day</b> shows what you kept running and what you moved forward, and once a week the <b>🧹 Clear-out</b> helps you let old tasks go.</p>
 
     <h4>Tasks that sit too long</h4>
-    <p>A pending task moves up a priority after a set number of days, and a P1 that stays put is flagged <b>❗ must do</b>, which is hard to untick. Timings are in <b>Settings → Features &amp; behaviour → Escalation timing</b>, where you can also see <b>aging tasks</b>. Editing only restarts a task's clock if you change its priority, date or age.</p>
+    <p>A pending task moves up a priority after a set number of days, up to P1 at most. A task you set to P1 yourself that stays put is flagged <b>❗ must do</b>, which is hard to untick. Timings are in <b>Settings → Features &amp; behaviour → Escalation timing</b>, where you can also see <b>aging tasks</b>. Editing only restarts a task's clock if you change its priority, date or age.</p>
 
     <h4>Tags and Quick tidy</h4>
     <p>Tags (🎧 No hands, 🏃 Errands, 🚶 Move around) let you filter what the timer picks. If you've been away for 5+ hours, a <b>Quick tidy</b> prompt offers to tag anything untagged.</p>
@@ -1470,7 +1470,7 @@
       <span style="color:var(--muted); font-size:0.85rem;">days</span>
     </div>
     <div class="modal-row budget-row">
-      <span style="color:var(--p1); font-weight:700;">P1 → ❗ must do</span>
+      <span style="color:var(--p1); font-weight:700;">Your own P1 → ❗ must do</span>
       <input type="number" id="esc-p1-input" min="1" step="1" style="margin-left:auto; width:80px;">
       <span style="color:var(--muted); font-size:0.85rem;">days</span>
     </div>
@@ -1572,7 +1572,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14a</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14c</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -2227,6 +2227,10 @@ function escalateStaleTasks(){
       changed = true;
     }
 
+    /* a task the app moved up stops at P1: only a P1 you chose yourself can become a must do */
+    if(t.escalated && !t.autoUp){ t.autoUp = true; changed = true; }
+    if(t.autoUp && t.mustDo){ t.mustDo = false; changed = true; }
+
     // cascade through as many levels as the accumulated staleness justifies in one pass
     let guard = 0;
     while(t.priority !== 'p1' && guard < 10){
@@ -2238,7 +2242,7 @@ function escalateStaleTasks(){
         const idx = PRIORITIES.indexOf(t.priority);
         t.priority = PRIORITIES[idx - 1];
         t.staleSince += thresholdDays * 24 * 60 * 60 * 1000; // carry the leftover staleness forward into the new level
-        t.escalated = true;
+        t.escalated = true; t.autoUp = true;
         changed = true;
         escalatedNow.push({ id: t.id, name: t.name, fromPriority, toPriority: t.priority });
       } else break;
@@ -2252,13 +2256,13 @@ function escalateStaleTasks(){
       const bump = levels => {
         let moved = false; const fromPriority = t.priority;
         for(let i = 0; i < levels && t.priority !== 'p1'; i++){ t.priority = PRIORITIES[PRIORITIES.indexOf(t.priority) - 1]; moved = true; }
-        if(moved){ t.staleSince = now; t.escalated = true; changed = true; escalatedNow.push({ id: t.id, name: t.name, fromPriority, toPriority: t.priority }); }
-        else if(!t.mustDo && past){ t.mustDo = true; changed = true; mustDoNow.push({ id: t.id, name: t.name }); }
+        if(moved){ t.staleSince = now; t.escalated = true; t.autoUp = true; changed = true; escalatedNow.push({ id: t.id, name: t.name, fromPriority, toPriority: t.priority }); }
+        else if(!t.mustDo && !t.autoUp && past){ t.mustDo = true; changed = true; mustDoNow.push({ id: t.id, name: t.name }); }
       };
       if(existedBefore && past && t.timeBumpedOn !== today){ t.timeBumpedOn = today; t.timeNearOn = today; bump(2); }
       else if(existedBefore && near && t.timeNearOn !== today && t.timeBumpedOn !== today){ t.timeNearOn = today; bump(1); }
     }
-    if(t.priority === 'p1' && !t.mustDo){
+    if(t.priority === 'p1' && !t.mustDo && !t.autoUp){
       const mustDoDays = escalationDays.p1 || DEFAULT_ESCALATION_DAYS.p1;
       if(daysSince(t.staleSince) >= mustDoDays){
         t.mustDo = true;
@@ -2348,6 +2352,7 @@ function drawHomeNext(pend, doneN){
   const count = (doneN ? doneN + ' done today' : '') + (doneN && mine.length ? ', ' : '') + (mine.length ? mine.length + ' to go' : '');
   box.innerHTML = '<div class="hn-l"></div><div class="hn-t"></div><div class="hn-c"></div>'; box.classList.remove('hidden');
   const [l, t, c] = box.children;
+  if(!live && !isHoliday()) box.classList.add('hidden'); /* Home stays calm: no next task or count, only a running session or holiday mode */
   if(isHoliday()){ l.textContent = '🏖 Holiday mode'; t.textContent = 'Do a task and it counts. Skip it and that’s fine.'; t.style.fontSize = '1rem'; t.style.whiteSpace = 'normal'; c.textContent = doneN ? doneN + ' done today' : ''; }
   else if(live){ l.textContent = 'You’re on'; t.textContent = tasks[currentIndex].name; c.textContent = count; }
   else if(nx){ l.textContent = 'Next'; t.textContent = nx.name + ' · ' + (isSplit(nx) ? chunkLen(nx) : nx.mins) + ' min'; c.textContent = count; }
@@ -3218,6 +3223,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
       t.staleSince = Date.now(); // a deliberate change to priority, date or age gives it a fresh window; a rename or tweak does not
       t.escalated = false;
       t.mustDo = false;
+      if(prevPriority !== t.priority) t.autoUp = false;
     }
     if(inSess){ if(isSplit(t) && sessionPlan[t.id]) delete sessionPlan[t.id]; growth = runMins(t) - wasRun;
       if(isCur && growth){ /* the running timer follows the edit */ const d = Math.max(growth * 60, -Math.max(0, secondsLeft - 1)); secondsLeft += d; taskEndTime += d * 1000; persistSession(); } }
@@ -3643,8 +3649,8 @@ async function askRestOfRecurring(id, idle){ /* idle: no session running, so "ke
   } else {
     const np = lower[c - 1]; const scope = await askPriorityScope(t, PRIORITY_LABELS[np]);
     if(!scope){ if(!idle) resumeSessionIfDone(); return; }
-    if(scope === 'once'){ t.once = Object.assign({}, t.once || {}); t.partialOn = todayStr(); if(!('priority' in t.once)) t.once.priority = t.priority; }
-    t.priority = np; save(); render();
+    if(scope === 'once'){ t.once = Object.assign({}, t.once || {}); t.partialOn = todayStr(); if(!('priority' in t.once)) t.once.priority = t.priority; t.once.autoUp = t.autoUp; }
+    t.priority = np; t.autoUp = false; save(); render();
     showToast('“' + t.name + '” lowered to ' + PRIORITY_LABELS[np] + (scope === 'once' ? ' for this time' : ' for good'));
     if(!idle) resumeSessionIfDone();
   }
@@ -7186,8 +7192,8 @@ async function askPriorityScope(t, toLabel){
 /* moving a repeating task up or down is for today only: it goes back to its usual priority when it resets */
 function priorityOnce(t, from){
   if(!t.recurring) return null;
-  t.once = Object.assign({}, t.once || {}); const fresh = !('priority' in t.once); if(fresh) t.once.priority = from; t.partialOn = todayStr();
-  return () => { if(fresh){ delete t.once.priority; if(!Object.keys(t.once).length) t.once = undefined; } };
+  t.once = Object.assign({}, t.once || {}); const fresh = !('priority' in t.once); if(fresh){ t.once.priority = from; t.once.autoUp = t.autoUp; } t.partialOn = todayStr();
+  return () => { if(fresh){ delete t.once.priority; t.autoUp = t.once.autoUp; delete t.once.autoUp; if(!Object.keys(t.once).length) t.once = undefined; } };
 }
 async function bumpPriority(id, dir){ // dir: -1 = toward P1 (up), +1 = toward P5 (down)
   const t = tasks.find(x => x.id === id);
@@ -7199,7 +7205,7 @@ async function bumpPriority(id, dir){ // dir: -1 = toward P1 (up), +1 = toward P
   const scope = await askPriorityScope(t, PRIORITY_LABELS[PRIORITIES[newIdx]]); if(!scope) return;
   const undoOnce = scope === 'once' ? priorityOnce(t, from) : null;
   t.priority = PRIORITIES[newIdx];
-  t.staleSince = Date.now(); t.escalated = false; t.mustDo = false;
+  t.staleSince = Date.now(); t.escalated = false; t.mustDo = false; t.autoUp = false;
   save();
   render();
   showToast(`${dir < 0 ? '⬆' : '⬇'} Now ${PRIORITY_LABELS[t.priority]}${undoOnce ? ' today' : ''}: ${t.name}`, 'Undo', () => { t.priority = from; if(undoOnce) undoOnce(); save(); render(); });
@@ -7269,7 +7275,7 @@ async function setPriorityDirect(id, newIdx){
   const scope = await askPriorityScope(t, PRIORITY_LABELS[newPriority]); if(!scope) return;
   const undoOnce = scope === 'once' ? priorityOnce(t, from) : null;
   t.priority = newPriority;
-  t.staleSince = Date.now(); t.escalated = false; t.mustDo = false;
+  t.staleSince = Date.now(); t.escalated = false; t.mustDo = false; t.autoUp = false;
   save(); render();
   showToast(`Now ${PRIORITY_LABELS[newPriority]}${undoOnce ? ' today' : ''}: ${t.name}`, 'Undo', () => { t.priority = from; if(undoOnce) undoOnce(); save(); render(); });
 }
@@ -7601,7 +7607,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2026-12-30-f';
+const APP_VERSION = '2026-12-30-h';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
