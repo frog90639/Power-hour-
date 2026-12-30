@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-30h one-day -->
+<!-- Power Hour · build 2026-12-30j one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1572,7 +1572,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14c</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14e</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -2406,7 +2406,7 @@ function openFullList(focusSearch, toCompleted){
   if(toCompleted){ const a = document.getElementById('completed-anchor'); if(a) setTimeout(() => a.scrollIntoView({ block: 'start' }), 50); }
   if(focusSearch){ const si = document.getElementById('list-search'); if(si) setTimeout(() => si.focus(), 60); }
 }
-document.getElementById('full-list-close-btn').onclick = () => document.getElementById('full-list-modal').classList.add('hidden');
+document.getElementById('full-list-close-btn').onclick = () => { document.getElementById('full-list-modal').classList.add('hidden'); resetListFilters(); renderTaskList(); };
 
 /* a bit-by-bit task whose minutes are all done (e.g. after its length was edited down) is finished, never a 0-minute pick */
 function healFinishedSplits(){
@@ -7016,14 +7016,90 @@ document.getElementById('report-clear-btn').onclick = async () => {
 };
 
 let listSearch = '', listTagFilter = null;
+/* Full list filter: tucked behind one button. Chips in the same group are "either", different groups are "and". */
+const LIST_FILTERS = [
+  ['Show', [['open', 'Not done'], ['done', '✓ Done today']]],
+  ['Priority', PRIORITIES.map(p => [p, PRIORITY_LABELS[p]])],
+  ['Kind', [['recur', '🔁 Repeats'], ['once', 'One-off'], ['split', '✂️ Split']]],
+  ['Also', [['must', '❗ Must do'], ['due', '📅 Has a deadline'], ['later', '📆 For later']]],
+  ['Order', [['blocked', '⛔ Blocked'], ['blocking', '🔗 Blocking']]]
+];
+const listPicked = new Set(); let listFilterOpen = false;
+const KIND_TEST = {
+  recur: t => !!t.recurring, once: t => !t.recurring,
+  split: t => !!(isSplit(t) || t.splittable || t.stepOf || (!t.done && ((t.doneMins || 0) > 0 || (t.secsBanked || 0) > 0))),
+  must: t => !!t.mustDo, due: t => !!(t.dueDate || t.timeConstraint), later: t => isScheduledForFuture(t)
+};
+function passesListFilters(t){
+  return LIST_FILTERS.slice(1).filter(g => g[0] !== 'Order').every(([group, opts]) => {
+    const on = opts.map(o => o[0]).filter(k => listPicked.has(k));
+    if(!on.length) return true;
+    if(group === 'Priority') return on.includes(t.priority);
+    if(group === 'Also') return on.every(k => KIND_TEST[k](t));
+    return on.some(k => KIND_TEST[k](t));
+  });
+}
+/* a completed entry, seen as its task where that still exists, so Repeats and Split work on done things too */
+function doneAsTask(c){
+  const t = tasks.find(x => x.id === c.id) || tasks.find(x => x.name === c.name || x.name === c.base);
+  return t ? { ...t, priority: c.priority, done: true, mustDo: t.mustDo, split: true } : { ...c, done: true, splittable: !!c.partial };
+}
+function resetListFilters(){ listPicked.clear(); listFilterOpen = false; listSearch = ''; const si = document.getElementById('list-search'); if(si) si.value = ''; buildListFilters(); }
 function buildListFilters(){
-  const box = document.getElementById('list-filter-chips');
-  box.innerHTML = ''; listTagFilter = null; box.style.display = 'none'; return;
-  TAGS.forEach(tag => {
-    const c = document.createElement('button'); c.className = 'filter-chip' + (listTagFilter === tag ? ' on' : '');
-    c.textContent = TAG_ICONS[tag] + ' ' + TAG_LABELS[tag]; c.dataset.tag = tag;
-    c.onclick = () => { listTagFilter = listTagFilter === tag ? null : tag; buildListFilters(); renderTaskList(); };
-    box.appendChild(c);
+  const box = document.getElementById('list-filter-chips'); if(!box) return;
+  listTagFilter = null; box.innerHTML = ''; box.style.cssText = 'margin-top:8px;';
+  const head = document.createElement('div'); head.style.cssText = 'display:flex; gap:8px;';
+  const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'list-filter-btn'; fb.className = 'filter-chip' + (listPicked.size ? ' on' : '');
+  fb.textContent = 'Filter' + (listPicked.size ? ' · ' + listPicked.size : '') + (listFilterOpen ? ' ▴' : ' ▾'); fb.setAttribute('aria-expanded', listFilterOpen);
+  fb.onclick = () => { listFilterOpen = !listFilterOpen; buildListFilters(); };
+  head.appendChild(fb);
+  if(listPicked.size){ const c = document.createElement('button'); c.type = 'button'; c.id = 'list-filter-clear'; c.className = 'filter-chip'; c.textContent = 'Clear'; c.onclick = () => { listPicked.clear(); buildListFilters(); renderTaskList(); }; head.appendChild(c); }
+  box.appendChild(head);
+  if(!listFilterOpen) return;
+  LIST_FILTERS.forEach(([group, opts]) => {
+    const l = document.createElement('div'); l.textContent = group; l.style.cssText = 'color:var(--muted); font-size:0.75rem; margin:10px 0 5px;'; box.appendChild(l);
+    const row = document.createElement('div'); row.style.cssText = 'display:flex; gap:6px; flex-wrap:wrap;';
+    opts.forEach(([k, label]) => {
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'filter-chip' + (listPicked.has(k) ? ' on' : ''); c.dataset.f = k; c.textContent = label; c.setAttribute('aria-pressed', listPicked.has(k));
+      c.onclick = () => {
+        if(listPicked.has(k)) listPicked.delete(k); else { listPicked.add(k); const other = { open: 'done', done: 'open', recur: 'once', once: 'recur' }[k]; if(other) listPicked.delete(other); if(k === 'later' || k === 'blocked' || k === 'blocking') listPicked.delete('done'); if(k === 'done'){ listPicked.delete('blocked'); listPicked.delete('blocking'); } if(k === 'done') listPicked.delete('later'); }
+        buildListFilters(); renderTaskList();
+      };
+      row.appendChild(c);
+    });
+    box.appendChild(row);
+  });
+}
+const isWaiting = t => { const p = getPrereq(t); return !t.done && !!(p && !p.done); };
+const isBlocking = t => !t.done && tasks.some(x => !x.done && x.afterId === t.id);
+/* every chain of "this comes after that", drawn whole, from the first step to the last */
+function renderBlockPaths(container){
+  const live = tasks.filter(t => !t.microGoal), byId = new Map(live.map(t => [t.id, t]));
+  const kids = id => live.filter(t => t.afterId === id);
+  const q = listSearch.toLowerCase(), wantA = listPicked.has('blocked'), wantB = listPicked.has('blocking');
+  const hit = t => !t.done && ((wantA && isWaiting(t)) || (wantB && isBlocking(t))) && passesListFilters(t) && (!q || (t.name + ' ' + (t.notes || '')).toLowerCase().includes(q));
+  const chains = live.filter(t => !(t.afterId && byId.has(t.afterId)) && kids(t.id).length).map(root => {
+    const out = [], seen = new Set();
+    const walk = (t, depth) => { if(seen.has(t.id)) return; seen.add(t.id); out.push({ t, depth }); const k = kids(t.id); k.forEach(c => walk(c, depth + (k.length > 1 ? 1 : 0))); };
+    walk(root, 0); return out;
+  }).filter(c => c.some(n => hit(n.t)));
+  const sum = document.getElementById('list-summary'); sum.textContent = chains.length + ' chain' + (chains.length === 1 ? '' : 's'); sum.classList.toggle('hidden', !chains.length);
+  if(!chains.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Nothing is being held up.'; container.appendChild(e); return; }
+  chains.forEach(chain => {
+    const card = document.createElement('div'); card.className = 'block-chain'; card.style.cssText = 'border:1px solid var(--hairline); border-radius:14px; padding:8px 10px; margin-bottom:10px;';
+    const title = chain.find(n => n.t.stepParent);
+    if(title){ const h = document.createElement('div'); h.textContent = title.t.stepParent; h.style.cssText = 'font-weight:700; margin:2px 0 6px;'; card.appendChild(h); }
+    chain.forEach(({ t, depth }, i) => {
+      const pre = getPrereq(t), waiting = isWaiting(t);
+      if(i){ const a = document.createElement('div'); a.textContent = '↓'; a.style.cssText = 'color:var(--muted); line-height:1; padding-left:' + (depth * 16 + 8) + 'px;'; card.appendChild(a); }
+      const row = document.createElement('button'); row.type = 'button'; row.className = 'block-node';
+      row.style.cssText = 'display:block; width:100%; text-align:left; background:' + (hit(t) ? 'var(--card)' : 'none') + '; border:0; border-left:3px solid ' + (t.done ? 'var(--hairline)' : 'var(--' + t.priority + ')') + '; border-radius:6px; color:var(--text); margin:2px 0 2px ' + (depth * 16) + 'px; padding:4px 8px; max-width:calc(100% - ' + (depth * 16) + 'px); cursor:pointer;' + (t.done ? ' opacity:0.55;' : '');
+      const n = document.createElement('div'); n.textContent = (t.done ? '✓ ' : '') + t.name; n.style.fontSize = '0.92rem';
+      const m = document.createElement('div'); m.style.cssText = 'color:var(--muted); font-size:0.75rem;';
+      m.textContent = t.done ? 'Done' : (waiting ? '⛔ Waiting for ' + pre.name : isScheduledForFuture(t) ? '📆 For later' : '▶ Can start now') + ' · ' + PRIORITY_LABELS[t.priority] + ' · ' + t.mins + ' min';
+      row.append(n, m); row.onclick = () => { if(!t.done) openTaskMenu(t.id, false); }; card.appendChild(row);
+    });
+    container.appendChild(card);
   });
 }
 function renderTaskList(){
@@ -7033,18 +7109,24 @@ function renderTaskList(){
   document.getElementById('list-filter-row').classList.remove('hidden');
   const q = listSearch.toLowerCase();
   // searching looks at every open task, including ones scheduled for later, in names and notes
-  const pool = q ? tasks.filter(t => !t.done && !t.microGoal) : allVisible;
-  const visible = pool.filter(t => (!q || (t.name + ' ' + (t.notes || '') + ' ' + tagNames(t)).toLowerCase().includes(q)) && (!listTagFilter || hasTag(t, listTagFilter)));
-  const filtering = !!(listSearch || listTagFilter);
+  const pool = (q || listPicked.size) ? tasks.filter(t => !t.done && !t.microGoal) : allVisible;
+  const visible = pool.filter(t => (!q || (t.name + ' ' + (t.notes || '') + ' ' + tagNames(t)).toLowerCase().includes(q)) && (!listTagFilter || hasTag(t, listTagFilter)) && !listPicked.has('done') && passesListFilters(t));
+  const filtering = !!(listSearch || listTagFilter || listPicked.size);
   { const el = document.getElementById('list-summary'); const m = visible.reduce((a, t) => a + (t.mins || 0), 0);
     const dur = m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm';
     const cnt = l => { const w = l.filter(t => t.autoWalk).length; return l.length - (w > 1 ? w - 1 : 0); }, vn = cnt(visible);
-    el.textContent = (filtering ? vn + ' of ' + cnt(allVisible) : vn) + ' task' + (vn === 1 ? '' : 's') + ' \u00b7 ' + dur;
+    el.textContent = (filtering && !listPicked.size ? vn + ' of ' + cnt(allVisible) : vn) + ' task' + (vn === 1 ? '' : 's') + ' \u00b7 ' + dur;
     el.classList.toggle('hidden', visible.length === 0); }
-  if(visible.length === 0 && filtering){
-    container.innerHTML = '<div class="empty">No tasks match. <button class="empty-add" id="empty-clear-btn" style="background:var(--btn); color:var(--text);">Clear search</button></div>';
-    { const cb = document.getElementById('empty-clear-btn'); if(cb) cb.onclick = () => { listSearch=''; listTagFilter=null; buildListFilters(); const si=document.getElementById('list-search'); if(si) si.value=''; renderTaskList(); }; }
+  if(listPicked.has('blocked') || listPicked.has('blocking')){ renderBlockPaths(container); return; }
+  if(listPicked.has('done')){
     renderCompleted(container);
+    if(!container.children.length) container.innerHTML = '<div class="empty">Nothing done today matches.</div>';
+    return;
+  }
+  if(visible.length === 0 && filtering){
+    container.innerHTML = '<div class="empty">No tasks match. <button class="empty-add" id="empty-clear-btn" style="background:var(--btn); color:var(--text);">Clear filters</button></div>';
+    { const cb = document.getElementById('empty-clear-btn'); if(cb) cb.onclick = () => { resetListFilters(); renderTaskList(); }; }
+    if(!listPicked.size) renderCompleted(container);
     return;
   }
   if(visible.length === 0){
@@ -7072,7 +7154,7 @@ function renderTaskList(){
       later.forEach(t => container.appendChild(buildTaskRow(t)));
     }
     renderCompleted(container);
-  } else renderCompleted(container);
+  } else if(!listPicked.size) renderCompleted(container); /* filters show only what matches; pick Done today to see finished ones */
 }
 
 function buildTaskRow(t, walkGroup){
@@ -7503,7 +7585,7 @@ function completedRow(c){
 }
 function renderCompleted(container){
   const q = listSearch.toLowerCase();
-  const all = allCompletedItems().filter(c => !q || (c.name + ' ' + (c.notes || '')).toLowerCase().includes(q)).filter(c => !listTagFilter || hasTag(c, listTagFilter));
+  const all = allCompletedItems().filter(c => !q || (c.name + ' ' + (c.notes || '')).toLowerCase().includes(q)).filter(c => !listTagFilter || hasTag(c, listTagFilter)).filter(c => !listPicked.size || (passesListFilters(doneAsTask(c)) && (!listPicked.has('done') || c.today)));
   const wrap = document.createElement('div'); wrap.className = 'done-today'; wrap.id = 'completed-anchor';
   const todayN = all.filter(c => c.today).length;
   wrap.innerHTML = '<div class="done-today-head"><span>✓ Completed' + (q || listTagFilter ? ' · ' + all.length : ' today · ' + todayN) + '</span></div>';
@@ -7607,7 +7689,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2026-12-30-h';
+const APP_VERSION = '2026-12-30-j';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
