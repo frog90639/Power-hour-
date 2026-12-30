@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-30j one-day -->
+<!-- Power Hour · build 2026-12-30k one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1572,7 +1572,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14e</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14f</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3058,10 +3058,12 @@ function deleteTaskById(id){
 const editModal = document.getElementById('edit-modal');
 const byNameAZ = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 /* ---------- ordering rules: "A must come after B" (stored on A as afterId = B.id) ---------- */
-/* A recurring task it depends on that isn't due today doesn't hold it back; any other prerequisite still does */
+/* A repeating task that has had its turn (done or skipped) and isn't due again yet doesn't hold anything back.
+   One that is snoozed, or has a date but has never been done, is still ahead of you, so what comes after it waits. */
+const hadItsTurn = t => !!(t.recurring && !t.done && t.lastDoneAt && t.scheduledDate && t.scheduledDate > todayStr() && !(t.snoozeUntil && t.snoozeUntil > Date.now()));
 function getPrereq(t){
   let pre = t && t.afterId ? tasks.find(x => x.id === t.afterId) || null : null, guard = 0;
-  while(pre && pre.recurring && !pre.done && isScheduledForFuture(pre) && guard++ < 60) pre = pre.afterId ? tasks.find(x => x.id === pre.afterId) || null : null; /* skipped or not due today: look at the one before it */
+  while(pre && hadItsTurn(pre) && guard++ < 60) pre = pre.afterId ? tasks.find(x => x.id === pre.afterId) || null : null; /* skipped or not due today: look at the one before it */
   return pre;
 }
 function wouldCycle(taskId, prereqId){
@@ -7096,7 +7098,7 @@ function renderBlockPaths(container){
       row.style.cssText = 'display:block; width:100%; text-align:left; background:' + (hit(t) ? 'var(--card)' : 'none') + '; border:0; border-left:3px solid ' + (t.done ? 'var(--hairline)' : 'var(--' + t.priority + ')') + '; border-radius:6px; color:var(--text); margin:2px 0 2px ' + (depth * 16) + 'px; padding:4px 8px; max-width:calc(100% - ' + (depth * 16) + 'px); cursor:pointer;' + (t.done ? ' opacity:0.55;' : '');
       const n = document.createElement('div'); n.textContent = (t.done ? '✓ ' : '') + t.name; n.style.fontSize = '0.92rem';
       const m = document.createElement('div'); m.style.cssText = 'color:var(--muted); font-size:0.75rem;';
-      m.textContent = t.done ? 'Done' : (waiting ? '⛔ Waiting for ' + pre.name : isScheduledForFuture(t) ? '📆 For later' : '▶ Can start now') + ' · ' + PRIORITY_LABELS[t.priority] + ' · ' + t.mins + ' min';
+      m.textContent = t.done ? 'Done' : (waiting ? '⛔ Waiting for ' + pre.name : isScheduledForFuture(t) ? '📆 ' + (t.scheduledDate && t.scheduledDate > todayStr() ? 'Not until ' + niceDate(t.scheduledDate) : 'Snoozed') : '▶ Can start now') + (t.recurring ? ' · 🔁' : '') + ' · ' + PRIORITY_LABELS[t.priority] + ' · ' + t.mins + ' min';
       row.append(n, m); row.onclick = () => { if(!t.done) openTaskMenu(t.id, false); }; card.appendChild(row);
     });
     container.appendChild(card);
@@ -7689,7 +7691,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2026-12-30-j';
+const APP_VERSION = '2026-12-30-k';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
