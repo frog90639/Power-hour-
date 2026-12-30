@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2026-12-30c one-day -->
+<!-- Power Hour · build 2026-12-30e one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -564,6 +564,8 @@
   input[type=checkbox]{-webkit-appearance:none; appearance:none; box-sizing:border-box; border:2px solid var(--muted); border-radius:7px; background:transparent; width:22px; height:22px; flex-shrink:0; margin:0; cursor:pointer;}
   input[type=checkbox]:checked{border-color:var(--accent); background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f1115' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.500 4.500L19 7.500'/%3E%3C/svg%3E") center/80% no-repeat;}
   input[type=checkbox]:disabled{opacity:.4;}
+  .co-card{border:1px solid var(--hairline); border-radius:14px; padding:12px 14px; margin-bottom:10px;} .co-n{font-weight:650;} .co-s{color:var(--muted); font-size:0.84rem; margin:2px 0 10px;}
+  .co-b{display:flex; gap:8px;} .co-b button{flex:1; min-height:44px; border-radius:12px; border:1px solid var(--hairline); background:var(--btn); color:var(--text); font-size:0.88rem; font-weight:600; cursor:pointer;}
 </style>
 </head>
 <body>
@@ -1242,6 +1244,9 @@
     <h4>Order rules</h4>
     <p>In a task's options, <b>Do after</b> and <b>Do before</b> link it to another task, or pin it as <b>🥇 first</b> or <b>🏁 last</b>. The picker pulls in what a task depends on, and the timer always respects the order.</p>
 
+    <h4>Moving things forward</h4>
+    <p>Everyday tasks can fill all your time, so each Power Hour of 15 minutes or more keeps a small <b>🌱 slot</b> (about 10 minutes) for something that isn’t an everyday task: the highest priority first, then whatever has waited longest. A long task gets just its first few minutes, and the rest is saved. Must-dos and P1s are never moved out for it. Tap a longer task and choose <b>Just do 10 min now</b> to make a start any time. <b>End of day</b> shows what you kept running and what you moved forward, and once a week the <b>🧹 Clear-out</b> helps you let old tasks go.</p>
+
     <h4>Tasks that sit too long</h4>
     <p>A pending task moves up a priority after a set number of days, and a P1 that stays put is flagged <b>❗ must do</b>, which is hard to untick. Timings are in <b>Settings → Features &amp; behaviour → Escalation timing</b>, where you can also see <b>aging tasks</b>. Editing only restarts a task's clock if you change its priority, date or age.</p>
 
@@ -1567,7 +1572,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v13</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14a</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -1730,7 +1735,7 @@ const DEFAULT_MQ_ANSWERS = [
   { label: '⚡ Urgent today (treat as P1)', action: 'urgent' },
   { label: '😴 Not today (snooze to tomorrow)', action: 'skip' }
 ];
-const DEFAULT_FEATURES = { habits: true, intentions: true, morningQ: true, quickNote: true, bankTime: true, morningRoutine: true, routineUntil: 12, timePresets: true, mqUntil: 12, learn: true, planMove: true, presetList: [15, 30, 45, 60, 90], mqAnswers: DEFAULT_MQ_ANSWERS };
+const DEFAULT_FEATURES = { habits: true, intentions: true, morningQ: true, quickNote: true, bankTime: true, morningRoutine: true, moveForward: true, clearOut: true, routineUntil: 12, timePresets: true, mqUntil: 12, learn: true, planMove: true, presetList: [15, 30, 45, 60, 90], mqAnswers: DEFAULT_MQ_ANSWERS };
 let features = (() => { try{ return Object.assign({}, DEFAULT_FEATURES, JSON.parse(localStorage.getItem('powerHourFeatures') || '{}')); }catch(e){ return Object.assign({}, DEFAULT_FEATURES); } })();
 function saveFeatures(){ try{ localStorage.setItem('powerHourFeatures', JSON.stringify(features)); }catch(e){} }
 const minsDisplay = document.getElementById('mins-display');
@@ -2360,6 +2365,7 @@ function openHomeMore(){
   add('🌇 End of day', '', tap('open-report-btn'));
   add('🗓️ Calendar', '', tap('settings-calendar-btn'));
   add('📊 History', '', tap('settings-insights-btn'));
+  add('🧹 Clear-out', '', openClearOut);
   if(features.habits) add('🔥 Habits', 'Level ' + levelAt(game.xp), openStreaks);
   add(isHoliday() ? '🏖 End holiday' : '🏖 Holiday', isHoliday() ? 'On' : '', toggleHoliday);
   document.body.appendChild(m);
@@ -3294,6 +3300,8 @@ function findNextCore(from, withDeferred, only){
   { let bi = -1, bd = 1e9; // slots running out of time come next, soonest first (never ahead of do-first routines)
     for(let i = 0; i < tasks.length; i++){ const t = tasks[i]; if(t.pin === 'last' || !t.timeConstraint || !isUrgentSlot(t) || !free(i)) continue; const d = getTimeConstraintDeadlineMinutes(t); if(d < bd){ bd = d; bi = i; } }
     if(bi !== -1) return bi; }
+  { const mi = tasks.findIndex((t, i) => t.moverOn === todayStr() && sessionTaskIds && !hasProgressToday(t) && free(i)); /* the slot for moving something forward comes after what matters most, before the everyday rest */
+    if(mi !== -1 && !tasks.some((t, i) => i !== mi && (t.mustDo || (t.priority === 'p1' && !t.autoWalk) || dueState(t) === 'today' || dueState(t) === 'overdue') && free(i))) return mi; }
   let found = -1;
   for(let i = from; i < tasks.length && found === -1; i++) if(ok(i)) found = i;
   // a prerequisite can sit later in the list than the task waiting on it, so look back for anything now unblocked
@@ -3362,6 +3370,7 @@ function askTimeUp(){
   const m = document.createElement('div'); m.className = 'modal time-up'; m.style.zIndex = 840; m.dataset.id = t.id;
   m.innerHTML = '<div class="modal-card" style="padding:22px 20px calc(18px + env(safe-area-inset-bottom));"><h3 style="margin:0 0 6px; padding:0; position:static;">Time’s up</h3><p class="tu-n" style="color:var(--muted); margin:0 0 16px !important;"></p><button type="button" class="add-btn tu-done" style="width:100%; padding:15px; border:none; border-radius:14px; font-size:1.02rem; font-weight:700;">✓ Done</button><div style="display:flex; gap:10px; margin-top:10px;"><button type="button" class="settings-item tu-more" style="flex:1; text-align:center; margin:0;">5 more min</button><button type="button" class="settings-item tu-later" style="flex:1; text-align:center; margin:0;">Later</button></div><p style="color:var(--muted); font-size:0.8rem; text-align:center; margin:12px 0 0 !important;">Later keeps the time you’ve done.</p></div>';
   m.querySelector('.tu-n').textContent = t.name;
+  if(isSplit(t) && remMins(t) > runMins(t)) m.querySelector('.tu-done').textContent = '✓ Done this bit · ' + runMins(t) + ' of ' + remMins(t) + ' min';
   m.querySelector('.tu-done').onclick = () => { closeTimeUp(); completeCurrentTask(); };
   m.querySelector('.tu-more').onclick = () => { closeTimeUp(); timeUpMore(5); };
   m.querySelector('.tu-later').onclick = () => { closeTimeUp(); timeUpLater(); };
@@ -3487,7 +3496,7 @@ function completeCurrentTask(){
     const ct = tasks[currentIndex], spent = spentMins(ct), add = creditChunk(ct, Math.max(runMins(ct), chunkLen(ct))); /* ticking a bit as done counts the whole bit, even if Quick Fire only gave it fewer minutes */
     sessionMinsSinceBreak += spent;
     sessionCompleted.push({ ...ct, mins: add, name: ct.done ? ct.name : ct.name + ' (' + add + ' min bit)' });
-    delete sessionPlan[ct.id]; if(!ct.done){ sessionPartial.push(ct.id); if(ct.autoSplit) ct.chunkMins = Math.max(1, remMins(ct)); showToast('✂️ ' + ct.name + ': ' + ct.doneMins + ' of ' + ct.mins + ' min done'); }
+    delete sessionPlan[ct.id]; if(!ct.done){ sessionPartial.push(ct.id); if(ct.autoSplit) ct.chunkMins = Math.max(1, remMins(ct)); showToast('✂️ ' + ct.doneMins + ' of ' + ct.mins + ' min done', 'All finished', () => { const left = remMins(ct); if(ct.done || !tasks.includes(ct)) return; ct.cancelRest = { mins: ct.mins, once: ct.once ? Object.assign({}, ct.once) : null }; if(ct.recurring){ ct.once = Object.assign({}, ct.once || {}); if(!('mins' in ct.once)) ct.once.mins = ct.mins; } ct.mins -= left; ct.done = true; ct.undoBits = chunkToday.filter(x => x.id === ct.id); chunkToday = chunkToday.filter(x => x.id !== ct.id); saveChunkToday(); save(); persistSession(); render(); refreshTimerDisplays(); }); }
     qfNote = qfBumpAfterEarly(qfEarly, ct.id); if(qfNote) showToast('✓ Bit done.' + qfNote);
     save(); advanceAfterCurrent();
     return; /* finishing a planned bit is not a reason to ask again: the rest waits for its own turn */
@@ -4645,7 +4654,7 @@ function openReviewModal(budget){
   keepPickSeed = false;
   let pending = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget))); // current order reflects whichever quick sort is active
   if(budgetTagFilters.size > 0) pending = pending.filter(t => tagHit(t, budgetTagFilters));
-  const selected = pickTasksForBudget(pending, budget);
+  const selected = pickPlan(pending, budget);
   if(p1Only) pending.forEach(t => { if(t.priority !== 'p1' || t.autoWalk) selected.delete(t.id); });
   reviewManual.forEach((v, id) => { if(pending.some(x => x.id === id)){ if(v) selected.add(id); else selected.delete(id); } });
   lastEligibleIds = new Set(pending.map(t => t.id));
@@ -4923,7 +4932,58 @@ function showMustDoConfirm(t, onConfirm, opts){
   };
 }
 
-function planMins(t){ return isSplit(t) ? (lastPickPlan.get(t.id) || chunkLen(t)) : t.mins; }
+/* ---------- 🌱 moving something forward: a small protected slot for tasks that aren't everyday ones ---------- */
+let starterPlan = new Map(), moverPick = null; /* starterPlan: a long task gets just its first few minutes in this plan */
+function isEveryday(t){ if(!t) return false; if(t.autoWalk) return true; if(!t.recurring) return false; return Array.isArray(t.recurDays) && t.recurDays.length ? t.recurDays.length >= 5 : (t.recurEveryDays || 1) <= 1; }
+function weekPicked(t){ return !!(t.weekPick && Date.now() - t.weekPick < 7 * 864e5); }
+function moverCandidates(list){
+  return list.filter(t => !isEveryday(t) && !t.done && !t.microGoal && !isBeforeEarliestTime(t) && !(getPrereq(t) && !getPrereq(t).done) && !isRoutineMember(t) && t.pin !== 'last' && reviewManual.get(t.id) !== false)
+    .sort((a, b) => (hasProgressToday(a) - hasProgressToday(b)) || (weekPicked(b) - weekPicked(a)) || (PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)) || ((a.createdAt || 0) - (b.createdAt || 0)));
+}
+/* never moved out of a plan to make room for the slot */
+function planProtected(t){ return !!(t.mustDo || t.timeConstraint || t.wantSoon || (t.priority === 'p1' && !t.autoWalk) || dueState(t) === 'overdue' || dueState(t) === 'today' || isMorningNow(t) || isRoutineMember(t) || t.pin === 'first' || isStarToday(t)); }
+function pickPlan(pending, budget){
+  starterPlan = new Map(); moverPick = null;
+  const base = pickTasksForBudget(pending, budget), basePlan = lastPickPlan;
+  if(!features.moveForward || p1Only || budget < 15) return base;
+  const inPlan = pending.filter(t => base.has(t.id)), have = inPlan.find(t => !isEveryday(t));
+  if(have) return base; /* something that isn't an everyday task already made it in */
+  const slot = budget >= 30 ? 10 : 5;
+  for(const c of moverCandidates(pending).slice(0, 6)){
+    const own = isSplit(c) && !c.autoSplit, rem = remMins(c);
+    const sizes = own ? [chunkLen(c)] : [...new Set([rem <= slot + 5 ? rem : slot, Math.min(rem, 5)])];
+    for(const m of sizes){
+      if(m <= 0 || m > Math.max(slot, budget / 2)) continue;
+      const alt = pickTasksForBudget(pending.filter(t => t.id !== c.id), budget - m), altPlan = lastPickPlan;
+      if(inPlan.some(t => planProtected(t) && !alt.has(t.id))) continue;
+      alt.add(c.id); altPlan.set(c.id, m); lastPickPlan = altPlan; moverPick = c.id; if(!own && m < rem) starterPlan.set(c.id, m);
+      return alt;
+    }
+  }
+  lastPickPlan = basePlan; return base;
+}
+/* do a long task a little at a time; a repeating one goes back to normal next time */
+function makeStarter(t, m){
+  if(t.recurring){ t.once = Object.assign({}, t.once || {}); const norm = { splittable: t.autoSplit ? false : !!t.splittable, autoSplit: false, chunkMins: t.autoSplit ? null : (t.chunkMins || null) }; Object.keys(norm).forEach(k => { if(!(k in t.once)) t.once[k] = norm[k]; }); t.partialOn = todayStr(); }
+  t.splittable = true; t.autoSplit = false; t.chunkMins = m;
+}
+function startLittle(id, m){
+  const t = tasks.find(x => x.id === id); if(!t || timerState === 'running' || timerState === 'paused') return;
+  if(!(isSplit(t) && !t.autoSplit && chunkLen(t) <= m)) makeStarter(t, m);
+  document.querySelectorAll('#full-list-modal, #review-modal, #qf-modal, #calendar-modal').forEach(x => x.classList.add('hidden'));
+  save(); sessionMode = 'power'; sessionTaskIds = [id]; sessionTimedIds = []; sessionPlan = { [id]: Math.min(m, remMins(t)) }; sessionTagFilters = []; sessionMoveAround = false; sessionMinsSinceBreak = loadBreakAcc();
+  if(timerState === 'done') timerState = 'idle';
+  beginRun();
+}
+/* kept things running (everyday repeats) and moved forward (everything else) */
+function splitCredit(done){
+  const r = { kept: { n: 0, mins: 0 }, moved: { n: 0, mins: 0, names: [] } }, seen = new Set();
+  done.forEach(t => { const live = t.partial ? tasks.find(x => x.id === t.id) || t : t, k = isEveryday(live) ? r.kept : r.moved; k.mins += t.mins || 0; if(!seen.has(t.id)){ seen.add(t.id); k.n++; if(k.names) k.names.push(live.name || t.name); } });
+  return r;
+}
+const minsLabel = m => m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + ' min';
+const creditLine = c => c.n + (c.n === 1 ? ' task, ' : ' tasks, ') + minsLabel(c.mins);
+function planMins(t){ if(starterPlan.has(t.id) && !(isSplit(t) && !t.autoSplit)) return starterPlan.get(t.id); return isSplit(t) ? (lastPickPlan.get(t.id) || chunkLen(t)) : t.mins; }
 /* ---------- learning from plan overrides (rule-based, no AI) ---------- */
 let learnData = (() => { try{ const d = JSON.parse(localStorage.getItem('powerHourLearn') || '{}'); return { net: d.net || {}, names: d.names || {} }; }catch(e){ return { net: {}, names: {} }; } })();
 function saveLearn(){ try{ localStorage.setItem('powerHourLearn', JSON.stringify(learnData)); }catch(e){} }
@@ -5121,7 +5181,7 @@ function refreshReviewList(dropId, backfill){
   reviewPending = reviewPending.filter(x => { const t = tasks.find(y => y.id === x.id); return t && !t.done && !isScheduledForFuture(t); }).map(x => tasks.find(y => y.id === x.id));
   reviewPending.sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority));
   if(!dropId && !backfill){ /* priorities or details changed: work out the ticks again from the order, keeping only what was ticked or unticked by hand */
-    const fresh = pickTasksForBudget(reviewPending, reviewBudget); sel.clear(); fresh.forEach(id => sel.add(id));
+    const fresh = pickPlan(reviewPending, reviewBudget); sel.clear(); fresh.forEach(id => sel.add(id));
     reviewManual.forEach((v, id) => { if(reviewPending.some(x => x.id === id)){ if(v) sel.add(id); else sel.delete(id); } });
   }
   if(backfill && wasTicked){ /* a ticked task left the plan: bring in the next best tasks to fill the time it freed up */
@@ -5144,6 +5204,7 @@ async function openTaskMenu(id, fromPlan){
   if(!t.done) add('✅ Complete', () => { boardMarkDone(id); refreshReviewList(id, true); });
   if(t.done) add('↩ Not done after all', () => { undoCompletedTask(id); refreshReviewList(id, true); });
   if(t.done) add('➕ Needs more time', () => addMoreOf(t));
+  if(!t.done && remMins(t) > 10 && timerState !== 'running' && timerState !== 'paused' && !fromPlan && !stepBlocked(t)) add('🌱 Just do 10 min now', () => startLittle(id, 10));
   add('😴 Snooze', () => snoozeFromReview(id));
   add('✏️ Edit', () => { if(fromPlan && qfOpen()){ editOpenedFromQF = true; document.getElementById('qf-modal').classList.add('hidden'); } else if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
   add('🎚 Priority', async () => { const k = await askChoice('Priority for “' + t.name + '”', 'Currently ' + PRIORITY_LABELS[t.priority], PRIORITIES.map(p => PRIORITY_LABELS[p]), -1); if(k >= 0){ setPriorityDirect(id, k); refreshReviewList(); } });
@@ -5194,6 +5255,7 @@ function renderReviewList(pending, selectedIds){
     isRolledOver(t) ? '<span class="tag-badge" title="Rolled over: not done yet from an earlier day">♻️</span>' : '',
     isMorningNow(t) ? '<span class="tag-badge" title="Morning routine: done first">🌅 morning</span>' : '',
     isBeforeEarliestTime(t) ? '<span class="tag-badge" title="Comes up once its start time arrives during the session">🌤 from ' + formatNotBeforeTime(t) + '</span>' : '',
+    t.id === moverPick ? '<span class="tag-badge" title="Not an everyday task, so it gets a small slot">🌱 moving forward</span>' : '',
     t.wantSoon ? '<span class="tag-badge" title="You moved this up, so it gets a place in the next plan">⭐ moved up</span>' : '',
     t.timeConstraint && isPastTimeConstraint(t) ? '<span class="tag-badge" title="Its time slot has passed">⏰ slot passed</span>' : (t.timeConstraint && isUrgentSlot(t) ? '<span class="tag-badge" title="Its time slot is close">⏰ due soon</span>' : ''),
     t.escalated ? '<span class="tag-badge" title="Bumped up for waiting">⏫</span>' : ''
@@ -5215,7 +5277,7 @@ function renderReviewList(pending, selectedIds){
       row.innerHTML = `
         <input type="checkbox" data-id="${t.id}" ${isIn ? 'checked' : ''}>
         <span class="priority-badge" style="color:var(--${t.priority})">${PRIORITY_LABELS[t.priority]}</span>
-        <span class="name-col"><span class="name review-edit-trigger" data-id="${t.id}" style="cursor:pointer;">${t.name}${isSplit(t) ? ' ✂️' : ''}
+        <span class="name-col"><span class="name review-edit-trigger" data-id="${t.id}" style="cursor:pointer;">${t.name}${isSplit(t) ? ' ✂️' : ''}${isIn && starterPlan.has(t.id) ? '<div style="color:var(--muted); font-size:0.75rem; font-weight:400;">just the first ' + planMins(t) + ' of ' + remMins(t) + ' min</div>' : ''}
           ${isIn ? '' : '<div style="color:var(--muted); font-size:0.75rem; font-weight:400;">' + reasonFor(t) + '</div>'}</span>
         ${(() => { const c = (isIn ? chips(t) : '') + tagBadgeHtml(t) + (t.selfcare ? '<span class="tag-badge" title="Self care">💗</span>' : ''); return c ? '<span class="chips-line">' + c + '</span>' : ''; })()}</span>
         <span class="mins">${planMins(t)} min</span>
@@ -5312,7 +5374,8 @@ document.getElementById('review-start-btn').onclick = () => {
   const checked = [...document.querySelectorAll('#review-list input:checked')].flatMap(cb => cb.dataset.group ? cb.dataset.group.split(',') : [cb.dataset.id]);
   if(checked.length === 0) return;
   sessionTaskIds = checked; sessionTimedIds = checked.filter(id => { const t = tasks.find(x => x.id === id); return t && isBeforeEarliestTime(t); });
-  sessionPlan = {}; checked.forEach(id => { const t = tasks.find(x => x.id === id); if(isSplit(t)) sessionPlan[id] = planMins(t); });
+  sessionPlan = {}; checked.forEach(id => { const t = tasks.find(x => x.id === id), m = planMins(t); if(starterPlan.has(id) && !(isSplit(t) && !t.autoSplit)) makeStarter(t, m); if(id === moverPick) t.moverOn = todayStr(); if(isSplit(t)) sessionPlan[id] = m; });
+  starterPlan = new Map(); moverPick = null; save();
   sessionMoveAround = budgetTagFilters.has('movearound'); sessionTagFilters = [...budgetTagFilters]; sessionMinsSinceBreak = loadBreakAcc();
   document.getElementById('review-modal').classList.add('hidden');
   beginRun();
@@ -6200,7 +6263,7 @@ document.getElementById('done-export-btn').onclick = () => {
 function resetRecurringTask(t, fromDate){
   t = { ...t, dueSeenOn: null };
   const interval = t.recurEveryDays || 1;
-  const reset = { ...t, ...(t.once || {}), once: undefined, undoBits: undefined, cancelRest: undefined, prevMins: 0, ...(t.autoSplit ? { splittable: false, autoSplit: false, chunkMins: undefined } : {}), done: false, doneMins: 0, secsBanked: 0, createdAt: Date.now(), staleSince: Date.now(), escalated: false, mustDo: false, passedOver: 0, lastDoneAt: Date.now() };
+  const reset = { ...t, ...(t.once || {}), once: undefined, undoBits: undefined, cancelRest: undefined, moverOn: undefined, weekPick: undefined, prevMins: 0, ...(t.autoSplit ? { splittable: false, autoSplit: false, chunkMins: undefined } : {}), done: false, doneMins: 0, secsBanked: 0, createdAt: Date.now(), staleSince: Date.now(), escalated: false, mustDo: false, passedOver: 0, lastDoneAt: Date.now() };
   if(Array.isArray(t.recurDays) && t.recurDays.length){
     const base = fromDate ? new Date(fromDate + 'T12:00:00') : new Date();
     reset.scheduledDate = null; reset.scheduleArrived = false;
@@ -6319,12 +6382,14 @@ function drawReportHighlights(done){
   const box = document.getElementById('report-highlights'); box.innerHTML = starBanner(openDay < todayStr() ? openDay : todayStr()); if(!done.length) return;
   const names = l => [...new Set(l.map(t => t.name))].slice(0, 3).join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : '');
   const old = done.filter(t => !t.partial && ['p3', 'p4', 'p5'].includes(t.priority) && daysSince(t.createdAt) >= 14), ids = new Set(old.map(t => t.id));
-  const wait = done.filter(t => !t.partial && (t.escalated || t.mustDo) && !ids.has(t.id)), rec = done.filter(t => t.recurring), big = done.reduce((m, t) => t.mins > m.mins ? t : m, done[0]);
+  const wait = done.filter(t => !t.partial && (t.escalated || t.mustDo) && !ids.has(t.id)) , big = done.reduce((m, t) => t.mins > m.mins ? t : m, done[0]);
   const steps = done.filter(t => hasTag(t, 'errands') && t.steps > 0).reduce((s, t) => s + t.steps, 0);
-  const rows = [['🏋️', 'Biggest task', big.name + ' · ' + big.mins + ' min']];
+  const cr = splitCredit(done), rows = [];
+  if(cr.kept.n) rows.push(['🏠', 'Kept things running', creditLine(cr.kept)]);
+  if(cr.moved.n) rows.push(['🌱', 'Moved forward', creditLine(cr.moved) + ': ' + cr.moved.names.slice(0, 3).join(', ') + (cr.moved.names.length > 3 ? ' and ' + (cr.moved.names.length - 3) + ' more' : '')]);
+  rows.push(['🏋️', 'Biggest task', big.name + ' · ' + big.mins + ' min']);
   if(old.length) rows.push(['🎯', 'Finally conquered', names(old)]);
   if(wait.length) rows.push(['👍', 'Had been waiting', names(wait)]);
-  if(rec.length) rows.push(['🔥', 'Kept up', names(rec)]);
   if(steps) rows.push(['👣', 'Steps', steps.toLocaleString()]);
   const card = document.createElement('div'); card.className = 'highlight-stat-card'; card.style.marginBottom = '12px';
   rows.forEach(([ic, l, v]) => { const r = document.createElement('div'); r.className = 'eod-row'; r.innerHTML = '<span></span><div><div class="eod-l"></div><div class="eod-v"></div></div>'; r.children[0].textContent = ic; r.querySelector('.eod-l').textContent = l; r.querySelector('.eod-v').textContent = v; card.appendChild(r); });
@@ -6721,6 +6786,7 @@ function renderDayLog(){
 
   list.innerHTML = `
     <div style="color:var(--muted); font-size:0.85rem; margin-bottom:4px;">${entry.completedCount} task${entry.completedCount !== 1 ? 's' : ''} • ${entry.totalMins} min</div>
+    ${entry.kept && entry.kept.n ? `<div style="margin-bottom:4px; font-size:0.88rem;">🏠 Kept things running: <b>${creditLine(entry.kept)}</b></div>` : ''}${entry.moved && entry.moved.n ? `<div style="margin-bottom:8px; font-size:0.88rem;">🌱 Moved forward: <b>${creditLine(entry.moved)}</b></div>` : ''}
     ${entry.habits ? `<div style="margin-bottom:10px; color:var(--muted); font-size:0.85rem;">🔥 Habits kept: <b style="color:var(--text);">${entry.habits.done} of ${entry.habits.total}</b></div>` : ''}
     ${entry.star ? `<div style="margin-bottom:10px; padding:8px 10px; border-radius:10px; ${entry.star.done ? 'background:linear-gradient(135deg,#FFD166,#FF9F43); color:#2a1500; font-weight:700;' : 'border:1px dashed var(--hairline); color:var(--muted);'}">${entry.star.done ? '🌟 Star task achieved: ' : '⭐ Star task (not done): '}${String(entry.star.name).replace(/</g, '&lt;')}</div>` : ''}
     <div style="color:var(--muted); font-size:0.8rem; margin-bottom:12px;">👣 ${entry.actualSteps.toLocaleString()} / ${entry.stepGoal.toLocaleString()} steps</div>
@@ -6804,7 +6870,41 @@ function checkDayRolloverCore(){
   const n = countFinished(getAllCompleted());
   clearDay(true, true).then(ok => { if(ok) showToast('☀️ New day: ' + n + ' logged, repeats are back'); });
 }
-function checkDayRollover(){ checkDayRolloverCore(); setTimeout(checkPendingReview, 900); }
+function checkDayRollover(){ checkDayRolloverCore(); setTimeout(checkPendingReview, 900); setTimeout(checkClearOut, 2600); }
+/* ---- 🧹 once a week: the three tasks that have waited longest ---- */
+function clearOutList(){ return tasks.filter(t => !t.done && !t.recurring && !t.microGoal && !t.autoWalk && !isScheduledForFuture(t) && !weekPicked(t) && daysSince(t.createdAt || Date.now()) >= 7).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).slice(0, 3); }
+function checkClearOut(){
+  if(!features.clearOut || isHoliday()) return;
+  let last = 0; try{ last = parseInt(localStorage.getItem('powerHourClearOut') || '0') || 0; }catch(e){}
+  if(!last){ try{ localStorage.setItem('powerHourClearOut', String(Date.now() - 6 * 864e5)); }catch(e){} return; } /* first one comes tomorrow, not the moment the app updates */
+  const h = new Date().getHours(); if(Date.now() - last < 7 * 864e5 - 6 * 3600000 || h < 8 || h >= 21) return;
+  if(timerState === 'running' || timerState === 'paused') return;
+  if([...document.querySelectorAll('.modal')].some(m => m.id === 'add-modal' ? m.classList.contains('modal-open') : (!m.classList.contains('hidden') && getComputedStyle(m).display !== 'none'))) return;
+  if(!clearOutList().length) return;
+  openClearOut();
+}
+function openClearOut(){
+  const list = clearOutList(); try{ localStorage.setItem('powerHourClearOut', String(Date.now())); }catch(e){}
+  if(!list.length){ showToast('🧹 Nothing has been waiting more than a week'); return; }
+  const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 240; const card = document.createElement('div'); card.className = 'modal-card'; m.appendChild(card);
+  card.innerHTML = '<h3>🧹 Weekly clear-out</h3><p style="color:var(--muted); font-size:0.9rem;">These have waited longest. It’s fine to let things go.</p>';
+  const close = () => m.remove(); m.addEventListener('click', e => { if(e.target === m) close(); });
+  list.forEach(t => {
+    const id = t.id, box = document.createElement('div'); box.className = 'co-card'; card.appendChild(box);
+    const draw = msg => {
+      box.innerHTML = '<div class="co-n"></div><div class="co-s"></div><div class="co-b"></div>'; const b = box.querySelector('.co-b');
+      box.querySelector('.co-n').textContent = t.name; box.querySelector('.co-s').textContent = msg ? msg.text : 'waiting ' + daysSince(t.createdAt) + ' days · ' + remMins(t) + ' min';
+      const btn = (l, fn, c) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = l; if(c) x.className = c; x.onclick = fn; b.appendChild(x); };
+      if(msg){ btn('Undo', () => { msg.undo(); save(); render(); draw(); }); return; }
+      btn('This week', () => { t.weekPick = Date.now(); save(); render(); draw({ text: '✓ First in line for the 🌱 slot this week', undo: () => { delete t.weekPick; } }); });
+      if(remMins(t) > 10 && !(isSplit(t) && !t.autoSplit)) btn('Smaller', () => { const was = { splittable: t.splittable, autoSplit: t.autoSplit, chunkMins: t.chunkMins }, c = remMins(t) >= 20 ? 10 : 5; makeStarter(t, c); t.weekPick = Date.now(); save(); render(); draw({ text: '✓ Now in ' + c + '-min bits, starting this week', undo: () => { Object.assign(t, was); delete t.weekPick; } }); });
+      btn('Let it go', () => { const at = tasks.indexOf(t); deleteTaskById(id); draw({ text: '✓ Gone. One less thing.', undo: () => { if(!tasks.some(x => x.id === id)){ tasks.splice(Math.min(at < 0 ? tasks.length : at, tasks.length), 0, t); restoreLinks(id); } } }); });
+    };
+    draw();
+  });
+  const foot = document.createElement('div'); foot.className = 'modal-actions'; const d = document.createElement('button'); d.type = 'button'; d.className = 'add-btn'; d.textContent = 'Done'; d.onclick = close; foot.appendChild(d); card.appendChild(foot);
+  document.body.appendChild(m);
+}
 /* ---- morning after: a gentle prompt about the day before, with a chance to tick off anything forgotten ---- */
 function dayLogEntryFor(date){
   let e = dayLog.find(x => x.date === date);
@@ -6832,7 +6932,7 @@ function tickOffForDay(date){
       const ids = [...picked]; if(!ids.length) return;
       const e = dayLogEntryFor(date), rid = currentTaskId();
       ids.forEach(id => { const t = tasks.find(x => x.id === id); if(!t) return;
-        e.tasks.push({ name: t.name, base: t.name, mins: t.mins, priority: t.priority, tag: t.tag, steps: 0 }); e.completedCount = (e.completedCount || 0) + 1; e.totalMins = (e.totalMins || 0) + (t.mins || 0);
+        e.tasks.push({ name: t.name, base: t.name, mins: t.mins, priority: t.priority, tag: t.tag, steps: 0 }); e.completedCount = (e.completedCount || 0) + 1; e.totalMins = (e.totalMins || 0) + (t.mins || 0); { const k = isEveryday(t) ? 'kept' : 'moved'; e[k] = e[k] || { n: 0, mins: 0 }; e[k].n++; e[k].mins += t.mins || 0; }
         if(t.habit){ t.habitLog = t.habitLog || []; if(!t.habitLog.includes(date)){ t.habitLog.push(date); t.habitLog.sort(); } }
         if(!t.recurring) tasks = tasks.filter(x => x.id !== id); }); /* one-off tasks are finished; repeating ones stay for their next turn */
       try{ localStorage.setItem('powerHourDayLog', JSON.stringify(dayLog)); }catch(_){}
@@ -6873,8 +6973,9 @@ async function clearDay(skipConfirm, quiet){
 
   const completedToday = getAllCompleted();
   const starLog = (features.intentions && star && star.day <= logDate) ? { name: star.name, done: star.day === logDate && starDoneOn(logDate) } : null;
+  const credit = splitCredit(completedToday);
   dayLog.push({
-    date: logDate,
+    date: logDate, kept: credit.kept, moved: { n: credit.moved.n, mins: credit.moved.mins },
     star: starLog,
     habits: (() => { const hs = tasks.filter(t => t.habit && !t.microGoal && !(t.scheduledDate && t.scheduledDate > logDate)); return hs.length ? { done: hs.filter(t => t.done).length, total: hs.length } : null; })(),
     completedCount: completedToday.filter(t => !t.partial).length,
@@ -7500,7 +7601,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2026-12-30-c';
+const APP_VERSION = '2026-12-30-e';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -7521,6 +7622,8 @@ const FEATURE_TOGGLES = [
   ['habits', '🔥 Habits & streaks', 'Mark tasks like flossing as habits. Every completion gives instant XP, confetti and a streak that grows day by day (one "freeze" a week forgives a missed day). Level up and earn badges.'],
   ['intentions', '⭐ Star task (intentions)', 'At the end of the day, pick the one thing you will be proudest of doing tomorrow. It pops up each morning, is favoured over other tasks of the same priority, and gets a big celebration in your end-of-day report.'],
   ['morningRoutine', '🌅 Morning routine first', 'Tasks marked as morning routine are planned and done before everything else, until the cut-off hour below.'],
+  ['moveForward', '🌱 Move something forward', 'Every Power Hour keeps about 10 minutes for a task that isn’t an everyday one: the highest priority first, then whatever has waited longest. Must-dos and P1s are never moved out for it.'],
+  ['clearOut', '🧹 Weekly clear-out', 'Once a week, look at the three tasks that have waited longest: do it this week, make it smaller, or let it go.'],
   ['quickNote', '📝 Quick notes', 'A button on the timer to jot down a thought and sort it later.'],
   ['bankTime', '⏳ Bank time', 'An Interrupted button on the timer that keeps the time you spent and plans the rest for later.'],
   ['timePresets', '⏱ Time shortcuts', 'One-tap time buttons when starting a Power Hour.'],
@@ -7738,6 +7841,10 @@ function renderInsights(){
   const max = Math.max(1, ...stats.map(x => x.count));
   const dow = d => ['Su','Mo','Tu','We','Th','Fr','Sa'][new Date(d + 'T12:00:00').getDay()];
   let html = '<div class="ins-bars">' + stats.map(x => `<div class="ins-bar"><span>${x.count}</span><div class="ins-bar-fill" style="height:${Math.round(x.count / max * 80)}%"></div><span>${dow(x.d)}</span></div>`).join('') + '</div>';
+  { const cr = splitCredit(getAllCompleted()), tot = { kept: { n: cr.kept.n, mins: cr.kept.mins }, moved: { n: cr.moved.n, mins: cr.moved.mins } };
+    dayLog.filter(e => days.includes(e.date)).forEach(e => ['kept', 'moved'].forEach(k => { if(e[k]){ tot[k].n += e[k].n; tot[k].mins += e[k].mins; } }));
+    if(tot.kept.n) html += `<div class="ins-stat"><span>🏠 Kept things running</span><b>${creditLine(tot.kept)}</b></div>`;
+    if(tot.moved.n) html += `<div class="ins-stat"><span>🌱 Moved forward</span><b>${creditLine(tot.moved)}</b></div>`; }
   html += `<div class="ins-stat"><span>Tasks completed</span><b>${total}</b></div><div class="ins-stat"><span>Focused minutes</span><b>${mins}</b></div><div class="ins-stat"><span>Steps logged</span><b>${steps.toLocaleString()}</b></div>`;
   { const logs = days.map(d => dayLog.filter(e => e.date === d && e.star).map(e => e.star)).flat(); if(star && days.includes(star.day) && star.day === todayStr()) logs.push({ done: starDoneOn(star.day) }); if(logs.length) html += `<div class="ins-stat"><span>⭐ Star tasks achieved</span><b>${logs.filter(x => x.done).length} of ${logs.length}</b></div>`; }
   { const hl = days.map(d => dayLog.filter(e => e.date === d && e.habits).map(e => e.habits)).flat(); if(hl.length){ const dn = hl.reduce((a, x) => a + x.done, 0), tt = hl.reduce((a, x) => a + x.total, 0); html += `<div class="ins-stat"><span>🔥 Habits kept</span><b>${dn} of ${tt}</b></div>`; } }
