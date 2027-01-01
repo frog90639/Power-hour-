@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2027-01-01e one-day -->
+<!-- Power Hour · build 2027-01-01f one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1572,7 +1572,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14l</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14m</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -2205,7 +2205,7 @@ function checkMorningQuestions(){
 function isRolledOver(t){ if(!t || !t.recurring || t.done || isScheduledForFuture(t) || hasProgressToday(t)) return false; const d = todayStr();
   if(t.lastDoneAt){ const x = new Date(t.lastDoneAt), ds = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); if(ds >= d) return false; } /* it came back (reset) today, so it's not rolled over */
   return !!((t.scheduledDate && t.scheduledDate < d) || (t.dueSeenOn && t.dueSeenOn < d)); }
-/* ---------- 🎟 scratch card: one a day for a repeating task missed 7 days running ---------- */
+/* ---------- 🎟 scratch card: one a day for a P1 that repeats, or that climbed to P1, and hasn't been done for 7 days ---------- */
 function scratchState(){ try{ const x = JSON.parse(localStorage.getItem('powerHourScratch') || 'null'); return x && x.day === todayStr() ? x : null; }catch(e){ return null; } }
 function saveScratch(x){ try{ localStorage.setItem('powerHourScratch', JSON.stringify(x)); }catch(e){} }
 /* days missed beyond what its repeat allows: a daily task not done for a week is 7, a weekly one needs two weeks */
@@ -2215,7 +2215,8 @@ function missedDays(t){
   const last = done.length ? done[done.length - 1] : iso(t.createdAt || Date.now());
   return dayNum(today) - dayNum(last) - holidayBetween(last, today) - (habitGap(t) - 1);
 }
-const scratchable = t => !!(t.recurring && !t.done && !t.autoWalk && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t) && !stepBlocked(t) && !hasProgressToday(t));
+/* only P1s: repeating ones, or any task that climbed to P1 by itself */
+const scratchable = t => !!(t.priority === 'p1' && (t.recurring || t.autoUp) && !t.done && !t.autoWalk && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t) && !stepBlocked(t) && !hasProgressToday(t));
 function checkScratchCard(){
   if(!features.scratchCard || isHoliday() || document.getElementById('scratch-card')) return;
   if(timerState === 'running' || timerState === 'paused') return;
@@ -2235,7 +2236,7 @@ function showScratchCard(t, st){
   document.body.appendChild(m);
   const $ = c => m.querySelector(c), cv = $('canvas'), go = $('.sc-go'), later = $('.sc-later');
   const mins = remMins(t);
-  $('.sc-name').textContent = t.name; $('.sc-info').textContent = 'Not done for ' + missedDays(t) + ' days · ' + mins + ' min';
+  $('.sc-name').textContent = t.name; $('.sc-info').textContent = (t.recurring ? 'Not done for ' : 'Waiting for ') + missedDays(t) + ' days · ' + mins + ' min';
   if(!st.until) later.style.display = ''; else $('.sc-sub').textContent = 'It’s been an hour. Scratch, then commit.';
   const r = cv.parentNode.getBoundingClientRect(), W = cv.width = Math.round(r.width) || 300, H = cv.height = Math.round(r.height) || 170, g = cv.getContext('2d');
   const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, '#8d8aa8'); grad.addColorStop(0.5, '#c9c6de'); grad.addColorStop(1, '#7f7c9c');
@@ -7870,7 +7871,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2027-01-01-e';
+const APP_VERSION = '2027-01-01-f';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -7891,7 +7892,7 @@ const FEATURE_TOGGLES = [
   ['habits', '🔥 Habits & streaks', 'Mark tasks like flossing as habits. Every completion gives instant XP, confetti and a streak that grows day by day (one "freeze" a week forgives a missed day). Level up and earn badges.'],
   ['intentions', '⭐ Star task (intentions)', 'At the end of the day, pick the one thing you will be proudest of doing tomorrow. It pops up each morning, is favoured over other tasks of the same priority, and gets a big celebration in your end-of-day report.'],
   ['morningRoutine', '🌅 Morning routine first', 'Tasks marked as morning routine are planned and done before everything else, until the cut-off hour below.'],
-  ['scratchCard', '🎟 Scratch card', 'When a repeating task has been missed 7 days running, a card appears (one a day). Scratch it, then commit and do it. You can delay it by an hour once.'],
+  ['scratchCard', '🎟 Scratch card', 'When a P1 that repeats, or a task that climbed to P1, hasn’t been done for 7 days, a card appears (one a day). Scratch it, then commit and do it. You can delay it by an hour once.'],
   ['moveForward', '🚀 Move something forward', 'Every Power Hour keeps about 10 minutes for a task that isn’t an everyday one: the highest priority first, then whatever has waited longest. Must-dos and P1s are never moved out for it.'],
   ['clearOut', '🧹 Weekly clear-out', 'Once a week, look at the three tasks that have waited longest: do it this week, make it smaller, or let it go.'],
   ['quickNote', '📝 Quick notes', 'A button on the timer to jot down a thought and sort it later.'],
