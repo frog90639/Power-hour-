@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2027-01-01k one-day -->
+<!-- Power Hour · build 2027-01-01m one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -609,6 +609,7 @@
 </button>
 <div id="home-next" class="hidden"></div>
 <button class="start-btn" id="open-pick-btn" title="Pick tasks for my time">▶ Start a Power Hour</button>
+<button type="button" id="home-due" class="hidden" style="display:block; width:100%; margin:-2px 0 10px; padding:8px 10px; background:none; border:none; color:var(--muted); font-size:0.9rem; text-align:center; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></button>
 <div class="top-action-row" style="display:none;"><!-- opened from the Home tiles and the More sheet -->
   <button class="eod-link" id="open-report-btn" title="End of day — Completed report">🌇 End of day</button>
   <button class="eod-link" id="open-dayplan-btn" title="Plan when you're doing what">🗓 Plan a day</button>
@@ -1248,7 +1249,7 @@
     <p>Everyday tasks can fill all your time, so each Power Hour of 15 minutes or more keeps a small <b>🚀 slot</b> (about 10 minutes) for something that isn’t an everyday task: the highest priority first, then whatever has waited longest. A long task gets just its first few minutes, and the rest is saved. Must-dos and P1s are never moved out for it. Tap a longer task and choose <b>Just do 10 min now</b> to make a start any time. <b>End of day</b> shows what you kept running and what you moved forward, and once a week the <b>🧹 Clear-out</b> helps you let old tasks go.</p>
 
     <h4>Tasks that sit too long</h4>
-    <p>A pending task moves up a priority after a set number of days (one that’s put off, or waiting for the step before it, doesn’t move until it can start), up to P1 at most. A task you set to P1 yourself that stays put is flagged <b>❗ must do</b>, which is hard to untick. Timings are in <b>Settings → Features &amp; behaviour → Escalation timing</b>, where you can also see <b>aging tasks</b>. Editing only restarts a task's clock if you change its priority, date or age.</p>
+    <p>A pending task moves up a priority after a set number of days (one that’s put off, or waiting for the step before it, doesn’t move until it can start; one with a <b>deadline</b> moves up in time to reach P1 by the day before, sooner if it’s long), up to P1 at most. A task you set to P1 yourself that stays put is flagged <b>❗ must do</b>, which is hard to untick. Timings are in <b>Settings → Features &amp; behaviour → Escalation timing</b>, where you can also see <b>aging tasks</b>. Editing only restarts a task's clock if you change its priority, date or age.</p>
 
     <h4>Tags and Quick tidy</h4>
     <p>Tags (🎧 No hands, 🏃 Errands, 🚶 Move around) let you filter what the timer picks. If you've been away for 5+ hours, a <b>Quick tidy</b> prompt offers to tag anything untagged.</p>
@@ -1572,7 +1573,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14r</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 4px 0 2px; line-height:1.25; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14t</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 4px 0 2px; line-height:1.25; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -1735,7 +1736,7 @@ const DEFAULT_MQ_ANSWERS = [
   { label: '⚡ Urgent today (treat as P1)', action: 'urgent' },
   { label: '😴 Not today (snooze to tomorrow)', action: 'skip' }
 ];
-const DEFAULT_FEATURES = { habits: true, intentions: true, morningQ: true, quickNote: true, bankTime: true, morningRoutine: true, moveForward: true, clearOut: true, scratchCard: true, routineUntil: 12, timePresets: true, mqUntil: 12, learn: true, planMove: true, presetList: [15, 30, 45, 60, 90], mqAnswers: DEFAULT_MQ_ANSWERS };
+const DEFAULT_FEATURES = { habits: true, intentions: true, morningQ: true, quickNote: true, bankTime: true, morningRoutine: true, moveForward: true, clearOut: true, scratchCard: true, dueCheck: true, routineUntil: 12, timePresets: true, mqUntil: 12, learn: true, planMove: true, presetList: [15, 30, 45, 60, 90], mqAnswers: DEFAULT_MQ_ANSWERS };
 let features = (() => { try{ return Object.assign({}, DEFAULT_FEATURES, JSON.parse(localStorage.getItem('powerHourFeatures') || '{}')); }catch(e){ return Object.assign({}, DEFAULT_FEATURES); } })();
 function saveFeatures(){ try{ localStorage.setItem('powerHourFeatures', JSON.stringify(features)); }catch(e){} }
 const minsDisplay = document.getElementById('mins-display');
@@ -2080,6 +2081,29 @@ function getTimeConstraintDeadlineMinutes(t){
 /* a slot is "urgent" once the time left before it is no more than a margin (about 3x the task's length, at least 90 min) —
    far-off deadlines don't push anything forward, near ones do */
 function slotWindowMins(t){ return Math.max(90, 3 * remMins(t)); }
+/* how close a deadline really is, allowing for the work left (about 30 min a day) and for any later steps that wait on this one */
+function dueInfo(t, after, depth){
+  if(!t || t.done || (depth || 0) > 40) return null;
+  const work = Math.max(1, t.mins - (t.doneMins || 0)) + (after || 0), out = [];
+  if(t.dueDate){ const days = dayNum(t.dueDate) - dayNum(todayStr()); out.push({ due: t.dueDate, days, spare: days - (Math.ceil(work / 30) - 1) }); }
+  tasks.forEach(x => { if(x.afterId !== t.id || x.done) return; const i = dueInfo(x, 0, (depth || 0) + 1); if(i){ const more = Math.ceil((work + Math.max(1, x.mins - (x.doneMins || 0))) / 30) - Math.ceil(Math.max(1, x.mins - (x.doneMins || 0)) / 30); out.push({ due: i.due, days: i.days, spare: i.spare - more }); } });
+  return out.sort((a, b) => a.spare - b.spare)[0] || null;
+}
+function dueNow(t){ const i = dueInfo(t); return !!(i && i.days <= 0); }
+/* P3 with a week to spare, P2 with three days, P1 from the day before. Each level is applied once, so lowering it yourself sticks. Returns the old priority if it moved. */
+function applyDeadline(t){
+  const i = dueInfo(t); let ch = false;
+  if(t.dueUp && (!i || t.dueUp.key !== i.due)){ if(t.priority === t.dueUp.to){ t.priority = t.dueUp.from; t.autoUp = t.dueUp.autoUp; t.escalated = t.dueUp.escalated; } delete t.dueUp; ch = true; } /* deadline moved or removed: back to where it was */
+  if(!i){ if(t.dueSeen){ delete t.dueSeen; ch = true; } return { ch }; }
+  const want = i.spare <= 1 ? 0 : i.spare <= 3 ? 1 : i.spare <= 7 ? 2 : 9, seen = t.dueSeen && t.dueSeen.key === i.due ? t.dueSeen.lvl : 9;
+  if(want >= seen) return { ch };
+  t.dueSeen = { key: i.due, lvl: want };
+  if(PRIORITIES.indexOf(t.priority) <= want) return { ch: true };
+  const from = t.priority;
+  if(!t.dueUp) t.dueUp = { from: (t.once && t.once.priority) || from, autoUp: !!t.autoUp, escalated: !!t.escalated, key: i.due };
+  t.priority = PRIORITIES[want]; t.dueUp.to = t.priority; t.autoUp = true; t.escalated = true;
+  return { ch: true, from };
+}
 function dueState(t){ if(!t.dueDate || t.done) return null; const d = todayStr(); return t.dueDate < d ? 'overdue' : (t.dueDate === d ? 'today' : 'later'); }
 function isUrgentSlot(t){
   if(dueState(t) === 'later') return false; /* the time of day only bites on the due date */
@@ -2271,7 +2295,7 @@ function showScratchCard(t, st){
 }
 setTimeout(checkScratchCard, 2600);
 setInterval(checkScratchCard, 60 * 1000);
-function escalateStaleTasks(){
+function escalateStaleTasks(quiet){
   if(isHoliday()) return false; /* holiday: nothing goes stale */
   revertOneOffs();
   { let ch = false; const d = todayStr(); tasks.forEach(t => { if(!t.recurring) return; if(t.done || isScheduledForFuture(t)){ if(t.dueSeenOn){ t.dueSeenOn = null; ch = true; } } else if(!t.dueSeenOn){ t.dueSeenOn = d; ch = true; } }); if(ch) save(); }
@@ -2300,6 +2324,8 @@ function escalateStaleTasks(){
     /* a task the app moved up stops at P1: only a P1 you chose yourself can become a must do */
     if(t.escalated && !t.autoUp){ t.autoUp = true; changed = true; }
     if(t.autoUp && t.mustDo){ t.mustDo = false; changed = true; }
+
+    { const r = applyDeadline(t); if(r.ch) changed = true; } /* silent: you set the deadline, so this is expected */
 
     // cascade through as many levels as the accumulated staleness justifies in one pass
     let guard = 0;
@@ -2342,7 +2368,7 @@ function escalateStaleTasks(){
     }
   });
   if(changed) save();
-  if(escalatedNow.length || mustDoNow.length) notifyEscalations(escalatedNow, mustDoNow);
+  if(!quiet && (escalatedNow.length || mustDoNow.length)) notifyEscalations(escalatedNow, mustDoNow);
   return changed;
 }
 
@@ -2395,6 +2421,7 @@ function updateHome(){
     ['⋯', 'More', 'more', isHoliday() ? '🏖 Holiday on' : '']
   ];
   drawHomeNext(pend, doneToday);
+  drawHomeDue();
   homeSearch();
   grid.innerHTML = '';
   btns.forEach(([ic, label, act, sub]) => {
@@ -2415,6 +2442,19 @@ function updateHome(){
   });
 }
 /* the top of Home: what's next today, and how it's going */
+/* one quiet line under Start, only on days when something is due (or overdue) */
+function drawHomeDue(){
+  const b = document.getElementById('home-due'); if(!b) return;
+  const list = isHoliday() ? [] : tasks.filter(t => !t.done && !t.microGoal && ['today', 'overdue'].includes(dueState(t))).sort((a, c) => a.dueDate < c.dueDate ? -1 : a.dueDate > c.dueDate ? 1 : PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(c.priority));
+  b.classList.toggle('hidden', !list.length); b.style.display = list.length ? 'block' : 'none'; if(!list.length) return;
+  const late = list.filter(t => dueState(t) === 'overdue').length, now = list.length - late;
+  b.textContent = '📅 ' + (list.length === 1 ? (late ? 'Overdue: ' : 'Due today: ') + list[0].name : [now ? now + ' due today' : '', late ? late + ' overdue' : ''].filter(Boolean).join(', '));
+  b.onclick = async () => {
+    if(list.length === 1){ openTaskMenu(list[0].id, false); return; }
+    const i = await askChoice('📅 Due', '', list.map(t => t.name + '||' + (dueState(t) === 'overdue' ? 'was due ' + niceDate(t.dueDate) : 'today') + ' · ' + remMins(t) + ' min'), -1, 'Close');
+    if(i >= 0) openTaskMenu(list[i].id, false);
+  };
+}
 function drawHomeNext(pend, doneN){
   const box = document.getElementById('home-next'); if(!box) return;
   const live = (timerState === 'running' || timerState === 'paused') && currentIndex !== -1;
@@ -2442,6 +2482,7 @@ function openHomeMore(){
   add('🌇 End of day', '', tap('open-report-btn'));
   add('🗓️ Calendar', '', tap('settings-calendar-btn'));
   add('📊 History', '', tap('settings-insights-btn'));
+  add('📅 Deadlines', '', () => openDueCheck(null, null));
   add('🧹 Clear-out', '', openClearOut);
   if(features.habits) add('🔥 Habits', 'Level ' + levelAt(game.xp), openStreaks);
   add(isHoliday() ? '🏖 End holiday' : '🏖 Holiday', isHoliday() ? 'On' : '', toggleHoliday);
@@ -2986,6 +3027,7 @@ function addTaskNow(){
   const notBeforeTime = notBeforeInput.value || null;
   const recurEveryDays = Math.max(1, parseInt(recurIntervalInput.value) || 1);
   const afterRaw = document.getElementById('add-after-select').value, beforeRaw = document.getElementById('add-before-select').value;
+  if(dueDate) setTimeout(() => { if(escalateStaleTasks(true)) render(); }, 0);
   const newTask = { id: uid(), name, mins: pendingMins, priority: pendingPriority, tag: pendingTag[0] || null, tags: pendingTag.slice(), selfcare: pendingSelfcare, steps, recurring: recurringCb.checked, recurEveryDays, recurDays: addRecur.get(), ...addSplit.get(), doneMins: 0, done: false, createdAt: Date.now(), staleSince: Date.now(), scheduledDate, dueDate, timeConstraint, notBeforeTime };
   newTask.notes = (document.getElementById('add-notes-input').value || '').trim() || null;
   newTask.question = (document.getElementById('add-question-input').value || '').trim() || null;
@@ -3267,7 +3309,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
     t.recurDays = editRecur.get();
     { const sp = editSplit.get(); t.splittable = sp.splittable; t.chunkMins = sp.chunkMins; t.autoSplit = false; /* the user now owns the bits, so they survive the recurring reset */ if(!sp.splittable) t.doneMins = 0; }
     { const nd = document.getElementById('edit-date-input').value || null; if(nd !== (t.scheduledDate || null)) t.putOffTo = nd; t.scheduledDate = nd; }
-    t.dueDate = document.getElementById('edit-due-date-input').value || null;
+    t.dueDate = document.getElementById('edit-due-date-input').value || null; setTimeout(() => { if(escalateStaleTasks(true)) render(); }, 0);
     t.notBeforeTime = document.getElementById('edit-not-before-input').value || null;
     t.scheduleArrived = false;
     t.timeConstraint = editTimeLimit === 'specific' ? (document.getElementById('edit-time-specific-input').value || null) : editTimeLimit;
@@ -3297,7 +3339,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
       t.staleSince = Date.now(); // a deliberate change to priority, date or age gives it a fresh window; a rename or tweak does not
       t.escalated = false;
       t.mustDo = false;
-      if(prevPriority !== t.priority){ t.autoUp = false; t.noClimb = false; }
+      if(prevPriority !== t.priority){ t.autoUp = false; t.noClimb = false; delete t.dueUp; }
     }
     if(inSess){ if(isSplit(t) && sessionPlan[t.id]) delete sessionPlan[t.id]; growth = runMins(t) - wasRun;
       if(isCur && growth){ /* the running timer follows the edit */ const d = Math.max(growth * 60, -Math.max(0, secondsLeft - 1)); secondsLeft += d; taskEndTime += d * 1000; persistSession(); } }
@@ -3710,8 +3752,8 @@ function resumeSessionIfDone(){
 }
 /* moving an everyday P1 down to P2, for today or for keeps */
 function easeToP2(t, forGood){
-  const was = { priority: t.priority, autoUp: t.autoUp, noClimb: t.noClimb, mustDo: t.mustDo, escalated: t.escalated, once: t.once ? Object.assign({}, t.once) : undefined, partialOn: t.partialOn };
-  if(forGood){ if(t.once){ delete t.once.priority; delete t.once.autoUp; if(!Object.keys(t.once).length) t.once = undefined; } t.noClimb = true; t.escalated = false; t.staleSince = Date.now(); }
+  const was = { priority: t.priority, autoUp: t.autoUp, noClimb: t.noClimb, dueUp: t.dueUp, mustDo: t.mustDo, escalated: t.escalated, once: t.once ? Object.assign({}, t.once) : undefined, partialOn: t.partialOn };
+  if(forGood){ if(t.once){ delete t.once.priority; delete t.once.autoUp; if(!Object.keys(t.once).length) t.once = undefined; } t.noClimb = true; t.escalated = false; t.staleSince = Date.now(); delete t.dueUp; }
   else { t.once = Object.assign({}, t.once || {}); if(!('priority' in t.once)){ t.once.priority = t.priority; t.once.autoUp = t.autoUp; } t.partialOn = todayStr(); }
   t.priority = 'p2'; t.autoUp = false; t.mustDo = false; save(); render();
   return () => { Object.assign(t, was); save(); render(); };
@@ -4789,6 +4831,54 @@ function formatNotBeforeTime(t){
   return m[1] + ':' + m[2];
 }
 
+/* P1 to P3 tasks that could do with a deadline: one-offs, and repeating ones not done for 5 days */
+function needsDue(t){ return ['p1', 'p2', 'p3'].includes(t.priority) && !t.done && !t.microGoal && !t.autoWalk && !t.noDueAsk && !isSelfCare(t) && !isScheduledForFuture(t) && !isWaitingOn(t) && !dueInfo(t) && (!t.recurring || missedDays(t) >= 5); }
+function dueCheckList(){ return tasks.filter(needsDue).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) || (a.createdAt || 0) - (b.createdAt || 0)); }
+let dueNudgeNow = false;
+function drawDueNudge(budget){
+  const old = document.getElementById('review-due-nudge'); if(old) old.remove();
+  if(!features.dueCheck || document.getElementById('review-p1-nudge')) return;
+  const n = dueCheckList().length; if(!n) return;
+  let last = ''; try{ last = localStorage.getItem('powerHourDueNudge') || ''; }catch(e){}
+  if(!dueNudgeNow && last === todayStr()) return; /* once a day at most */
+  if(!dueNudgeNow){ dueNudgeNow = true; try{ localStorage.setItem('powerHourDueNudge', todayStr()); }catch(e){} }
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'review-due-nudge'; b.textContent = '📅 ' + (n === 1 ? 'One task' : n + ' tasks') + ' could do with a deadline';
+  b.style.cssText = 'display:block; width:100%; text-align:left; background:none; border:1px dashed var(--hairline); border-radius:10px; color:var(--muted); padding:9px 12px; margin:0 0 10px; font-size:0.84rem; cursor:pointer;';
+  b.onclick = () => openDueCheck(null, budget);
+  const list = document.getElementById('review-list'); list.parentNode.insertBefore(b, list);
+}
+function openDueCheck(only, budget){
+  const SHOW = 5, all = only ? [only] : dueCheckList(), list = all.slice(0, SHOW);
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'due-check'; m.style.zIndex = 400;
+  const card = document.createElement('div'); card.className = 'modal-card'; card.style.cssText = 'max-height:85vh; overflow-y:auto;'; m.appendChild(card);
+  const h = document.createElement('h3'); h.textContent = '📅 ' + (only ? 'Deadline' : 'Give it a deadline?'); card.appendChild(h);
+  const sub = document.createElement('p'); sub.textContent = all.length ? 'The app moves it up in time, reaching P1 by the day before.' : 'Nothing needs one right now. 🌤️'; sub.style.cssText = 'color:var(--muted); font-size:0.85rem; margin:0 0 10px;'; card.appendChild(sub);
+  let changed = false;
+  const dow = new Date(todayStr() + 'T12:00:00').getDay(), sun = (7 - dow) % 7, toSun = sun < 2 ? sun + 7 : sun;
+  list.forEach(t => {
+    const chain = t.stepOf ? stepChain(t) : [], end = chain.length ? chain[chain.length - 1] : t; /* for a task in steps, the deadline is for finishing the last one */
+    const r = document.createElement('div'); r.className = 'due-row'; r.style.cssText = 'border-top:1px solid var(--hairline); padding:10px 0;';
+    const n = document.createElement('div'); n.textContent = chain.length > 1 ? (t.stepParent || t.name) + ' · ' + chain.length + ' steps left' : t.name;
+    const w = document.createElement('div'); w.style.cssText = 'color:var(--muted); font-size:0.78rem;'; w.textContent = PRIORITY_LABELS[t.priority] + (end.dueDate ? ' · due ' + niceDate(end.dueDate) : t.recurring ? ' · not done for ' + missedDays(t) + ' days' : daysSince(t.createdAt || Date.now()) >= 1 ? ' · waiting ' + Math.floor(daysSince(t.createdAt)) + (Math.floor(daysSince(t.createdAt)) === 1 ? ' day' : ' days') : ' · new');
+    const acts = document.createElement('div'); acts.style.cssText = 'display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; align-items:center;';
+    const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'filter-chip'; b.textContent = label; b.onclick = fn; acts.appendChild(b); return b; };
+    const said = (text, undo) => { acts.innerHTML = ''; const ok = document.createElement('span'); ok.style.color = 'var(--muted)'; ok.textContent = text; acts.appendChild(ok); chip('Undo', () => { undo(); save(); escalateStaleTasks(true); render(); draw(); }); };
+    const set = d => { const was = end.dueDate || null; end.dueDate = d; changed = true; save(); escalateStaleTasks(true); render(); said('✓ By ' + niceDate(d) + (t.dueUp ? ' · now ' + PRIORITY_LABELS[t.priority] : ''), () => { end.dueDate = was; }); };
+    const draw = () => {
+      acts.innerHTML = '';
+      chip('Tomorrow', () => set(dpOffsetStr(1))); chip(sun < 2 ? 'Next Sunday' : 'By Sunday', () => set(dpOffsetStr(toSun)));
+      chip('Pick a day', () => { acts.innerHTML = ''; const inp = document.createElement('input'); inp.type = 'date'; inp.min = todayStr(); inp.value = end.dueDate || dpOffsetStr(7); inp.style.cssText = 'padding:7px; font-size:0.9rem;'; inp.setAttribute('aria-label', 'Deadline'); acts.appendChild(inp); chip('Set', () => { if(inp.value) set(inp.value); }); chip('Back', draw); });
+      if(end.dueDate) chip('Remove', () => { const was = end.dueDate; end.dueDate = null; changed = true; save(); escalateStaleTasks(true); render(); said('✓ No deadline', () => { end.dueDate = was; }); });
+      else if(!only) chip('No deadline', () => { const g = chain.length ? chain : [t]; g.forEach(x => { x.noDueAsk = true; }); save(); said('✓ Won’t ask about this one', () => { g.forEach(x => { delete x.noDueAsk; }); }); });
+    };
+    draw(); r.append(n, w, acts); card.appendChild(r);
+    let tap = 0; r.addEventListener('click', e => { if(e.target.closest('button, input')) return; const now = Date.now(); if(now - tap < 380){ tap = 0; menuFromP1(m, t.id, budget, () => openDueCheck(null, budget)); } else tap = now; });
+  });
+  if(all.length > SHOW){ const x = document.createElement('p'); x.textContent = (all.length - SHOW) + ' more after these.'; x.style.cssText = 'color:var(--muted); font-size:0.8rem; margin:6px 0 0;'; card.appendChild(x); }
+  const close = document.createElement('button'); close.type = 'button'; close.className = 'add-btn'; close.textContent = 'Done'; close.style.cssText = 'width:100%; margin-top:8px;';
+  close.onclick = () => { m.remove(); if(budget){ if(changed) keepPickSeed = true; if(changed) openReviewModal(budget); else drawDueNudge(budget); } }; card.appendChild(close);
+  document.body.appendChild(m);
+}
 let p1NudgeNow = false;
 function drawP1Nudge(pending, selected, budget){
   const old = document.getElementById('review-p1-nudge'); if(old) old.remove();
@@ -4817,14 +4907,14 @@ function p1Reason(t){
   return out.join(' · ');
 }
 /* the usual task menu from the P1 check: step aside while it (and Edit, Snooze…) is open, then come back up to date */
-function menuFromP1(sheet, id, budget){
+function menuFromP1(sheet, id, budget, reopen){
   const open = () => [...document.querySelectorAll('.modal')].filter(x => x !== sheet && (x.id === 'add-modal' ? x.classList.contains('modal-open') : (!x.classList.contains('hidden') && getComputedStyle(x).display !== 'none')));
   const before = new Set(open()); sheet.style.display = 'none'; openTaskMenu(id, false);
   let clear = 0;
   const wait = setInterval(() => {
     if(timerState === 'running' || timerState === 'paused'){ clearInterval(wait); sheet.remove(); return; }
     clear = open().some(x => !before.has(x)) ? 0 : clear + 1;
-    if(clear >= 2){ clearInterval(wait); sheet.remove(); if(budget){ keepPickSeed = true; openReviewModal(budget); } openP1Check(budget); }
+    if(clear >= 2){ clearInterval(wait); sheet.remove(); if(budget){ keepPickSeed = true; openReviewModal(budget); } if(reopen) reopen(); else openP1Check(budget); }
   }, 250);
 }
 function openP1Check(budget){
@@ -4858,7 +4948,7 @@ function openP1Check(budget){
   document.body.appendChild(m);
 }
 function openReviewModal(budget){
-  if(!keepPickSeed) p1NudgeNow = false;
+  if(!keepPickSeed){ p1NudgeNow = false; dueNudgeNow = false; }
   reviewBudget = budget; reviewLeftOpen = false;
   if(!keepPickSeed) reviewManual.clear();
   if(!keepPickSeed) pickSeed = String(Math.random()); // a fresh shuffle for every new plan; edits made inside the plan keep it steady
@@ -4870,7 +4960,7 @@ function openReviewModal(budget){
   reviewManual.forEach((v, id) => { if(pending.some(x => x.id === id)){ if(v) selected.add(id); else selected.delete(id); } });
   lastEligibleIds = new Set(pending.map(t => t.id));
   renderReviewList(pending, selected);
-  drawP1Nudge(pending, selected, budget);
+  drawP1Nudge(pending, selected, budget); drawDueNudge(budget);
   { const old = document.getElementById('review-split-nudge'); if(old) old.remove();
     const cand = pending.filter(t => !t.splittable && !t.autoWalk && !(t.splitNudgeUntil > Date.now()) && !hasProgressToday(t) && !selected.has(t.id) && !(getPrereq(t) && !getPrereq(t).done) && (t.mins > budget || ((t.passedOver || 0) >= 3 && t.mins >= 20 && Date.now() - (t.passedSince || t.createdAt || 0) >= 2 * 86400000)))
       .sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority))[0];
@@ -4921,7 +5011,7 @@ function getWithinTierWeight(t){
   let weight = 0;
   if(t.mustDo) weight += 5;
   if(t.escalated) weight += 3;
-  { const ds = dueState(t); if(ds === 'overdue') weight += 6; else if(ds === 'today' && !t.timeConstraint) weight += 4; }
+  { const ds = dueState(t); if(ds === 'overdue') weight += 6; else if(ds === 'today' && !t.timeConstraint) weight += 4; else if(ds === 'later'){ const i = dueInfo(t); if(i && i.spare <= 1) weight += 3; } }
   if(t.timeConstraint) weight += isPastTimeConstraint(t) ? 6 : (isUrgentSlot(t) ? 4 : 0);
   weight += Math.min(t.passedOver || 0, 10) * 0.3; // keeps getting left out of sessions -> climbs within its tier
   weight += learnedWeight(t);
@@ -5004,7 +5094,7 @@ function pickTasksForBudget(pendingOrig, budget){
     claimed.add(t.id); rleft -= sz(t);
   }
   // tasks you've moved up on the plan screen get their place first, whatever their priority
-  pendingOrig.filter(t => (t.wantSoon || (t.oneOff && t.oneOff.day === todayStr() && (t.oneOff.pin === 'first' || t.oneOff.urgent))) && !claimed.has(t.id)).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).forEach(t => {
+  pendingOrig.filter(t => (t.wantSoon || dueNow(t) || (t.oneOff && t.oneOff.day === todayStr() && (t.oneOff.pin === 'first' || t.oneOff.urgent))) && !claimed.has(t.id)).sort((a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)).forEach(t => {
     const pre = getPrereq(t);
     if((pre && !pre.done && !claimed.has(pre.id)) || sz(t) > rleft) return;
     claimed.add(t.id); rleft -= sz(t);
@@ -5420,6 +5510,7 @@ async function openTaskMenu(id, fromPlan){
   if(!t.done && remMins(t) > 10 && timerState !== 'running' && timerState !== 'paused' && !fromPlan && !stepBlocked(t) && !isWaitingOn(t)) add('🚀 Just do 10 min now', () => startLittle(id, 10));
   add('😴 Snooze', () => snoozeFromReview(id));
   add('✏️ Edit', () => { if(fromPlan && qfOpen()){ editOpenedFromQF = true; document.getElementById('qf-modal').classList.add('hidden'); } else if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
+  if(!t.done && !t.autoWalk) add('📅 Deadline', () => openDueCheck(t, null));
   add('🎚 Priority', async () => { const k = await askChoice('Priority for “' + t.name + '”', 'Currently ' + PRIORITY_LABELS[t.priority], PRIORITIES.map(p => PRIORITY_LABELS[p]), -1); if(k >= 0){ setPriorityDirect(id, k); refreshReviewList(); } });
   if(!t.done) add(t.wantSoon ? '↩︎ Stop moving to the front' : '⏫ Do it first next session', () => { t.wantSoon = !t.wantSoon; save(); render(); refreshReviewList(); showToast(t.wantSoon ? '⏫ Will be planned first: ' + t.name : 'Back to normal order: ' + t.name); });
   if(features.intentions && !t.done) add('⭐ Make it my star task', () => { const d = new Date(); d.setDate(d.getDate() + 1); const tomorrow = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); star = { day: (star && star.day > todayStr()) ? star.day : todayStr(), id: t.id, name: t.name }; saveStar(); render(); showToast('⭐ Star task: ' + t.name); });
@@ -6505,6 +6596,8 @@ function resetRecurringTask(t, fromDate){
   } else {
     reset.scheduledDate = null;
   }
+  if(t.done){ reset.dueDate = null; if(t.dueUp) reset.priority = t.dueUp.from; delete reset.dueUp; delete reset.dueSeen; delete reset.noDueAsk; }
+  else if(t.dueUp) reset.priority = t.priority;
   return reset;
 }
 
@@ -7505,7 +7598,7 @@ async function bumpPriority(id, dir){ // dir: -1 = toward P1 (up), +1 = toward P
   const scope = await askPriorityScope(t, PRIORITY_LABELS[PRIORITIES[newIdx]]); if(!scope) return;
   const undoOnce = scope === 'once' ? priorityOnce(t, from) : null;
   t.priority = PRIORITIES[newIdx];
-  t.staleSince = Date.now(); t.escalated = false; t.mustDo = false; t.autoUp = false; if(!undoOnce) t.noClimb = false;
+  t.staleSince = Date.now(); t.escalated = false; t.mustDo = false; t.autoUp = false; if(!undoOnce){ t.noClimb = false; delete t.dueUp; }
   save();
   render();
   showToast(`${dir < 0 ? '⬆' : '⬇'} Now ${PRIORITY_LABELS[t.priority]}${undoOnce ? ' today' : ''}: ${t.name}`, 'Undo', () => { t.priority = from; if(undoOnce) undoOnce(); save(); render(); });
@@ -7575,7 +7668,7 @@ async function setPriorityDirect(id, newIdx){
   const scope = await askPriorityScope(t, PRIORITY_LABELS[newPriority]); if(!scope) return;
   const undoOnce = scope === 'once' ? priorityOnce(t, from) : null;
   t.priority = newPriority;
-  t.staleSince = Date.now(); t.escalated = false; t.mustDo = false; t.autoUp = false; if(!undoOnce) t.noClimb = false;
+  t.staleSince = Date.now(); t.escalated = false; t.mustDo = false; t.autoUp = false; if(!undoOnce){ t.noClimb = false; delete t.dueUp; }
   save(); render();
   showToast(`Now ${PRIORITY_LABELS[newPriority]}${undoOnce ? ' today' : ''}: ${t.name}`, 'Undo', () => { t.priority = from; if(undoOnce) undoOnce(); save(); render(); });
 }
@@ -7907,7 +8000,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2027-01-01-k';
+const APP_VERSION = '2027-01-01-m';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -7928,6 +8021,7 @@ const FEATURE_TOGGLES = [
   ['habits', '🔥 Habits & streaks', 'Mark tasks like flossing as habits. Every completion gives instant XP, confetti and a streak that grows day by day (one "freeze" a week forgives a missed day). Level up and earn badges.'],
   ['intentions', '⭐ Star task (intentions)', 'At the end of the day, pick the one thing you will be proudest of doing tomorrow. It pops up each morning, is favoured over other tasks of the same priority, and gets a big celebration in your end-of-day report.'],
   ['morningRoutine', '🌅 Morning routine first', 'Tasks marked as morning routine are planned and done before everything else, until the cut-off hour below.'],
+  ['dueCheck', '📅 Suggest deadlines', 'Once a day at most, the plan screen offers a deadline for P1 to P3 tasks that are one-offs, or repeat but haven’t been done for 5 days.'],
   ['scratchCard', '🎟 Scratch card', 'When a P1 that repeats, or a task that climbed to P1, hasn’t been done for 7 days, a card appears (one a day). Scratch it, then commit and do it. You can delay it by an hour once.'],
   ['moveForward', '🚀 Move something forward', 'Every Power Hour keeps about 10 minutes for a task that isn’t an everyday one: the highest priority first, then whatever has waited longest. Must-dos and P1s are never moved out for it.'],
   ['clearOut', '🧹 Weekly clear-out', 'Once a week, look at the three tasks that have waited longest: do it this week, make it smaller, or let it go.'],
