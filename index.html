@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2027-01-01c one-day -->
+<!-- Power Hour · build 2027-01-01e one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1572,7 +1572,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14j</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14l</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3718,7 +3718,7 @@ function cancelRestOf(id, idle){
 async function askRestOfRecurring(id, idle){ /* idle: no session running, so "keep" just leaves it on the list */
   const t = tasks.find(x => x.id === id);
   if(!t || t.done || !t.recurring) return;
-  if(isEveryday(t) && t.priority === 'p1') return askEaseP1(t, idle);
+  if(isEveryday(t) && t.priority === 'p1' && !isSelfCare(t)) return askEaseP1(t, idle);
   const left = remMins(t), lower = PRIORITIES.slice(PRIORITIES.indexOf(t.priority) + 1, PRIORITIES.indexOf(t.priority) + 2); /* one step down is enough */
   const labels = [idle ? 'Keep it' : 'Keep it in this session'].concat(lower.map(p => 'Lower to ' + PRIORITY_LABELS[p])).concat(['Cancel the rest']);
   const c = await askChoice(left + ' min of “' + t.name + '” still to do', '', labels, labels.length - 1);
@@ -4763,12 +4763,11 @@ function formatNotBeforeTime(t){
 }
 
 let p1NudgeNow = false;
-function crowdingP1s(){ return tasks.filter(t => !t.done && t.recurring && !t.autoWalk && isEveryday(t) && t.priority === 'p1' && !isScheduledForFuture(t)); }
 function drawP1Nudge(pending, selected, budget){
   const old = document.getElementById('review-p1-nudge'); if(old) old.remove();
   if(!features.moveForward || p1Only || budget < 15 || moverPick) return;
   const inPlan = pending.filter(t => selected.has(t.id));
-  if(inPlan.some(t => !isEveryday(t)) || !moverCandidates(pending).length || !inPlan.some(t => t.recurring && !t.autoWalk && t.priority === 'p1')) return;
+  if(inPlan.some(t => !isEveryday(t)) || !moverCandidates(pending).length || !inPlan.some(t => t.recurring && !t.autoWalk && t.priority === 'p1' && !isSelfCare(t))) return;
   let last = 0; try{ last = parseInt(localStorage.getItem('powerHourP1Nudge') || '0') || 0; }catch(e){}
   if(!p1NudgeNow && Date.now() - last < 7 * 864e5) return; /* once a week at most */
   if(!p1NudgeNow){ p1NudgeNow = true; try{ localStorage.setItem('powerHourP1Nudge', String(Date.now())); }catch(e){} }
@@ -4777,6 +4776,8 @@ function drawP1Nudge(pending, selected, budget){
   b.onclick = () => openP1Check(budget);
   const list = document.getElementById('review-list'); list.parentNode.insertBefore(b, list);
 }
+/* self care is never nudged down: the built-in flag, or your own "Self care" tag */
+const isSelfCare = t => !!(t.selfcare || (selfcareTagId() && hasTag(t, selfcareTagId())));
 /* why a P1 might be ready to step down: done on most days lately, or already part done */
 function p1Reason(t){
   const from = dayNum(todayStr()) - 6, days = new Set([...(t.doneDates || []), ...(t.habitLog || [])]);
@@ -4789,13 +4790,24 @@ function p1Reason(t){
   if(part && !t.done) out.push((t.doneMins || 0) > 0 ? (t.doneMins + ' of ' + t.mins + ' min done') : 'part done recently');
   return out.join(' · ');
 }
+/* the usual task menu from the P1 check: step aside while it (and Edit, Snooze…) is open, then come back up to date */
+function menuFromP1(sheet, id, budget){
+  const open = () => [...document.querySelectorAll('.modal')].filter(x => x !== sheet && (x.id === 'add-modal' ? x.classList.contains('modal-open') : (!x.classList.contains('hidden') && getComputedStyle(x).display !== 'none')));
+  const before = new Set(open()); sheet.style.display = 'none'; openTaskMenu(id, false);
+  let clear = 0;
+  const wait = setInterval(() => {
+    if(timerState === 'running' || timerState === 'paused'){ clearInterval(wait); sheet.remove(); return; }
+    clear = open().some(x => !before.has(x)) ? 0 : clear + 1;
+    if(clear >= 2){ clearInterval(wait); sheet.remove(); if(budget){ keepPickSeed = true; openReviewModal(budget); } openP1Check(budget); }
+  }, 250);
+}
 function openP1Check(budget){
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'p1-check'; m.style.zIndex = 400;
   const card = document.createElement('div'); card.className = 'modal-card'; card.style.cssText = 'max-height:85vh; overflow-y:auto;'; m.appendChild(card);
   const h = document.createElement('h3'); h.textContent = '🎯 P1 check'; card.appendChild(h);
   const sub = document.createElement('p'); sub.textContent = 'Everything here still counts. P2s are planned when there’s time.'; sub.style.cssText = 'color:var(--muted); font-size:0.85rem; margin:0 0 10px;'; card.appendChild(sub);
   let changed = false;
-  const p1s = tasks.filter(t => t.priority === 'p1' && !t.autoWalk && !t.microGoal && (!t.done || t.recurring) && (t.done || !isScheduledForFuture(t))).map(t => ({ t, why: p1Reason(t) }));
+  const p1s = tasks.filter(t => t.priority === 'p1' && !isSelfCare(t) && !t.autoWalk && !t.microGoal && (!t.done || t.recurring) && (t.done || !isScheduledForFuture(t))).map(t => ({ t, why: p1Reason(t) }));
   const head = text => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = 'font-weight:700; font-size:0.85rem; margin:10px 0 2px;'; card.appendChild(d); };
   const row = ({ t, why }) => {
     const r = document.createElement('div'); r.className = 'p1-row'; r.style.cssText = 'border-top:1px solid var(--hairline); padding:10px 0;';
@@ -4809,6 +4821,7 @@ function openP1Check(budget){
         acts.appendChild(b); });
     };
     draw(); r.append(n, w, acts); card.appendChild(r);
+    let tap = 0; r.addEventListener('click', e => { if(e.target.closest('button')) return; const now = Date.now(); if(now - tap < 380){ tap = 0; menuFromP1(m, t.id, budget); } else tap = now; });
   };
   const ready = p1s.filter(x => x.why), rest = p1s.filter(x => !x.why);
   if(ready.length){ head('Could step down'); ready.forEach(row); }
@@ -7857,7 +7870,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2027-01-01-c';
+const APP_VERSION = '2027-01-01-e';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
