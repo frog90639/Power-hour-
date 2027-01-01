@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2027-01-01i one-day -->
+<!-- Power Hour · build 2027-01-01k one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1572,13 +1572,12 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14p</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14r</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 4px 0 2px; line-height:1.25; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
-        <button id="dp-shuffle-btn" class="icon-btn" aria-label="Reshuffle my day" title="Reshuffle my day" style="font-size:1.1rem; margin-left:6px;">🔀</button>
         <button id="dp-fold-btn" class="icon-btn" aria-label="Show or hide options" style="font-size:1.1rem; margin-left:6px;">▴</button>
-        <button id="dp-x-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem;">✕</button>
+        <button id="dp-x-btn" class="icon-btn" aria-label="Close" style="font-size:1.2rem; margin-left:6px;">✕</button>
       </div>
       <div id="dp-top">
       <div style="display:flex; gap:6px; margin:10px 0 6px; align-items:center; flex-wrap:wrap;">
@@ -1593,6 +1592,7 @@
       <div id="dp-warn" style="font-size:0.8rem; color:var(--danger); margin:2px 0 4px;"></div>
       <div style="display:flex; gap:8px; margin:6px 0 8px; flex-wrap:wrap;">
         <button type="button" id="dp-fill-btn" class="review-action-compact review-action-compact-accent" style="flex:1 1 100%;">✨ Fill part of the day with tasks…</button>
+        <button type="button" id="dp-shuffle-btn" class="review-action-compact" style="flex:1 1 100%;">🔀 Reshuffle my day</button>
         <button type="button" id="dp-wiz-btn" class="review-action-compact" style="flex:1 1 0; padding-left:6px; padding-right:6px;">← Back to planning</button>
         <button type="button" id="dp-busy-btn" class="review-action-compact" style="flex:1 1 0; padding-left:6px; padding-right:6px;">🚫 Block time</button>
         <button type="button" id="dp-clear-btn" class="review-action-compact" style="flex:1 1 0; padding-left:6px; padding-right:6px;">Clear</button>
@@ -1769,7 +1769,7 @@ function holidayUI(){
 }
 async function toggleHoliday(){
   if(!isHoliday()){
-    const i = await askChoice('Start holiday mode?', 'Do a task and it counts. Skip it and nothing slips: no reminders, nothing goes stale, streaks are kept safe.', ['Start holiday mode', 'Cancel'], 1);
+    const i = await askChoice('Start holiday mode?', 'Do a task and it counts. Skip it and nothing slips: no reminders, nothing goes stale, streaks are kept safe.', ['Start holiday mode'], -1);
     if(i !== 0) return;
     try{ localStorage.setItem('powerHourHoliday', JSON.stringify({ on: true, since: Date.now(), day: todayStr() })); }catch(e){}
     holidayMarkToday(); holidayUI(); render();
@@ -3068,7 +3068,7 @@ function splitUI(p){
 const addSplit = splitUI('add'), editSplit = splitUI('edit');
 function niceDate(iso){ try{ const d = new Date(iso + 'T12:00:00'); const o = { weekday: 'short', day: 'numeric', month: 'short' }; if(d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric'; return d.toLocaleDateString(undefined, o); }catch(e){ return iso; } }
 /* a small choice dialog: resolves with the index of the chosen button, or -1 if dismissed */
-function askChoice(title, text, labels, dangerIdx){
+function askChoice(title, text, labels, dangerIdx, cancelLabel){
   return new Promise(resolve => {
     const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 850;
     const card = document.createElement('div'); card.className = 'modal-card';
@@ -3079,7 +3079,7 @@ function askChoice(title, text, labels, dangerIdx){
       const sp = String(l).split('||'); /* "Bold word||then the explanation" */
       if(sp.length > 1){ const lead = document.createElement('b'); lead.textContent = sp[0]; lead.style.cssText = 'display:block; font-size:1.02rem;'; const det = document.createElement('span'); det.textContent = sp[1]; det.style.cssText = 'display:block; color:var(--muted); font-size:0.86rem; font-weight:400; margin-top:2px; line-height:1.35;'; b.appendChild(lead); b.appendChild(det); } else b.textContent = l;
       if(i === dangerIdx) b.style.color = 'var(--danger)'; b.onclick = () => done(i); card.appendChild(b); });
-    const c = document.createElement('button'); c.textContent = 'Cancel'; c.style.cssText = 'width:100%; margin-top:10px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px; cursor:pointer;'; c.onclick = () => done(-1); card.appendChild(c);
+    const c = document.createElement('button'); c.textContent = cancelLabel || 'Cancel'; c.style.cssText = 'width:100%; margin-top:10px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px; cursor:pointer;'; c.onclick = () => done(-1); card.appendChild(c);
     m.appendChild(card); m.addEventListener('click', e => { if(e.target === m) done(-1); });
     document.body.appendChild(m);
   });
@@ -3716,13 +3716,6 @@ function easeToP2(t, forGood){
   t.priority = 'p2'; t.autoUp = false; t.mustDo = false; save(); render();
   return () => { Object.assign(t, was); save(); render(); };
 }
-async function askEaseP1(t, idle){
-  const c = await askChoice('🚀 You’ve done ' + (t.doneMins || 0) + ' of ' + t.mins + ' min on “' + t.name + '”', 'Move the rest to P2, to make room for something else?', ['Just today||back to P1 next time', 'From now on||stays P2 and won’t creep back up', 'Keep P1', 'Cancel the rest'], 3);
-  if(c === 0 || c === 1){ const undo = easeToP2(t, c === 1); showToast('“' + t.name + '” is P2' + (c === 1 ? ' from now on' : ' for today'), 'Undo', undo); }
-  else if(c === 2){ if(!idle) rejoinWithBump(t); return; }
-  else if(c === 3){ cancelRestOf(t.id, idle); return; }
-  if(!idle) resumeSessionIfDone();
-}
 function cancelRestOf(id, idle){
   const t = tasks.find(x => x.id === id); if(!t) return;
   t.cancelRest = { mins: t.mins, once: t.once ? Object.assign({}, t.once) : null };
@@ -3733,25 +3726,44 @@ function cancelRestOf(id, idle){
   showToast('✓ Rest of “' + t.name + '” cancelled for this time', 'Undo', () => undoCompletedTask(id));
   if(!idle) resumeSessionIfDone();
 }
-async function askRestOfRecurring(id, idle){ /* idle: no session running, so "keep" just leaves it on the list */
+async function askRestOfRecurring(id, idle){ /* idle: no session running, so the rest just stays on the list */
   const t = tasks.find(x => x.id === id);
   if(!t || t.done || !t.recurring) return;
-  if(isEveryday(t) && t.priority === 'p1' && !isSelfCare(t)) return askEaseP1(t, idle);
-  const left = remMins(t), lower = PRIORITIES.slice(PRIORITIES.indexOf(t.priority) + 1, PRIORITIES.indexOf(t.priority) + 2); /* one step down is enough */
-  const labels = [idle ? 'Keep it' : 'Keep it in this session'].concat(lower.map(p => 'Lower to ' + PRIORITY_LABELS[p])).concat(['Cancel the rest']);
-  const c = await askChoice(left + ' min of “' + t.name + '” still to do', '', labels, labels.length - 1);
-  if(c < 0) return;
-  if(c === 0){ if(!idle) rejoinWithBump(t); return; }
-  if(c === labels.length - 1){
-    cancelRestOf(id, idle);
-  } else {
-    const np = lower[c - 1]; const scope = await askPriorityScope(t, PRIORITY_LABELS[np]);
-    if(!scope){ if(!idle) resumeSessionIfDone(); return; }
-    if(scope === 'once'){ t.once = Object.assign({}, t.once || {}); t.partialOn = todayStr(); if(!('priority' in t.once)) t.once.priority = t.priority; t.once.autoUp = t.autoUp; }
-    t.priority = np; t.autoUp = false; if(scope !== 'once') t.noClimb = false; save(); render();
-    showToast('“' + t.name + '” lowered to ' + PRIORITY_LABELS[np] + (scope === 'once' ? ' for this time' : ' for good'));
-    if(!idle) resumeSessionIfDone();
+  const np = PRIORITIES[PRIORITIES.indexOf(t.priority) + 1]; /* one step down is enough */
+  const live = !idle && !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
+  const opts = live ? restBits(t) : [];
+  if(np && !(t.priority === 'p1' && isSelfCare(t))) opts.push(['lower', 'Lower to ' + PRIORITY_LABELS[np] + (t.priority === 'p1' ? '||makes room for something else' : '')]);
+  opts.push(['skip', 'Skip the rest||what you’ve done still counts']);
+  const c = await askRestSheet(t, opts, idle ? 'Keep it' : 'Later');
+  if(c === 'all' || c === 'bit'){ rejoinWithBump(t, c); return; }
+  if(c === 'skip'){ cancelRestOf(id, idle); return; }
+  if(c === 'lower'){
+    const scope = await askPriorityScope(t, PRIORITY_LABELS[np]);
+    if(scope && t.priority === 'p1'){ const undo = easeToP2(t, scope !== 'once'); showToast('“' + t.name + '” is P2' + (scope === 'once' ? ' for today' : ' from now on'), 'Undo', undo); }
+    else if(scope){
+      if(scope === 'once'){ t.once = Object.assign({}, t.once || {}); t.partialOn = todayStr(); if(!('priority' in t.once)){ t.once.priority = t.priority; t.once.autoUp = t.autoUp; } }
+      t.priority = np; t.autoUp = false; if(scope !== 'once') t.noClimb = false; save(); render();
+      showToast('“' + t.name + '” lowered to ' + PRIORITY_LABELS[np] + (scope === 'once' ? ' for this time' : ' for good'));
+    }
   }
+  if(!idle) resumeSessionIfDone();
+}
+/* ways to fit the rest into this session: all of it, or one of the person's own bits */
+function restBits(t){
+  const whole = Math.max(0, remMins(t)), own = t.splittable && !t.autoSplit && t.chunkMins && t.chunkMins < whole ? t.chunkMins : 0;
+  return [['all', 'Do the rest next · ' + whole + ' min']].concat(own ? [['bit', 'Do ' + own + ' min next']] : []);
+}
+/* one question about what's left. The clock on the next task doesn't run down while you decide. */
+async function askRestSheet(t, opts, leave){
+  const at = Date.now(), cur = tasks[currentIndex], was = timerState, skip = opts.findIndex(o => o[0] === 'skip');
+  /* the "banked" message (with its Undo) waits until you've chosen, so it never covers the buttons */
+  const toast = document.getElementById('undo-toast'); let held = false;
+  const ask = askChoice(t.name + ': ' + remMins(t) + ' min left', '', opts.map(o => o[1]), skip, leave);
+  setTimeout(() => { if(!toast.classList.contains('hidden')){ held = true; clearTimeout(appToastTimer); toast.classList.add('hidden'); } }, 0);
+  const i = await ask;
+  if(held && i < 0){ toast.classList.remove('hidden'); appToastTimer = setTimeout(() => toast.classList.add('hidden'), 5000); }
+  if(was === 'running' && timerState === 'running' && cur && tasks[currentIndex] === cur && taskEndTime){ const d = Date.now() - at; taskEndTime += d; secondsLeft += Math.round(d / 1000); persistSession(); refreshTimerDisplays(); }
+  return i < 0 ? 'later' : opts[i][0];
 }
 
 
@@ -3815,7 +3827,7 @@ function pickToMoveOut(t, need){
   });
 }
 const bankFreed = {};
-async function rejoinWithBump(t){
+async function rejoinWithBump(t, picked){
   if(!sessionTaskIds || !(timerState === 'running' || timerState === 'paused')) return;
   const cur = tasks[currentIndex], rank = p => PRIORITIES.indexOf(p);
   const whole = Math.max(0, remMins(t));
@@ -3829,12 +3841,8 @@ async function rejoinWithBump(t){
   const free = bankFreed[t.id] || 0; /* time already in the session from the slot you banked out of */
   const plan = need => { const r = take(Math.max(0, need - free)); return { out: r.out, short: Math.max(0, Math.max(0, need - free) - r.freed) }; };
   const pAll = plan(whole), pBit = plan(bit);
-  const opts = [['all', 'Carry on · ' + whole + ' min']];
-  if(ownBit && bit < whole) opts.push(['bit', 'Just ' + bit + ' min']);
-  opts.push(['later', 'Later']);
-  const ci = await askChoice(t.name + ': ' + whole + ' min left', '', opts.map(o => o[1]), opts.length - 1);
-  const c = ci < 0 ? 'cancel' : opts[ci][0];
-  if(c === 'cancel' || c === 'later') return;
+  const c = picked || await askRestSheet(t, restBits(t), 'Later');
+  if(c === 'later') return;
   let out = pAll.out, short = pAll.short, addMins = whole;
   if(c === 'bit'){ out = pBit.out; short = pBit.short; addMins = bit; }
   const snap = { ids: sessionTaskIds.slice(), part: sessionPartial.slice(), plan: Object.assign({}, sessionPlan), next: sessionNextId };
@@ -5708,7 +5716,7 @@ function dpRender(scrollTo){
   if(scrollTo){ const sc = document.getElementById('dp-scroll'), first = isToday ? Math.max(start, nowM - 30) : (blocks.length ? Math.min(...blocks.map(b => b.start)) : start); sc.scrollTop = Math.max(0, dpY.yOf(first) - 20); }
   { const n = dpCollectIssues(d).length, wb = document.getElementById('dp-warn-btn'); if(wb){ wb.style.display = n ? '' : 'none'; document.getElementById('dp-warn-n').textContent = n; } }
   { const pb = document.getElementById('dp-play-btn'); if(pb) pb.textContent = (dayRun && timerState !== 'idle') ? '↩ Back to session' : '▶ Play'; }
-  { const mi = document.getElementById('dp-mini'); if(mi) mi.textContent = dpDayName(d).replace(/^./, c => c.toUpperCase()) + ' · ' + durLabel(planned) + ' planned' + (w.length ? ' · ⚠️ ' + w.length : ''); }
+  { const mi = document.getElementById('dp-mini'), wb = document.getElementById('dp-warn-btn'); if(mi){ mi.innerHTML = '<b style="display:block; color:var(--text); overflow:hidden; text-overflow:ellipsis;"></b><span style="display:block; font-size:0.7rem; font-weight:500; overflow:hidden; text-overflow:ellipsis;"></span>'; mi.children[0].textContent = dpDayName(d).replace(/^./, c => c.toUpperCase()); mi.children[1].textContent = durLabel(planned) + (wb && wb.style.display !== 'none' ? '' : ' planned'); } }
   dpUpdateNext();
 }
 /* a small sheet; build(card, close) fills it */
@@ -7478,7 +7486,7 @@ function snoozeTask(id){
 /* a repeating task asks whether a priority change is a one-off or permanent; resolves 'once' | 'always' | null (cancelled). Other tasks just change. */
 async function askPriorityScope(t, toLabel){
   if(!t.recurring) return 'always';
-  const i = await askChoice('Change “' + t.name + '” to ' + toLabel + '?', '', ['Just this time', 'Permanently', 'Cancel'], 2);
+  const i = await askChoice('Change “' + t.name + '” to ' + toLabel + '?', '', ['Just this time', 'Permanently'], -1);
   return i === 0 ? 'once' : i === 1 ? 'always' : null;
 }
 /* moving a repeating task up or down is for today only: it goes back to its usual priority when it resets */
@@ -7899,7 +7907,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2027-01-01-i';
+const APP_VERSION = '2027-01-01-k';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
