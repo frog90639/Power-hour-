@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2027-01-01f one-day -->
+<!-- Power Hour · build 2027-01-01i one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1248,7 +1248,7 @@
     <p>Everyday tasks can fill all your time, so each Power Hour of 15 minutes or more keeps a small <b>🚀 slot</b> (about 10 minutes) for something that isn’t an everyday task: the highest priority first, then whatever has waited longest. A long task gets just its first few minutes, and the rest is saved. Must-dos and P1s are never moved out for it. Tap a longer task and choose <b>Just do 10 min now</b> to make a start any time. <b>End of day</b> shows what you kept running and what you moved forward, and once a week the <b>🧹 Clear-out</b> helps you let old tasks go.</p>
 
     <h4>Tasks that sit too long</h4>
-    <p>A pending task moves up a priority after a set number of days, up to P1 at most. A task you set to P1 yourself that stays put is flagged <b>❗ must do</b>, which is hard to untick. Timings are in <b>Settings → Features &amp; behaviour → Escalation timing</b>, where you can also see <b>aging tasks</b>. Editing only restarts a task's clock if you change its priority, date or age.</p>
+    <p>A pending task moves up a priority after a set number of days (one that’s put off, or waiting for the step before it, doesn’t move until it can start), up to P1 at most. A task you set to P1 yourself that stays put is flagged <b>❗ must do</b>, which is hard to untick. Timings are in <b>Settings → Features &amp; behaviour → Escalation timing</b>, where you can also see <b>aging tasks</b>. Editing only restarts a task's clock if you change its priority, date or age.</p>
 
     <h4>Tags and Quick tidy</h4>
     <p>Tags (🎧 No hands, 🏃 Errands, 🚶 Move around) let you filter what the timer picks. If you've been away for 5+ hours, a <b>Quick tidy</b> prompt offers to tag anything untagged.</p>
@@ -1572,7 +1572,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14m</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14p</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 8px; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -1921,7 +1921,7 @@ function openStarCheck(){
     ids.forEach(id => { const t = tasks.find(x => x.id === id); if(!t) return;
       undo.push({ id, p: { scheduledDate: t.scheduledDate, scheduleArrived: t.scheduleArrived, starMovedOn: t.starMovedOn, splittable: t.splittable, chunkMins: t.chunkMins, autoSplit: t.autoSplit } });
       if(shrinks.has(id)){ t.splittable = true; t.chunkMins = shrinks.get(id); t.autoSplit = false; k++; }
-      else { t.scheduledDate = tomorrowStr(); t.scheduleArrived = false; t.starMovedOn = todayStr(); n++; } });
+      else { t.scheduledDate = t.putOffTo = tomorrowStr(); t.scheduleArrived = false; t.starMovedOn = todayStr(); n++; } });
     save(); render(); modal.classList.add('hidden');
     showToast('🌙 ' + (n ? n + ' moved to tomorrow' : '') + (n && k ? ', ' : '') + (k ? k + ' shortened for today' : ''), 'Undo', () => { undo.forEach(u => { const t = tasks.find(x => x.id === u.id); if(t) Object.assign(t, u.p); }); save(); render(); });
   };
@@ -1993,10 +1993,20 @@ function checkStarMorning(){ // the first time the app is opened on the day, rem
   showStarCard();
   return true;
 }
-function isScheduledForFuture(t){ return !!((t.scheduledDate && t.scheduledDate > todayStr()) || (t.snoozeUntil && t.snoozeUntil > Date.now())); }
-function schedKey(t){ return t.scheduledDate && t.scheduledDate > todayStr() ? t.scheduledDate : todayStr(); }
+/* a task put off (snoozed or given a later date) takes everything that comes after it along: worked out live, so they all come back together */
+function isScheduledForFuture(t){ return !!laterSource(t); }
+function chainBefore(t){ const out = [t]; let cur = t; while(cur && !cur.done && out.length < 60){ const pre = getPrereq(cur); if(!pre || pre.done || out.includes(pre)) break; out.push(pre); cur = pre; } return out; }
+function laterMs(t){ return Math.max(t.scheduledDate && t.scheduledDate > todayStr() ? new Date(t.scheduledDate + 'T00:00:00').getTime() : 0, t.snoozeUntil && t.snoozeUntil > Date.now() ? t.snoozeUntil : 0); }
+function laterSource(t){ if(!t) return null; return chainBefore(t).filter(ownLater).reduce((m, x) => !m || laterMs(x) > laterMs(m) ? x : m, null); }
+function laterThanDay(t, d){ const endMs = new Date(d + 'T23:59:59').getTime(); return chainBefore(t).some(x => (x.scheduledDate && x.scheduledDate > d) || (x.snoozeUntil && x.snoozeUntil > endMs)); }
+/* keeps only what could run in this group: a task waiting on something that isn't in the group too is left out */
+function runnableTogether(list){ let cur = list; for(let g = 0; g < 60; g++){ const ids = new Set(cur.map(t => t.id)), nx = cur.filter(t => { const p = isWaitingOn(t); return !p || ids.has(p.id); }); if(nx.length === cur.length) break; cur = nx; } return cur; }
+function isWaitingOn(t){ const pre = t && !t.done ? getPrereq(t) : null; return pre && !pre.done ? pre : null; }
+function ownLater(t){ return !!((t.scheduledDate && t.scheduledDate > todayStr()) || (t.snoozeUntil && t.snoozeUntil > Date.now())); }
+function schedKey(t){ t = laterSource(t) || t; return t.scheduledDate && t.scheduledDate > todayStr() ? t.scheduledDate : todayStr(); }
 function clockLabel(ms){ const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
-function snoozeLabel(t){ return t.snoozeUntil && t.snoozeUntil > Date.now() && !(t.scheduledDate && t.scheduledDate > todayStr()) ? 'Snoozed until ' + clockLabel(t.snoozeUntil) + (new Date(t.snoozeUntil).toDateString() !== new Date().toDateString() ? ' tomorrow' : '') : (t.scheduledDate ? niceDate(t.scheduledDate) : ''); }
+function snoozeLabel(t){ const src = laterSource(t); return ownLaterLabel(src || t) + (src && src !== t ? ', with “' + src.name + '”' : ''); }
+function ownLaterLabel(t){ return t.snoozeUntil && t.snoozeUntil > Date.now() && !(t.scheduledDate && t.scheduledDate > todayStr()) ? 'Snoozed until ' + clockLabel(t.snoozeUntil) + (new Date(t.snoozeUntil).toDateString() !== new Date().toDateString() ? ' tomorrow' : '') : (t.scheduledDate ? niceDate(t.scheduledDate) : ''); }
 /* Calendar-day difference (midnight to midnight), not raw elapsed hours — so a task
    added yesterday evening correctly reads "1 day old" first thing this morning. */
 function daysSince(ms){
@@ -2216,7 +2226,7 @@ function missedDays(t){
   return dayNum(today) - dayNum(last) - holidayBetween(last, today) - (habitGap(t) - 1);
 }
 /* only P1s: repeating ones, or any task that climbed to P1 by itself */
-const scratchable = t => !!(t.priority === 'p1' && (t.recurring || t.autoUp) && !t.done && !t.autoWalk && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t) && !stepBlocked(t) && !hasProgressToday(t));
+const scratchable = t => !!(t.priority === 'p1' && (t.recurring || t.autoUp) && !t.done && !t.autoWalk && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t) && !stepBlocked(t) && !isWaitingOn(t) && !hasProgressToday(t));
 function checkScratchCard(){
   if(!features.scratchCard || isHoliday() || document.getElementById('scratch-card')) return;
   if(timerState === 'running' || timerState === 'paused') return;
@@ -2275,9 +2285,12 @@ function escalateStaleTasks(){
   const mustDoNow = [];
   tasks.forEach(t => {
     if(t.done) return;
+    /* waiting its turn: the climbing clock stops until the task before it is done, and carries on from where it was */
+    if(isWaitingOn(t)){ if(isScheduledForFuture(t)) t.scheduleArrived = false; if(!t.waitSince){ t.waitSince = now; changed = true; } if(t.mustDo && !t.oneOff){ t.mustDo = false; changed = true; } return; }
     if(isScheduledForFuture(t)){ t.scheduleArrived = false; return; } // deliberately deferred — not neglected
     if(!t.createdAt) t.createdAt = now;
     if(!t.staleSince) t.staleSince = t.createdAt;
+    if(t.waitSince){ t.staleSince = Math.min(now, t.staleSince + Math.max(0, now - t.waitSince)); delete t.waitSince; changed = true; }
     if(t.scheduledDate && !t.scheduleArrived){
       t.staleSince = now; // just became due — start the escalation clock fresh from today, without touching its true age
       t.scheduleArrived = true;
@@ -3119,7 +3132,7 @@ const byNameAZ = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity
 /* ---------- ordering rules: "A must come after B" (stored on A as afterId = B.id) ---------- */
 /* A repeating task that has had its turn (done or skipped) and isn't due again yet doesn't hold anything back.
    One that is snoozed, or has a date but has never been done, is still ahead of you, so what comes after it waits. */
-const hadItsTurn = t => !!(t.recurring && !t.done && t.lastDoneAt && t.scheduledDate && t.scheduledDate > todayStr() && !(t.snoozeUntil && t.snoozeUntil > Date.now()));
+function hadItsTurn(t){ return !!(t.recurring && !t.done && t.lastDoneAt && t.scheduledDate && t.scheduledDate > todayStr() && t.putOffTo !== t.scheduledDate && !(t.snoozeUntil && t.snoozeUntil > Date.now())); }
 function getPrereq(t){
   let pre = t && t.afterId ? tasks.find(x => x.id === t.afterId) || null : null, guard = 0;
   while(pre && hadItsTurn(pre) && guard++ < 60) pre = pre.afterId ? tasks.find(x => x.id === pre.afterId) || null : null; /* skipped or not due today: look at the one before it */
@@ -3253,7 +3266,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
     t.recurEveryDays = Math.max(1, parseInt(document.getElementById('edit-recur-interval-input').value) || 1);
     t.recurDays = editRecur.get();
     { const sp = editSplit.get(); t.splittable = sp.splittable; t.chunkMins = sp.chunkMins; t.autoSplit = false; /* the user now owns the bits, so they survive the recurring reset */ if(!sp.splittable) t.doneMins = 0; }
-    t.scheduledDate = document.getElementById('edit-date-input').value || null;
+    { const nd = document.getElementById('edit-date-input').value || null; if(nd !== (t.scheduledDate || null)) t.putOffTo = nd; t.scheduledDate = nd; }
     t.dueDate = document.getElementById('edit-due-date-input').value || null;
     t.notBeforeTime = document.getElementById('edit-not-before-input').value || null;
     t.scheduleArrived = false;
@@ -3327,12 +3340,11 @@ function formatTime(s){
   return `${m}:${sec}`;
 }
 /* A task is held back while the task it must come after is still pending in this session
-   (or was skipped this session). Prerequisites outside the session don't block anything. */
+   (or was skipped this session, or isn't in it at all). */
 function isHeldBack(t){
   const pre = getPrereq(t);
   if(!pre || pre.done) return false;
-  if(sessionSkipped.some(s => s.id === pre.id)) return true;
-  return !sessionTaskIds || sessionTaskIds.includes(pre.id);
+  return true;
 }
 /* skipped tasks go to the back of this session's queue; they only come up again once everything else is done */
 let sessionTimedIds = [], holdTimed = true, sessionNextId = null;
@@ -3358,7 +3370,7 @@ function findNextCore(from, withDeferred, only){
   const ok = i => (only === undefined || i === only) && (withDeferred || !sessionDeferred.includes(tasks[i].id)) && !tasks[i].done && !stepBlocked(tasks[i]) && !sessionPartial.includes(tasks[i].id) && !sessionSkipped.some(s => s.id === tasks[i].id) && !isScheduledForFuture(tasks[i]) && (!sessionTaskIds || sessionTaskIds.includes(tasks[i].id)) && !isHeldBack(tasks[i]) && !stepHeld(tasks[i]) && !(holdTimed && timedWaiting(tasks[i]));
   const free = i => i !== currentIndex && !sessionSkipped.some(s => s.id === tasks[i].id) && ok(i);
   if(sessionNextId){ const ni = tasks.findIndex(t => t.id === sessionNextId); if(ni !== -1 && free(ni)) return ni; }
-  if(dayRun){ for(const id of dayRun){ const di = tasks.findIndex(t => t.id === id); if(di !== -1 && free(di) && !getPrereq(tasks[di])) return di; } }
+  if(dayRun){ for(const id of dayRun){ const di = tasks.findIndex(t => t.id === id); if(di !== -1 && free(di) && !isWaitingOn(tasks[di])) return di; } }
   if(lastFinishedId){ const di = tasks.findIndex(t => t.afterDirect && t.afterId === lastFinishedId && free(tasks.indexOf(t))); if(di !== -1) return di; }
   // "do first" tasks jump the queue; "do last" tasks only come up when nothing else is left
   for(let i = 0; i < tasks.length; i++) if(isMorningNow(tasks[i]) && free(i)) return i; // the morning routine goes before everything else
@@ -3403,6 +3415,11 @@ function beginRunInner(){
     sessionCompleted = []; sessionStepOk = new Set();
     sessionSkipped = []; sessionDeferred = []; lastFinishedId = null; sessionNextId = null; rotateIds = null;
     sessionPartial = [];
+    let waitMsg = '';
+    if(sessionTaskIds){
+      const inIt = sessionTaskIds.map(id => tasks.find(x => x.id === id)).filter(Boolean), ok = new Set(runnableTogether(inIt).map(t => t.id)), cut = inIt.filter(t => !ok.has(t.id));
+      if(cut.length){ const w = isWaitingOn(cut[0]); waitMsg = '⛔ “' + cut[0].name + '” comes after “' + w.name + '”' + (cut.length > 1 ? ' (+' + (cut.length - 1) + ' more left out)' : ', so it’s left out'); sessionTaskIds = sessionTaskIds.filter(id => !cut.some(t => t.id === id)); if(ok.size) setTimeout(() => showToast(waitMsg), 300); }
+    }
     lastMotivationTaskId = null; // fresh session — re-roll the message even if it's the same task as last time
     currentIndex = findNextIndex(0);
     if(currentIndex === -1){
@@ -3410,7 +3427,7 @@ function beginRunInner(){
       const w = (sessionTaskIds || []).map(id => tasks.find(x => x.id === id)).filter(Boolean);
       const timed = w.find(t => !t.done && isBeforeEarliestTime(t)), stp = w.find(t => !t.done && stepBlocked(t));
       sessionTaskIds = null; dayRun = null; sessionTimedIds = []; timerState = 'idle'; currentIndex = -1; persistSession();
-      showToast(timed ? '“' + timed.name + '” can’t start until ' + timed.notBeforeTime + '. Pick something that can start now.' : stp ? '“' + stp.name + '” is waiting on the step before it. Pick something else.' : 'Nothing in that pick can start right now. Try again.');
+      showToast(waitMsg && !timed ? waitMsg : timed ? '“' + timed.name + '” can’t start until ' + timed.notBeforeTime + '. Pick something that can start now.' : stp ? '“' + stp.name + '” is waiting on the step before it. Pick something else.' : 'Nothing in that pick can start right now. Try again.');
       return;
     }
     else {
@@ -3756,6 +3773,7 @@ function openSessionSearch(){
       b.style.cssText = 'display:flex; gap:8px; width:100%; text-align:left; background:none; color:var(--text); border:none; border-bottom:1px solid var(--hairline); padding:11px 8px; font-size:0.95rem; cursor:pointer;';
       b.innerHTML = '<span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span style="flex:1;"></span><span style="color:var(--muted);">' + remMins(t) + ' min</span>';
       b.children[1].textContent = t.name;
+      { const w = isWaitingOn(t); if(w){ b.disabled = true; b.style.opacity = '0.55'; b.children[1].textContent = t.name + ' · ⛔ after “' + w.name + '”'; } }
       b.onclick = () => {
         close();
         if(!sessionTaskIds) sessionTaskIds = tasks.map(x => x.id);
@@ -4017,7 +4035,7 @@ function openRotatePicker(){
   const editing = !!rotateIds;
   const cur = tasks[currentIndex];
   const sess = new Set(sessionTaskIds || dayRun || []);
-  const all = tasks.filter(t => !t.done && !t.microGoal && !t.autoWalk && !isScheduledForFuture(t) && !stepBlocked(t) && (sess.has(t.id) || (!isWrongTimeOfDay(t) && !isBeforeEarliestTime(t))))
+  const all = tasks.filter(t => !t.done && !t.microGoal && !t.autoWalk && !isScheduledForFuture(t) && !stepBlocked(t) && !isWaitingOn(t) && (sess.has(t.id) || (!isWrongTimeOfDay(t) && !isBeforeEarliestTime(t))))
     .sort((a, b) => ((cur && b.id === cur.id) - (cur && a.id === cur.id)) || (sess.has(b.id) - sess.has(a.id)) || (sess.has(a.id) ? tasks.indexOf(a) - tasks.indexOf(b) : PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority))); /* what's already in this session comes first, in the order it will run */
   const picked = new Set(editing ? rotatePool().map(i => tasks[i].id) : (cur && !cur.microGoal ? [cur.id] : []));
   const m = document.createElement('div'); m.className = 'modal'; m.style.zIndex = 850;
@@ -4781,14 +4799,13 @@ function drawP1Nudge(pending, selected, budget){
 const isSelfCare = t => !!(t.selfcare || (selfcareTagId() && hasTag(t, selfcareTagId())));
 /* why a P1 might be ready to step down: done on most days lately, or already part done */
 function p1Reason(t){
-  const from = dayNum(todayStr()) - 6, days = new Set([...(t.doneDates || []), ...(t.habitLog || [])]);
-  let part = (t.doneMins || 0) > 0 || (t.secsBanked || 0) > 0;
-  dayLog.forEach(e => { if(entryHas(e, t.name)) days.add(e.date); if(dayNum(e.date) >= from && (e.tasks || []).some(x => (x.base === t.name || bareName(x.name) === t.name) && bareName(x.name) !== x.name)) part = true; });
-  if(t.done) days.add(todayStr());
-  const n = t.recurring ? [...days].filter(d => dayNum(d) >= from).length : 0;
-  const out = [];
-  if(n >= 4) out.push('done ' + Math.min(n, 7) + ' of the last 7 days');
-  if(part && !t.done) out.push((t.doneMins || 0) > 0 ? (t.doneMins + ' of ' + t.mins + ' min done') : 'part done recently');
+  if(t.mustDo || t.timeConstraint || isStarToday(t) || ['today', 'overdue'].includes(dueState(t))) return ''; /* really is urgent: never suggested */
+  const from = dayNum(todayStr()) - 6, days = new Set([...(t.doneDates || []), ...(t.habitLog || [])]), out = [];
+  dayLog.forEach(e => { if(entryHas(e, t.name)) days.add(e.date); });
+  const n = t.recurring ? Math.min(7, [...days].filter(d => dayNum(d) >= from).length) : 0;
+  const turns = Array.isArray(t.recurDays) && t.recurDays.length ? t.recurDays.length : 7 / Math.max(1, t.recurEveryDays || 1); /* how often it comes round in a week */
+  if(n >= Math.max(2, Math.ceil(turns * 0.55))) out.push('done ' + n + ' of the last 7 days');
+  if((t.doneMins || 0) > 0 && t.mins - t.doneMins > 5) out.push(t.doneMins + ' of ' + t.mins + ' min done'); /* nearly finished: better to just finish it */
   return out.join(' · ');
 }
 /* the usual task menu from the P1 check: step aside while it (and Edit, Snooze…) is open, then come back up to date */
@@ -4808,7 +4825,7 @@ function openP1Check(budget){
   const h = document.createElement('h3'); h.textContent = '🎯 P1 check'; card.appendChild(h);
   const sub = document.createElement('p'); sub.textContent = 'Everything here still counts. P2s are planned when there’s time.'; sub.style.cssText = 'color:var(--muted); font-size:0.85rem; margin:0 0 10px;'; card.appendChild(sub);
   let changed = false;
-  const p1s = tasks.filter(t => t.priority === 'p1' && !isSelfCare(t) && !t.autoWalk && !t.microGoal && (!t.done || t.recurring) && (t.done || !isScheduledForFuture(t))).map(t => ({ t, why: p1Reason(t) }));
+  const p1s = tasks.filter(t => t.priority === 'p1' && !isSelfCare(t) && !t.autoWalk && !t.microGoal && !t.done && !isScheduledForFuture(t) && !isWaitingOn(t)).map(t => ({ t, why: p1Reason(t) }));
   const head = text => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = 'font-weight:700; font-size:0.85rem; margin:10px 0 2px;'; card.appendChild(d); };
   const row = ({ t, why }) => {
     const r = document.createElement('div'); r.className = 'p1-row'; r.style.cssText = 'border-top:1px solid var(--hairline); padding:10px 0;';
@@ -4816,7 +4833,7 @@ function openP1Check(budget){
     const acts = document.createElement('div'); acts.style.cssText = 'display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; align-items:center;';
     const draw = () => {
       acts.innerHTML = '';
-      const opts = t.recurring ? (t.done ? [['Move to P2', true]] : [['P2 just today', false], ['P2 from now on', true]]) : [['Move to P2', true]];
+      const opts = t.recurring ? [['P2 just today', false], ['P2 from now on', true]] : [['Move to P2', true]];
       opts.forEach(([label, forGood]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'filter-chip'; b.textContent = label;
         b.onclick = () => { const undo = easeToP2(t, forGood); changed = true; acts.innerHTML = ''; const ok = document.createElement('span'); ok.style.color = 'var(--muted)'; ok.textContent = forGood ? '✓ Now P2' : '✓ P2 for today'; const u = document.createElement('button'); u.type = 'button'; u.className = 'filter-chip'; u.textContent = 'Undo'; u.onclick = () => { undo(); draw(); }; acts.append(ok, u); };
         acts.appendChild(b); });
@@ -4838,7 +4855,7 @@ function openReviewModal(budget){
   if(!keepPickSeed) reviewManual.clear();
   if(!keepPickSeed) pickSeed = String(Math.random()); // a fresh shuffle for every new plan; edits made inside the plan keep it steady
   keepPickSeed = false;
-  let pending = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget))); // current order reflects whichever quick sort is active
+  let pending = runnableTogether(tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget)))); // current order reflects whichever quick sort is active
   if(budgetTagFilters.size > 0) pending = pending.filter(t => tagHit(t, budgetTagFilters));
   const selected = pickPlan(pending, budget);
   if(p1Only) pending.forEach(t => { if(t.priority !== 'p1' || t.autoWalk) selected.delete(t.id); });
@@ -5335,6 +5352,7 @@ async function snoozeFromReview(id){
   else if(i === 3){ const d = new Date(); d.setDate(d.getDate() + custom.n); t.scheduledDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); t.scheduleArrived = false; t.snoozeUntil = null; }
   else if(i === 2){ const d = new Date(); d.setDate(d.getDate() + 1); t.scheduledDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); t.scheduleArrived = false; t.snoozeUntil = null; }
   else t.snoozeUntil = i === 0 ? h1 : h5;
+  if(t.scheduledDate !== prev.scheduledDate) t.putOffTo = t.scheduledDate;
   save(); render();
   const live = !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
   const wasCurrent = live && tasks[currentIndex] && tasks[currentIndex].id === id;
@@ -5343,7 +5361,7 @@ async function snoozeFromReview(id){
     const freed = wasCurrent ? Math.max(1, Math.floor((secondsLeft || 0) / 60)) : runMins(t);
     liveSnap = { ids: sessionTaskIds.slice(), plan: Object.assign({}, sessionPlan) };
     const inSess = new Set(sessionTaskIds);
-    const pool = tasks.filter(x => !inSess.has(x.id) && x.id !== id && !x.done && !x.microGoal && !isScheduledForFuture(x) && !isWrongTimeOfDay(x) && !isBeforeEarliestTime(x) && !stepBlocked(x) && (sessionTagFilters.length === 0 || tagHit(x, sessionTagFilters)) && !(x.snoozeUntil && x.snoozeUntil > Date.now())); /* replacements follow the session's tag filters */
+    const pool = tasks.filter(x => !inSess.has(x.id) && x.id !== id && !x.done && !x.microGoal && !isScheduledForFuture(x) && !isWrongTimeOfDay(x) && !isBeforeEarliestTime(x) && !stepBlocked(x) && !isWaitingOn(x) && (sessionTagFilters.length === 0 || tagHit(x, sessionTagFilters)) && !(x.snoozeUntil && x.snoozeUntil > Date.now())); /* replacements follow the session's tag filters */
     const picked = pool.length ? pickTasksForBudget(pool, freed) : new Set();
     liveAdded = [...picked].map(pid => tasks.find(x => x.id === pid)).filter(Boolean);
     liveAdded.forEach(x => { sessionTaskIds.push(x.id); if(isSplit(x)) sessionPlan[x.id] = Math.min(chunkLen(x), freed); });
@@ -5372,7 +5390,7 @@ function refreshReviewList(dropId, backfill){
     reviewManual.forEach((v, id) => { if(reviewPending.some(x => x.id === id)){ if(v) sel.add(id); else sel.delete(id); } });
   }
   if(backfill && wasTicked){ /* a ticked task left the plan: bring in the next best tasks to fill the time it freed up */
-    let all = tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t) && (!isBeforeEarliestTime(t) || startsWithin(t, reviewBudget)));
+    let all = runnableTogether(tasks.filter(t => !t.done && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !stepBlocked(t) && (!isBeforeEarliestTime(t) || startsWithin(t, reviewBudget))));
     if(budgetTagFilters.size > 0) all = all.filter(t => tagHit(t, budgetTagFilters));
     const used = [...sel].reduce((m, id) => { const t = tasks.find(x => x.id === id); return m + (t ? planMins(t) : 0); }, 0);
     const left = reviewBudget - used;
@@ -5391,7 +5409,7 @@ async function openTaskMenu(id, fromPlan){
   if(!t.done) add('✅ Complete', () => { boardMarkDone(id); refreshReviewList(id, true); });
   if(t.done) add('↩ Not done after all', () => { undoCompletedTask(id); refreshReviewList(id, true); });
   if(t.done) add('➕ Needs more time', () => addMoreOf(t));
-  if(!t.done && remMins(t) > 10 && timerState !== 'running' && timerState !== 'paused' && !fromPlan && !stepBlocked(t)) add('🚀 Just do 10 min now', () => startLittle(id, 10));
+  if(!t.done && remMins(t) > 10 && timerState !== 'running' && timerState !== 'paused' && !fromPlan && !stepBlocked(t) && !isWaitingOn(t)) add('🚀 Just do 10 min now', () => startLittle(id, 10));
   add('😴 Snooze', () => snoozeFromReview(id));
   add('✏️ Edit', () => { if(fromPlan && qfOpen()){ editOpenedFromQF = true; document.getElementById('qf-modal').classList.add('hidden'); } else if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
   add('🎚 Priority', async () => { const k = await askChoice('Priority for “' + t.name + '”', 'Currently ' + PRIORITY_LABELS[t.priority], PRIORITIES.map(p => PRIORITY_LABELS[p]), -1); if(k >= 0){ setPriorityDirect(id, k); refreshReviewList(); } });
@@ -5614,7 +5632,7 @@ function dpRecursOn(t, d){ if(!t.recurring) return false; if(Array.isArray(t.rec
 /* what could be done on that day: open tasks not scheduled later, plus recurring ones that come back by then */
 function dpEligible(d){
   const endMs = new Date(d + 'T23:59:59').getTime();
-  return tasks.filter(t => !t.microGoal && !(t.snoozeUntil && t.snoozeUntil > endMs) && ((!t.done && !(t.scheduledDate && t.scheduledDate > d)) || (t.done && dpRecursOn(t, d) && d > todayStr())));
+  return tasks.filter(t => !t.microGoal && !(t.snoozeUntil && t.snoozeUntil > endMs) && ((!t.done && !laterThanDay(t, d)) || (t.done && dpRecursOn(t, d) && d > todayStr())));
 }
 const dpRank = t => (t.mustDo ? -1 : 0) * 10 + PRIORITIES.indexOf(t.priority);
 function dpUnplaced(d, all){ const pl = dpPlan(d), placed = new Set(pl.blocks.filter(b => b.type === 'task').map(b => b.taskId)); return dpEligible(d).filter(t => !placed.has(t.id) && (all || !pl.chosen || pl.chosen.includes(t.id))).sort((a, b) => dpRank(a) - dpRank(b) || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9'))); }
@@ -5633,17 +5651,21 @@ function dpRender(scrollTo){
   const d = dpDate, plan = dpPlan(d), blocks = plan.blocks;
   document.querySelectorAll('.dp-day').forEach(b => b.classList.toggle('selected', dpOffsetStr(+b.dataset.off) === d));
   document.getElementById('dp-date').value = d;
-  const start = dpHours.start, end = dpHours.end, rows = Math.max(1, Math.ceil((end - start) / 30)), grid = document.getElementById('dp-grid');
+  const start = dpHours.start, end = dpHours.end, grid = document.getElementById('dp-grid');
   const MINH = 6; dpY = dpBuildY(blocks, start, end, DP_ROW / 30, 24);
   grid.innerHTML = ''; grid.style.height = dpY.bottom + 'px';
   const isToday = d === todayStr(), nowM = new Date().getHours() * 60 + new Date().getMinutes();
-  for(let i = 0; i < rows; i++){
-    const m = start + i * 30, r = document.createElement('div');
-    r.style.cssText = 'position:absolute; left:0; right:0; top:' + dpY.yOf(m) + 'px; height:' + (dpY.yOf(m + 30) - dpY.yOf(m)) + 'px; border-top:1px solid ' + (m % 60 === 0 ? 'var(--btn)' : 'transparent') + '; display:flex;' + (isToday && m + 30 <= nowM ? 'background:rgba(128,128,128,0.10);' : '');
-    r.innerHTML = '<span style="width:54px; flex:none; font-size:0.72rem; color:var(--muted); padding-top:2px;">' + (m % 60 === 0 ? mLabel(m) : '') + '</span>';
+  /* one soft wash over the time that has gone, right up to the red line */
+  if(isToday && nowM > start){ const w = document.createElement('div'); w.className = 'dp-past'; w.style.cssText = 'position:absolute; left:58px; right:0; top:0; height:' + dpY.yOf(Math.min(nowM, end)) + 'px; background:rgba(128,128,128,0.06); border-radius:10px; pointer-events:none;'; grid.appendChild(w); }
+  /* lines follow the clock, not the wake time, so the hours always show (even if you wake at 10:15) */
+  const marks = [start]; for(let m = (Math.floor(start / 30) + 1) * 30; m < end; m += 30) marks.push(m);
+  marks.forEach((m, i) => {
+    const nx = i + 1 < marks.length ? marks[i + 1] : end, r = document.createElement('div'), hour = m % 60 === 0, label = hour || (i === 0 && dpY.yOf((Math.floor(m / 60) + 1) * 60) - dpY.yOf(m) >= 20);
+    r.style.cssText = 'position:absolute; left:0; right:0; top:' + dpY.yOf(m) + 'px; height:' + (dpY.yOf(nx) - dpY.yOf(m)) + 'px; border-top:1px solid ' + (hour ? 'var(--btn)' : 'transparent') + '; display:flex;';
+    r.innerHTML = '<span class="dp-time" style="width:54px; flex:none; font-size:0.72rem; color:var(--muted); padding-top:2px;">' + (label ? mLabel(m) : '') + '</span>';
     r.dataset.m = m; grid.appendChild(r);
-  }
-  grid.onclick = e => { if(e.target.closest('.dp-block')) return; const y = e.clientY - grid.getBoundingClientRect().top; dpAddSheet(Math.max(start, Math.min(end - 15, start + Math.floor((dpY.minOf(y) - start) / 30) * 30))); };
+  });
+  grid.onclick = e => { if(e.target.closest('.dp-block')) return; const y = e.clientY - grid.getBoundingClientRect().top; dpAddSheet(Math.max(start, Math.min(end - 15, Math.floor(dpY.minOf(y) / 30) * 30))); };
   /* side-by-side columns for anything that overlaps */
   const sorted = blocks.slice().sort((a, b) => a.start - b.start || b.mins - a.mins), cols = {}; let cluster = [], cEnd = -1;
   const rend = b => b.start + Math.max(b.mins, 1);
@@ -5832,7 +5854,7 @@ const dpBlocksOn = (day, tmp) => { if(tmp && tmp[day]) return tmp[day]; if(dayPl
 /* the task this one must come after, if it still applies on that day */
 function dpPre(t, day){
   const pre = t.afterId ? tasks.find(x => x.id === t.afterId) : null; if(!pre) return null;
-  if(day === todayStr()) return getPrereq(t);
+  if(day === todayStr()) return isWaitingOn(t);
   if(pre.done && !(pre.recurring && dpRecursOn(pre, day))) return null;
   return pre;
 }
@@ -5840,20 +5862,23 @@ function dpPre(t, day){
 function dpPreEnd(pre, day, tmp, excl){
   let r = null;
   const days = new Set(Object.keys(dayPlans)); if(tmp) Object.keys(tmp).forEach(k => days.add(k));
-  days.forEach(dy => { if(dy > day) return; dpBlocksOn(dy, tmp).forEach(b => { if(b !== excl && b.type === 'task' && b.taskId === pre.id){ const e = dy === day ? b.start + b.mins : 0; if(r == null || e > r) r = e; } }); });
+  days.forEach(dy => { if(dy > day || dy < todayStr()) return; /* planned on a day that has gone, but not done: it doesn't count */ dpBlocksOn(dy, tmp).forEach(b => { if(b !== excl && b.type === 'task' && b.taskId === pre.id){ const e = dy === day ? b.start + b.mins : 0; if(r == null || e > r) r = e; } }); });
   return r == null ? null : { end: r };
 }
+/* minutes into that day when it (or anything it waits for) stops being snoozed; 0 if it isn't */
+function dpSnoozeMins(t, day){ return chainBefore(t).reduce((m, x) => { if(!x.snoozeUntil || x.snoozeUntil <= Date.now()) return m; const d = new Date(x.snoozeUntil); return dpAddDays(day, 0) === d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') ? Math.max(m, d.getHours() * 60 + d.getMinutes()) : m; }, 0); }
 function dpEarliest(t, day){
   let lo = dpHours.start, hi = dpHours.end;
   if(day === todayStr()){ const n = new Date(); lo = Math.max(lo, Math.ceil((n.getHours() * 60 + n.getMinutes()) / 5) * 5); }
   const nb = s2m(t.notBeforeTime); if(nb != null) lo = Math.max(lo, nb);
+  lo = Math.max(lo, dpSnoozeMins(t, day));
   if(t.timeConstraint === 'pm') lo = Math.max(lo, 720); else if(t.timeConstraint === 'am') hi = Math.min(hi, 720); else { const tc = s2m(t.timeConstraint); if(tc != null) hi = Math.min(hi, tc); }
   return { lo, hi };
 }
 /* first valid start on one day, or why not */
 function dpSlotFor(t, day, tmp, o){
   o = o || {};
-  if(t.scheduledDate && t.scheduledDate > day) return { why: 'can’t start before ' + dpDayName(t.scheduledDate) };
+  if(laterThanDay(t, day)) return { why: 'put off until later' + (isWaitingOn(t) ? ', along with the step before it' : '') };
   const { lo: l0, hi } = dpEarliest(t, day); let lo = l0;
   if(o.minStart != null) lo = Math.max(lo, o.minStart);
   const pre = dpPre(t, day);
@@ -5887,6 +5912,7 @@ function dpCheck(b, day){
   if(t.timeConstraint === 'pm' && b.start < 720) r.push('is an afternoon task'); if(t.timeConstraint === 'am' && end > 720) r.push('should finish by midday');
   { const tc = s2m(t.timeConstraint); if(tc != null && end > tc) r.push('needs to be done by ' + mLabel(tc)); }
   if(t.scheduledDate && t.scheduledDate > day) r.push('can’t start until ' + dpDayName(t.scheduledDate));
+  { const sm = dpSnoozeMins(t, day); if(sm > b.start) r.push('is snoozed until ' + mLabel(sm)); }
   if(t.dueDate && t.dueDate < day) r.push('was due ' + new Date(t.dueDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }));
   const pre = dpPre(t, day);
   if(pre){ const pe = dpPreEnd(pre, day, null, b); if(!pe) r.push('must come after “' + pre.name + '”, which isn’t planned'); else if(pe.end > b.start) r.push('must come after “' + pre.name + '” (ends ' + mLabel(pe.end) + ')'); }
@@ -5956,9 +5982,11 @@ function dpSyncDone(quiet){
   Object.keys(dayPlans).forEach(day => dayPlans[day].blocks.forEach(b => {
     if(b.type !== 'task') return; const t = tasks.find(x => x.id === b.taskId);
     if(!t){ if(gone.has(b.taskId) && !b.finished && day >= today){ b.finished = true; ch = true; } return; }
-    const fin = (t.done && (!t.recurring || day <= today)) || (t.recurring && day === today && t.scheduledDate && t.scheduledDate > today);
+    const fin = (t.done && (!t.recurring || day <= today)) || (t.recurring && day === today && t.scheduledDate && t.scheduledDate > today && t.putOffTo !== t.scheduledDate);
     if(fin && !b.finished){ b.finished = true; ch = true; if(day === today){ nf = true; if(b.start >= dpNowM()) pull = true; } } else if(!fin && b.finished && day >= today){ delete b.finished; ch = true; }
   }));
+  /* anything put off past that day comes off its plan, along with the steps after it */
+  Object.keys(dayPlans).forEach(day => { if(day < today) return; const pl = dayPlans[day], keep = pl.blocks.filter(b => { if(b.type !== 'task' || b.finished) return true; const t = tasks.find(x => x.id === b.taskId); return !t || t.done || !laterThanDay(t, day); }); if(keep.length !== pl.blocks.length){ pl.blocks = keep; ch = true; } });
   if(pull){ clearTimeout(dpPullTimer); dpPullTimer = setTimeout(() => { try{ dpPullUp(); }catch(e){} }, 1200); }
   if(nf && dayPlans[today]){ clearTimeout(dpCatchTimer); dpCatchTimer = setTimeout(() => { try{ dpCatchUp(true); }catch(e){} }, 8000); }
   if(ch){ localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); if(!quiet) try{ dpUpdateNext(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }catch(e){} }
@@ -6355,7 +6383,7 @@ function qfSuggest(items, budget, ratio){
   return new Set(picked.map(x => x.id));
 }
 function qfEligible(budget){
-  let pending = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget)) && !(isSplit(t) && remMins(t) <= 0) && !stepBlocked(t));
+  let pending = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && (!isBeforeEarliestTime(t) || startsWithin(t, budget)) && !(isSplit(t) && remMins(t) <= 0) && !stepBlocked(t) && !isWaitingOn(t));
   if(budgetTagFilters.size > 0) pending = pending.filter(t => tagHit(t, budgetTagFilters));
   return pending.map((t, i) => ({ t, i })).sort((a, b) => (PRIORITIES.indexOf(a.t.priority) - PRIORITIES.indexOf(b.t.priority)) || (a.i - b.i)).map(x => ({ id: x.t.id, orig: Math.max(1, isSplit(x.t) ? chunkLen(x.t) : x.t.mins), pri: x.t.priority, t: x.t }));
 }
@@ -6401,7 +6429,7 @@ function renderQuickFire(){
   }
   const inel = tasks.filter(t => !t.done && !t.microGoal && !qfItems.some(x => x.id === t.id));
   if(inel.length){
-    const why = t => isScheduledForFuture(t) ? '📆 ' + (typeof snoozeLabel === 'function' && snoozeLabel(t) ? snoozeLabel(t) : 'scheduled for later') : isWrongTimeOfDay(t) ? '🕒 not the right time of day' : isBeforeEarliestTime(t) ? '🌤 not before ' + formatNotBeforeTime(t) : '🏷 outside your filter';
+    const why = t => isScheduledForFuture(t) ? '📆 ' + (typeof snoozeLabel === 'function' && snoozeLabel(t) ? snoozeLabel(t) : 'scheduled for later') : isWrongTimeOfDay(t) ? '🕒 not the right time of day' : isBeforeEarliestTime(t) ? '🌤 not before ' + formatNotBeforeTime(t) : isWaitingOn(t) ? '⛔ waiting for “' + isWaitingOn(t).name + '”' : '🏷 outside your filter';
     const box = document.createElement('div'); box.style.display = qfInelOpen ? '' : 'none';
     const lab = () => '🙈 ' + inel.length + ' not eligible right now ' + (qfInelOpen ? '▴' : '(tap to see) ▾');
     const h = hdr(lab(), false, () => { qfInelOpen = !qfInelOpen; box.style.display = qfInelOpen ? '' : 'none'; h.textContent = lab(); });
@@ -6450,7 +6478,7 @@ document.getElementById('done-export-btn').onclick = () => {
 function resetRecurringTask(t, fromDate){
   t = { ...t, dueSeenOn: null };
   const interval = t.recurEveryDays || 1;
-  const reset = { ...t, ...(t.once || {}), once: undefined, undoBits: undefined, cancelRest: undefined, moverOn: undefined, weekPick: undefined, prevMins: 0, ...(t.autoSplit ? { splittable: false, autoSplit: false, chunkMins: undefined } : {}), done: false, doneMins: 0, secsBanked: 0, createdAt: Date.now(), staleSince: Date.now(), escalated: false, mustDo: false, passedOver: 0, lastDoneAt: Date.now() };
+  const reset = { ...t, ...(t.once || {}), once: undefined, undoBits: undefined, cancelRest: undefined, moverOn: undefined, weekPick: undefined, putOffTo: undefined, waitSince: undefined, prevMins: 0, ...(t.autoSplit ? { splittable: false, autoSplit: false, chunkMins: undefined } : {}), done: false, doneMins: 0, secsBanked: 0, createdAt: Date.now(), staleSince: Date.now(), escalated: false, mustDo: false, passedOver: 0, lastDoneAt: Date.now() };
   if(Array.isArray(t.recurDays) && t.recurDays.length){
     const base = fromDate ? new Date(fromDate + 'T12:00:00') : new Date();
     reset.scheduledDate = null; reset.scheduleArrived = false;
@@ -6474,7 +6502,7 @@ function resetRecurringTask(t, fromDate){
 
 document.getElementById('done-close-btn').onclick = closeTimerFully;
 function eligibleExtra(){
-  let p = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t) && !stepBlocked(t) && !(sessionTaskIds || []).includes(t.id) && !sessionSkipped.some(k => k.id === t.id));
+  let p = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t) && !stepBlocked(t) && !isWaitingOn(t) && !(sessionTaskIds || []).includes(t.id) && !sessionSkipped.some(k => k.id === t.id));
   p = p.concat(tasks.filter(t => !t.done && sessionPartial.includes(t.id)));
   if(sessionTagFilters.length > 0) p = p.filter(t => tagHit(t, sessionTagFilters));
   return p;
@@ -7031,7 +7059,7 @@ function checkSelfCare(){
   const slot = Math.floor((h - 9) / 3), day = todayStr();
   let st = {}; try{ st = JSON.parse(localStorage.getItem('powerHourSelfCare') || '{}') || {}; }catch(e){}
   if(st.day === day && st.slot >= slot) return;
-  const open = tasks.filter(t => t.selfcare && !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t));
+  const open = tasks.filter(t => t.selfcare && !t.done && !t.microGoal && !isScheduledForFuture(t) && !isWaitingOn(t) && !isWrongTimeOfDay(t) && !isBeforeEarliestTime(t));
   if(!open.length || selfCareDoneToday()) return;
   if([...document.querySelectorAll('.modal')].some(m => m.id === 'add-modal' ? m.classList.contains('modal-open') : (!m.classList.contains('hidden') && getComputedStyle(m).display !== 'none'))) return; /* try again later */
   const live = !!sessionTaskIds && (timerState === 'running' || timerState === 'paused');
@@ -7278,7 +7306,7 @@ function renderBlockPaths(container){
       row.style.cssText = 'display:block; width:100%; text-align:left; background:' + (hit(t) ? 'var(--card)' : 'none') + '; border:0; border-left:3px solid ' + (t.done ? 'var(--hairline)' : 'var(--' + t.priority + ')') + '; border-radius:6px; color:var(--text); margin:2px 0 2px ' + (depth * 16) + 'px; padding:4px 8px; max-width:calc(100% - ' + (depth * 16) + 'px); cursor:pointer;' + (t.done ? ' opacity:0.55;' : '');
       const n = document.createElement('div'); n.textContent = (t.done ? '✓ ' : '') + t.name; n.style.fontSize = '0.92rem';
       const m = document.createElement('div'); m.style.cssText = 'color:var(--muted); font-size:0.75rem;';
-      m.textContent = t.done ? 'Done' : (waiting ? '⛔ Waiting for ' + pre.name : isScheduledForFuture(t) ? '📆 ' + (t.scheduledDate && t.scheduledDate > todayStr() ? 'Not until ' + niceDate(t.scheduledDate) : 'Snoozed') : '▶ Can start now') + (t.recurring ? ' · 🔁' : '') + ' · ' + PRIORITY_LABELS[t.priority] + ' · ' + t.mins + ' min';
+      m.textContent = t.done ? 'Done' : (waiting ? '⛔ Waiting for ' + pre.name + (isScheduledForFuture(t) ? ' · 📆 ' + ownLaterLabel(laterSource(t)) : '') : isScheduledForFuture(t) ? '📆 ' + (t.scheduledDate && t.scheduledDate > todayStr() ? 'Not until ' + niceDate(t.scheduledDate) : 'Snoozed') : '▶ Can start now') + (t.recurring ? ' · 🔁' : '') + ' · ' + PRIORITY_LABELS[t.priority] + ' · ' + t.mins + ' min';
       row.append(n, m); row.onclick = () => { if(!t.done) openTaskMenu(t.id, false); }; card.appendChild(row);
     });
     container.appendChild(card);
@@ -7365,7 +7393,7 @@ function buildTaskRow(t, walkGroup){
       <div class="task-row-line1">
         <input type="checkbox" class="task-check" aria-label="Mark done">
         <span class="task-name"></span>
-        ${t.mustDo ? '<span class="tag-badge" style="background:var(--danger); color:#fff; font-weight:800; padding:0 8px;" title="Sitting at P1 too long — this needs doing">!</span>' : ''}${t.escalated ? '<span class="tag-badge" title="Bumped up — this sat pending for 2+ weeks">⏫</span>' : ''}${isRolledOver(t) ? '<span class="tag-badge" title="Rolled over: not done yet from an earlier day">♻️</span>' : ''}${(!t.escalated && t.priority !== 'p1' && ((escalationDays[t.priority] || DEFAULT_ESCALATION_DAYS[t.priority] || 14) - daysSince(t.staleSince || t.createdAt)) <= 3) ? '<span class="tag-badge" title="Will bump up in a few days if still pending">⏳</span>' : ''}
+        ${t.mustDo ? '<span class="tag-badge" style="background:var(--danger); color:#fff; font-weight:800; padding:0 8px;" title="Sitting at P1 too long — this needs doing">!</span>' : ''}${t.escalated ? '<span class="tag-badge" title="Bumped up — this sat pending for 2+ weeks">⏫</span>' : ''}${isRolledOver(t) ? '<span class="tag-badge" title="Rolled over: not done yet from an earlier day">♻️</span>' : ''}${(!t.escalated && !t.noClimb && !isWaitingOn(t) && !isScheduledForFuture(t) && t.priority !== 'p1' && ((escalationDays[t.priority] || DEFAULT_ESCALATION_DAYS[t.priority] || 14) - daysSince(t.staleSince || t.createdAt)) <= 3) ? '<span class="tag-badge" title="Will bump up in a few days if still pending">⏳</span>' : ''}
         ${walkGroup ? '<span class="mins">' + walkGroup.length + ' × ' + t.mins + ' min</span>' : `<span class="mins">${isSplit(t) || t.secsBanked ? '✂️ ' + (t.doneMins || 0) + (t.secsBanked ? ' m ' + t.secsBanked + ' s' : '') + '/' + t.mins + ' min' : t.mins + ' min'}</span>`}
       </div>
       ${details.trim() ? '<div class="task-row-line2">' + details + '</div>' : ''}
@@ -7442,7 +7470,7 @@ function snoozeTask(id){
   if(!t) return;
   const d = new Date(); d.setDate(d.getDate() + 1);
   const newDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  t.scheduledDate = newDate; t.scheduleArrived = false;
+  t.scheduledDate = t.putOffTo = newDate; t.scheduleArrived = false;
   if((timerState === 'running' || timerState === 'paused') && currentTaskId() === id){ advanceAfterCurrent(); }
   save(); render();
   /* snoozing is silent: the task just quietly leaves the list */
@@ -7481,7 +7509,7 @@ function shiftScheduleDate(id, dir){ // dir: -1 = earlier/up, +1 = later/down
   base.setDate(base.getDate() + dir);
   const newDateStr = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
   const cleared = newDateStr <= todayStr();
-  t.scheduledDate = cleared ? null : newDateStr;
+  t.scheduledDate = t.putOffTo = cleared ? null : newDateStr;
   t.scheduleArrived = false;
   save(); render();
   showToast(cleared ? `📆 Schedule cleared: ${t.name}` : `📆 Moved to ${niceDate(t.scheduledDate)}: ${t.name}`, null, null);
@@ -7871,7 +7899,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2027-01-01-f';
+const APP_VERSION = '2027-01-01-i';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
