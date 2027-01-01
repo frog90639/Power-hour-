@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2027-01-01m one-day -->
+<!-- Power Hour · build 2027-01-01p one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -610,6 +610,7 @@
 <div id="home-next" class="hidden"></div>
 <button class="start-btn" id="open-pick-btn" title="Pick tasks for my time">▶ Start a Power Hour</button>
 <button type="button" id="home-due" class="hidden" style="display:block; width:100%; margin:-2px 0 10px; padding:8px 10px; background:none; border:none; color:var(--muted); font-size:0.9rem; text-align:center; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></button>
+<button type="button" id="home-out" style="display:none; width:100%; margin:-2px 0 10px; padding:8px 10px; background:none; border:none; color:var(--muted); font-size:0.9rem; text-align:center; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></button>
 <div class="top-action-row" style="display:none;"><!-- opened from the Home tiles and the More sheet -->
   <button class="eod-link" id="open-report-btn" title="End of day — Completed report">🌇 End of day</button>
   <button class="eod-link" id="open-dayplan-btn" title="Plan when you're doing what">🗓 Plan a day</button>
@@ -733,6 +734,7 @@
         <select id="add-before-select" style="margin-left:auto; max-width:60%;"></select>
       </div>
       <div class="opt-head">🌅 Routine &amp; prompts</div>
+      <label class="modal-row" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="add-out-checkbox"><span>👤 Outsource it <span style="color:var(--muted); font-size:0.78rem;">(someone else does it, you track it; not for self care)</span></span></label>
       <label class="modal-row" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="add-habit-checkbox"><span>🔥 Habit <span style="color:var(--muted); font-size:0.78rem;">(streak + XP; best on a recurring task)</span></span></label>
       <label class="modal-row" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="add-morning-checkbox"><span>🌅 Morning routine <span style="color:var(--muted); font-size:0.78rem;">(first thing, before anything else)</span></span></label>
       <label class="modal-row" style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="add-direct-checkbox"><span>Back-to-back <span style="color:var(--muted); font-size:0.78rem;">(do it straight after, not just sometime after)</span></span></label>
@@ -1573,7 +1575,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14t</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 4px 0 2px; line-height:1.25; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14w</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 4px 0 2px; line-height:1.25; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -1785,10 +1787,10 @@ document.getElementById('holiday-btn').onclick = toggleHoliday;
 setInterval(holidayMarkToday, 10 * 60 * 1000); holidayMarkToday(); holidayUI();
 function habitStreak(t){
   const log = [...new Set(t.habitLog || [])].sort().reverse(); if(!log.length) return { cur: 0, best: 0 };
-  const g = habitGap(t), today = dayNum(todayStr()), away = holidayDaySet().size ? holidayBetween : () => 0;
+  const g = habitGap(t), today = dayNum(todayStr()), hol = holidayDaySet(), pz = [...outPaused(t)].filter(d => !hol.has(d)), away = (a, b) => (hol.size ? holidayBetween(a, b) : 0) + pz.filter(d => d > a && d < b).length;
   const run = (list, startsAlive) => { let n = 1, sinceFreeze = 99; for(let i = 1; i < list.length; i++){ const gap = dayNum(list[i - 1]) - dayNum(list[i]) - away(list[i], list[i - 1]); sinceFreeze += gap; /* holiday days don't count as missed */
       if(gap <= g){ n++; } else if(gap <= g + 1 && sinceFreeze >= 7){ n++; sinceFreeze = 0; } else break; } return n; };
-  const alive = today - dayNum(log[0]) - holidayBetween(log[0], todayStr()) <= g + 1;
+  const alive = today - dayNum(log[0]) - away(log[0], todayStr()) <= g + 1;
   const cur = alive ? run(log) : 0;
   let best = cur; for(let s = 0; s < log.length && log.length - s > best; s++){ best = Math.max(best, run(log.slice(s))); }
   return { cur, best };
@@ -1800,7 +1802,7 @@ function habitSweep(){
   const today = todayStr(); let changed = false;
   const habits = tasks.filter(t => t.habit && !t.microGoal);
   habits.forEach(t => {
-    if(!t.done) return;
+    if(!t.done || t.byOther) return;
     t.habitLog = t.habitLog || [];
     if(t.habitLog.includes(today)) return;
     t.habitLog.push(today); changed = true;
@@ -1818,7 +1820,7 @@ function habitSweep(){
     if(after > before) setTimeout(() => { megaConfetti(); showToast('⬆️ LEVEL ' + after + ': ' + levelInfo(game.xp).name + '!'); }, 3600);
   });
   if(changed){
-    const due = habits.filter(t => !isScheduledForFuture(t));
+    const due = habits.filter(t => !isScheduledForFuture(t) && !t.byOther);
     if(due.length >= 2 && due.every(t => t.done) && game.perfect !== today){ game.perfect = today; game.xp += 25; setTimeout(() => { megaConfetti(); showToast('💯 PERFECT HABIT DAY! All ' + due.length + ' habits done. +25 XP'); }, 5200); }
     saveGame(); save();
   }
@@ -1995,7 +1997,66 @@ function checkStarMorning(){ // the first time the app is opened on the day, rem
   return true;
 }
 /* a task put off (snoozed or given a later date) takes everything that comes after it along: worked out live, so they all come back together */
-function isScheduledForFuture(t){ return !!laterSource(t); }
+function isScheduledForFuture(t){ return isOut(t) || !!laterSource(t); } /* outsourced counts as "not for you right now" everywhere */
+/* ---------- 👤 outsourced: someone else is doing it, you just keep track. Any task can be switched over and back. ---------- */
+function isOut(t){ return !!(t && t.out && !t.done); }
+function outLabel(t){ return t.out && t.out.check ? 'check ' + dayWord(t.out.check) : 'outsourced'; }
+function outNeedsCheck(t){ return isOut(t) && !isWaitingOn(t) && ((t.out.check && t.out.check <= todayStr()) || ['today', 'overdue'].includes(dueState(t))); }
+function outDoneToday(){ return [...tasks, ...deletedCompleted].filter(t => t.done && t.byOther); }
+/* days a repeating task was with someone else: they neither break nor add to your streak */
+function outRange(t){ const out = []; if(!t.out || !t.out.since) return out; for(let d = dayNum(t.out.since), e = dayNum(todayStr()), g = 0; d <= e && g < 400; d++, g++) out.push(dpOffsetStr(d - e)); return out; }
+function outPaused(t){ return new Set([...(t.outPause || []), ...(t.outDates || []), ...(isOut(t) ? outRange(t) : [])]); }
+function outBank(t){ if(t.recurring) t.outPause = [...new Set([...(t.outPause || []), ...outRange(t)])].sort(); }
+function outStart(t, opt){
+  const day = opt.check === null ? null : dpOffsetStr(opt.check);
+  t.out = { since: todayStr(), check: day, every: opt.check, always: !!opt.always }; delete t.outNext; t.wantSoon = false;
+  if(sessionTaskIds && (timerState === 'running' || timerState === 'paused') && sessionTaskIds.includes(t.id)){ const idx = tasks.indexOf(t), cur = currentIndex === idx; sessionTaskIds = sessionTaskIds.filter(x => x !== t.id); if(cur) advanceAfterCurrent(idx); persistSession(); }
+}
+function outDone(t){
+  outBank(t); t.done = true; t.byOther = true; if(t.recurring) t.outDates = [...new Set([...(t.outDates || []), todayStr()])];
+  save(); render(); if(timerState === 'running' || timerState === 'paused') refreshTimerDisplays();
+  showToast('✓ Done for you: ' + t.name, 'Undo', () => undoCompletedTask(t.id));
+}
+async function outTakeBack(t){
+  let keep = false;
+  if(t.out.always){ const i = await askChoice('Do “' + t.name + '” yourself?', '', ['Just this time', 'From now on'], -1); if(i < 0) return; keep = i === 0; }
+  outBank(t); if(t.staleSince) t.staleSince += Math.max(0, dayNum(todayStr()) - dayNum(t.out.since)) * 864e5; /* their time doesn't count against it */
+  const was = t.out; if(keep) t.outNext = { always: true, every: was.every }; delete t.out; save(); render(); refreshReviewList();
+  showToast('Back on your list: ' + t.name, 'Undo', () => { t.out = was; delete t.outNext; save(); render(); });
+}
+/* "has it been done?" */
+async function askOut(t){
+  const i = await askChoice('👤 ' + t.name, t.dueDate ? 'Deadline: ' + dayWord(t.dueDate) : '', ['✓ It’s done', 'Not yet||check again another day', 'I’ll do it||back on your list'], -1, 'Close');
+  if(i === 0) outDone(t); else if(i === 1) openOutsource(t, true); else if(i === 2) outTakeBack(t);
+}
+/* hand it over, or (again) just move the check date */
+function openOutsource(t, again){
+  const chain = t.stepOf && !again ? stepChain(t) : [], st = { always: false, all: false, check: t.dueDate && t.dueDate > todayStr() ? dayNum(t.dueDate) - dayNum(todayStr()) : t.recurring || again ? 1 : 3 };
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'outsource'; m.style.zIndex = 870;
+  const card = document.createElement('div'); card.className = 'modal-card'; card.style.cssText = 'max-height:85vh; overflow-y:auto;'; m.appendChild(card);
+  const draw = () => {
+    card.innerHTML = '<h3></h3>'; card.firstChild.textContent = again ? 'Check again when?' : '👤 Outsource “' + t.name + '”';
+    if(!again){ const p = document.createElement('p'); p.style.cssText = 'color:var(--muted); font-size:0.85rem; margin:0;'; p.textContent = 'It leaves your sessions, and you tick it when it’s done.' + ((t.doneMins || 0) > 0 ? ' The ' + t.doneMins + ' min you’ve done still count.' : ''); card.appendChild(p); }
+    const group = (title, opts, get, set) => { const l = document.createElement('div'); l.textContent = title; l.style.cssText = 'color:var(--muted); font-size:0.78rem; margin:12px 0 5px;'; const r = document.createElement('div'); r.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; align-items:center;'; opts.forEach(([v, label]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'filter-chip' + (get() === v ? ' on' : ''); b.textContent = label; b.setAttribute('aria-pressed', get() === v); b.onclick = () => { set(v); draw(); }; r.appendChild(b); }); card.append(l, r); return r; };
+    if(t.recurring && !again) group('It repeats', [[false, 'Just this time'], [true, 'Every time']], () => st.always, v => { st.always = v; });
+    if(chain.length > 1) group('It’s in steps', [[false, 'Just this step'], [true, 'All ' + chain.length + ' left']], () => st.all, v => { st.all = v; });
+    const base = [[1, 'Tomorrow'], [3, 'In 3 days'], [7, 'In a week'], [null, 'Don’t remind me']]; const other = st.check !== null && ![1, 3, 7].includes(st.check);
+    const r = group(again ? 'Pick a day' : 'Check on it', base, () => st.pick ? undefined : st.check, v => { st.check = v; st.pick = false; });
+    const inp = document.createElement('input'); inp.type = 'date'; inp.min = dpOffsetStr(1); inp.setAttribute('aria-label', 'Check on another day'); inp.value = other || st.pick ? dpOffsetStr(st.check) : ''; inp.style.cssText = 'padding:6px 8px; font-size:0.85rem;' + (other || st.pick ? ' border-color:var(--accent);' : '');
+    inp.onchange = () => { if(!inp.value) return; st.check = Math.max(1, dayNum(inp.value) - dayNum(todayStr())); st.pick = true; r.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('on')); inp.style.borderColor = 'var(--accent)'; }; inp.style.minWidth = '130px';
+    { const or = document.createElement('label'); or.style.cssText = 'display:flex; align-items:center; gap:8px; color:var(--muted); font-size:0.85rem;'; or.append('or pick a day', inp); r.appendChild(or); }
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'add-btn'; go.style.cssText = 'width:100%; margin-top:16px;'; go.textContent = again ? 'Save' : 'Outsource';
+    go.onclick = () => {
+      m.remove();
+      if(again){ t.out.check = st.check === null ? null : dpOffsetStr(st.check); save(); render(); return; }
+      const list = (st.all ? chain : [t]).filter(x => !isSelfCare(x)); list.forEach(x => outStart(x, { check: st.check, always: st.always })); save(); render(); refreshReviewList(t.id, true);
+      showToast('👤 Outsourced: ' + (st.all ? (t.stepParent || t.name) : t.name), 'Undo', () => { list.forEach(x => { delete x.out; }); save(); render(); });
+    };
+    const c = document.createElement('button'); c.type = 'button'; c.textContent = 'Cancel'; c.style.cssText = 'width:100%; margin-top:8px; background:none; border:1px solid var(--btn); color:var(--text); padding:10px; border-radius:10px; cursor:pointer;'; c.onclick = () => m.remove();
+    card.append(go, c);
+  };
+  draw(); m.addEventListener('click', e => { if(e.target === m) m.remove(); }); document.body.appendChild(m);
+}
 function chainBefore(t){ const out = [t]; let cur = t; while(cur && !cur.done && out.length < 60){ const pre = getPrereq(cur); if(!pre || pre.done || out.includes(pre)) break; out.push(pre); cur = pre; } return out; }
 function laterMs(t){ return Math.max(t.scheduledDate && t.scheduledDate > todayStr() ? new Date(t.scheduledDate + 'T00:00:00').getTime() : 0, t.snoozeUntil && t.snoozeUntil > Date.now() ? t.snoozeUntil : 0); }
 function laterSource(t){ if(!t) return null; return chainBefore(t).filter(ownLater).reduce((m, x) => !m || laterMs(x) > laterMs(m) ? x : m, null); }
@@ -2006,7 +2067,7 @@ function isWaitingOn(t){ const pre = t && !t.done ? getPrereq(t) : null; return 
 function ownLater(t){ return !!((t.scheduledDate && t.scheduledDate > todayStr()) || (t.snoozeUntil && t.snoozeUntil > Date.now())); }
 function schedKey(t){ t = laterSource(t) || t; return t.scheduledDate && t.scheduledDate > todayStr() ? t.scheduledDate : todayStr(); }
 function clockLabel(ms){ const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
-function snoozeLabel(t){ const src = laterSource(t); return ownLaterLabel(src || t) + (src && src !== t ? ', with “' + src.name + '”' : ''); }
+function snoozeLabel(t){ if(isOut(t)) return 'Outsourced'; const src = laterSource(t); return ownLaterLabel(src || t) + (src && src !== t ? ', with “' + src.name + '”' : ''); }
 function ownLaterLabel(t){ return t.snoozeUntil && t.snoozeUntil > Date.now() && !(t.scheduledDate && t.scheduledDate > todayStr()) ? 'Snoozed until ' + clockLabel(t.snoozeUntil) + (new Date(t.snoozeUntil).toDateString() !== new Date().toDateString() ? ' tomorrow' : '') : (t.scheduledDate ? niceDate(t.scheduledDate) : ''); }
 /* Calendar-day difference (midnight to midnight), not raw elapsed hours — so a task
    added yesterday evening correctly reads "1 day old" first thing this morning. */
@@ -2245,7 +2306,7 @@ function saveScratch(x){ try{ localStorage.setItem('powerHourScratch', JSON.stri
 /* days missed beyond what its repeat allows: a daily task not done for a week is 7, a weekly one needs two weeks */
 function missedDays(t){
   const today = todayStr(), iso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const done = [...(t.doneDates || []), ...(t.habitLog || []), ...dayLog.filter(e => entryHas(e, t.name)).map(e => e.date)].sort();
+  const done = [...(t.doneDates || []), ...(t.habitLog || []), ...(t.outDates || []), ...dayLog.filter(e => entryHas(e, t.name)).map(e => e.date)].sort();
   const last = done.length ? done[done.length - 1] : iso(t.createdAt || Date.now());
   return dayNum(today) - dayNum(last) - holidayBetween(last, today) - (habitGap(t) - 1);
 }
@@ -2421,7 +2482,7 @@ function updateHome(){
     ['⋯', 'More', 'more', isHoliday() ? '🏖 Holiday on' : '']
   ];
   drawHomeNext(pend, doneToday);
-  drawHomeDue();
+  drawHomeDue(); drawHomeOut();
   homeSearch();
   grid.innerHTML = '';
   btns.forEach(([ic, label, act, sub]) => {
@@ -2442,10 +2503,16 @@ function updateHome(){
   });
 }
 /* the top of Home: what's next today, and how it's going */
+function drawHomeOut(){
+  const b = document.getElementById('home-out'); if(!b) return;
+  const list = isHoliday() ? [] : tasks.filter(outNeedsCheck); b.style.display = list.length ? 'block' : 'none'; if(!list.length) return;
+  b.textContent = '👤 ' + (list.length === 1 ? 'Check on: ' + list[0].name : list.length + ' outsourced to check on');
+  b.onclick = async () => { if(list.length === 1){ askOut(list[0]); return; } const i = await askChoice('👤 Check on', '', list.map(t => t.name), -1, 'Close'); if(i >= 0) askOut(list[i]); };
+}
 /* one quiet line under Start, only on days when something is due (or overdue) */
 function drawHomeDue(){
   const b = document.getElementById('home-due'); if(!b) return;
-  const list = isHoliday() ? [] : tasks.filter(t => !t.done && !t.microGoal && ['today', 'overdue'].includes(dueState(t))).sort((a, c) => a.dueDate < c.dueDate ? -1 : a.dueDate > c.dueDate ? 1 : PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(c.priority));
+  const list = isHoliday() ? [] : tasks.filter(t => !t.done && !isOut(t) && !t.microGoal && ['today', 'overdue'].includes(dueState(t))).sort((a, c) => a.dueDate < c.dueDate ? -1 : a.dueDate > c.dueDate ? 1 : PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(c.priority));
   b.classList.toggle('hidden', !list.length); b.style.display = list.length ? 'block' : 'none'; if(!list.length) return;
   const late = list.filter(t => dueState(t) === 'overdue').length, now = list.length - late;
   b.textContent = '📅 ' + (list.length === 1 ? (late ? 'Overdue: ' : 'Due today: ') + list[0].name : [now ? now + ' due today' : '', late ? late + ' overdue' : ''].filter(Boolean).join(', '));
@@ -2497,7 +2564,7 @@ function homeSearch(){
   box.innerHTML = '';
   const hit = txt => txt.toLowerCase().includes(q);
   const open = tasks.filter(t => !t.done && !t.microGoal && hit(t.name + ' ' + (t.notes || '') + ' ' + tagNames(t)));
-  const done = allCompletedItems().filter(c => hit(c.name + ' ' + (c.notes || '')));
+  const done = collapseRepeats(allCompletedItems()).filter(c => hit(c.name + ' ' + (c.notes || '')));
   const chip = (txt, color) => '<span style="font-size:0.72rem; padding:2px 8px; border-radius:10px; background:var(--chip-bg); color:' + (color || 'var(--chip-fg)') + '; white-space:nowrap;">' + txt + '</span>';
   open.slice(0, 60).forEach(t => {
     const r = document.createElement('div'); r.className = 'review-item'; r.style.cursor = 'pointer'; r.dataset.taskId = t.id;
@@ -2514,7 +2581,7 @@ function homeSearch(){
 }
 { const hs = document.getElementById('home-search'); if(hs) hs.addEventListener('input', homeSearch); }
 function openFullList(focusSearch, toCompleted){
-  document.getElementById('full-list-modal').classList.remove('hidden');
+  document.getElementById('full-list-modal').classList.remove('hidden'); syncHistory(); showPartDone = !!toCompleted;
   renderTaskList();
   if(toCompleted){ const a = document.getElementById('completed-anchor'); if(a) setTimeout(() => a.scrollIntoView({ block: 'start' }), 50); }
   if(focusSearch){ const si = document.getElementById('list-search'); if(si) setTimeout(() => si.focus(), 60); }
@@ -3039,6 +3106,7 @@ function addTaskNow(){
   tasks.push(newTask);
   let stepIds = [newTask.id]; if(addSubs && addSubs.length > 1) stepIds = expandIntoSteps(newTask, addSubs); const chainEndId = stepIds[stepIds.length - 1];
   const fromNote = !!inboxPendingId;
+  if(document.getElementById('add-out-checkbox').checked){ document.getElementById('add-out-checkbox').checked = false; setTimeout(() => { const t = tasks.find(x => x.id === stepIds[0]); if(t && !isSelfCare(t)) openOutsource(t); else if(t) showToast('💗 Self care is just for you, so it stays on your list'); }, 350); }
   if(inboxPendingId){ inbox = inbox.filter(x => x.id !== inboxPendingId); inboxPendingId = null; saveInbox(); if(inbox.length){ setTimeout(() => { document.getElementById('add-modal').classList.remove('modal-open'); openInbox(); }, 250); } }
   if(beforeRaw && beforeRaw !== '__first'){ const o = tasks.find(x => x.id === beforeRaw); if(o && !wouldCycle(o.id, chainEndId)){ o.afterId = chainEndId; o.afterDirect = direct; } }
   if(fromNote) setTimeout(() => bumpNoteIntoSession(newTask), 0);
@@ -3302,7 +3370,7 @@ document.getElementById('edit-save-btn').onclick = async () => {
     t.notes = (document.getElementById('edit-notes-input').value || '').trim() || null;
     t.question = (document.getElementById('edit-question-input').value || '').trim() || null;
     t.priority = editPriority;
-    setTaskTags(t, editTag); t.selfcare = editSelfcare;
+    setTaskTags(t, editTag); t.selfcare = editSelfcare; if(isOut(t) && isSelfCare(t)){ outBank(t); delete t.out; }
     t.steps = editTag.includes('errands') ? (parseInt(document.getElementById('edit-steps-input').value) || 0) : 0;
     t.recurring = document.getElementById('edit-recurring-checkbox').checked;
     t.recurEveryDays = Math.max(1, parseInt(document.getElementById('edit-recur-interval-input').value) || 1);
@@ -4312,8 +4380,9 @@ function getHabitHistory(taskName, limit){
   const mine = tasks.filter(t => t.recurring && t.name === taskName), today = todayStr();
   const done = new Set(mine.flatMap(t => t.doneDates || []));
   dayLog.forEach(e => { if(entryHas(e, taskName)) done.add(e.date); });
-  const doneToday = done.has(today) || mine.some(t => t.done || hasProgressToday(t)); /* some work today counts for the habit view, not only finishing */
-  const days = [...new Set([...logDays(), ...dayLog.map(e => e.date), ...done])].filter(d => d < today).sort();
+  const paused = new Set(mine.flatMap(t => [...outPaused(t)]));
+  const doneToday = done.has(today) || mine.some(t => (t.done && !t.byOther) || hasProgressToday(t)); /* some work today counts for the habit view, not only finishing */
+  const days = [...new Set([...logDays(), ...dayLog.map(e => e.date), ...done])].filter(d => d < today && (done.has(d) || !paused.has(d))).sort();
   const history = days.map(date => ({ date, done: done.has(date) })).concat({ date: today, done: doneToday });
   return limit ? history.slice(-limit) : history;
 }
@@ -4847,7 +4916,10 @@ function drawDueNudge(budget){
   b.onclick = () => openDueCheck(null, budget);
   const list = document.getElementById('review-list'); list.parentNode.insertBefore(b, list);
 }
-function openDueCheck(only, budget){
+/* in steps, the deadline sits on the last one */
+function dueHolder(t){ const c = t.stepOf ? stepChain(t) : []; return c.length ? c[c.length - 1] : t; }
+function dueLabel(t){ const d = dueHolder(t).dueDate; return d ? '📅 Change deadline · ' + (d < todayStr() ? 'was ' : '') + dayWord(d) : '📅 Add a deadline'; }
+function openDueCheck(only, budget, after){
   const SHOW = 5, all = only ? [only] : dueCheckList(), list = all.slice(0, SHOW);
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'due-check'; m.style.zIndex = 400;
   const card = document.createElement('div'); card.className = 'modal-card'; card.style.cssText = 'max-height:85vh; overflow-y:auto;'; m.appendChild(card);
@@ -4876,7 +4948,7 @@ function openDueCheck(only, budget){
   });
   if(all.length > SHOW){ const x = document.createElement('p'); x.textContent = (all.length - SHOW) + ' more after these.'; x.style.cssText = 'color:var(--muted); font-size:0.8rem; margin:6px 0 0;'; card.appendChild(x); }
   const close = document.createElement('button'); close.type = 'button'; close.className = 'add-btn'; close.textContent = 'Done'; close.style.cssText = 'width:100%; margin-top:8px;';
-  close.onclick = () => { m.remove(); if(budget){ if(changed) keepPickSeed = true; if(changed) openReviewModal(budget); else drawDueNudge(budget); } }; card.appendChild(close);
+  close.onclick = () => { m.remove(); if(after && changed) after(); if(budget){ if(changed) keepPickSeed = true; if(changed) openReviewModal(budget); else drawDueNudge(budget); } }; card.appendChild(close);
   document.body.appendChild(m);
 }
 let p1NudgeNow = false;
@@ -5504,17 +5576,20 @@ async function openTaskMenu(id, fromPlan){
   const t = tasks.find(x => x.id === id); if(!t) return;
   const items = [];
   const add = (label, fn) => items.push({ label, fn });
-  if(!t.done) add('✅ Complete', () => { boardMarkDone(id); refreshReviewList(id, true); });
+  if(isOut(t)){ add('👤 Not yet, check again…', () => openOutsource(t, true)); add('🙋 I’ll do it', () => outTakeBack(t)); }
+  if(!t.done) add(isOut(t) ? '✅ It’s done' : '✅ Complete', () => { boardMarkDone(id); refreshReviewList(id, true); });
   if(t.done) add('↩ Not done after all', () => { undoCompletedTask(id); refreshReviewList(id, true); });
   if(t.done) add('➕ Needs more time', () => addMoreOf(t));
-  if(!t.done && remMins(t) > 10 && timerState !== 'running' && timerState !== 'paused' && !fromPlan && !stepBlocked(t) && !isWaitingOn(t)) add('🚀 Just do 10 min now', () => startLittle(id, 10));
-  add('😴 Snooze', () => snoozeFromReview(id));
+  if(!t.done && remMins(t) > 10 && timerState !== 'running' && timerState !== 'paused' && !fromPlan && !stepBlocked(t) && !isWaitingOn(t) && !isOut(t)) add('🚀 Just do 10 min now', () => startLittle(id, 10));
+  if(!isOut(t)) add('😴 Snooze', () => snoozeFromReview(id));
+  if(!t.done && !isOut(t) && !t.autoWalk && !isSelfCare(t)) add('👤 Outsource', () => openOutsource(t));
   add('✏️ Edit', () => { if(fromPlan && qfOpen()){ editOpenedFromQF = true; document.getElementById('qf-modal').classList.add('hidden'); } else if(fromPlan && planOpen()){ editOpenedFromReview = true; document.getElementById('review-modal').classList.add('hidden'); } openEditModal(id); });
-  if(!t.done && !t.autoWalk) add('📅 Deadline', () => openDueCheck(t, null));
+  if(t.recurring && !t.autoWalk) add('📖 History', () => openTaskHistory(id));
+  if(!t.done && !t.autoWalk) add(dueLabel(t), () => openDueCheck(t, null, () => refreshReviewList()));
   add('🎚 Priority', async () => { const k = await askChoice('Priority for “' + t.name + '”', 'Currently ' + PRIORITY_LABELS[t.priority], PRIORITIES.map(p => PRIORITY_LABELS[p]), -1); if(k >= 0){ setPriorityDirect(id, k); refreshReviewList(); } });
-  if(!t.done) add(t.wantSoon ? '↩︎ Stop moving to the front' : '⏫ Do it first next session', () => { t.wantSoon = !t.wantSoon; save(); render(); refreshReviewList(); showToast(t.wantSoon ? '⏫ Will be planned first: ' + t.name : 'Back to normal order: ' + t.name); });
-  if(features.intentions && !t.done) add('⭐ Make it my star task', () => { const d = new Date(); d.setDate(d.getDate() + 1); const tomorrow = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); star = { day: (star && star.day > todayStr()) ? star.day : todayStr(), id: t.id, name: t.name }; saveStar(); render(); showToast('⭐ Star task: ' + t.name); });
-  if(features.intentions && !t.done && star && star.day === todayStr() && star.id !== t.id){ const on = (star.also || []).includes(t.id); add(on ? '🛡 Stop protecting today' : '🛡 Make sure this happens today', () => { star.also = on ? star.also.filter(x => x !== t.id) : [...(star.also || []), t.id]; saveStar(); render(); showToast(on ? 'No longer protected' : '🛡 Protected. Use the check-in to plan around it'); }); }
+  if(!t.done && !isOut(t)) add(t.wantSoon ? '↩︎ Stop moving to the front' : '⏫ Do it first next session', () => { t.wantSoon = !t.wantSoon; save(); render(); refreshReviewList(); showToast(t.wantSoon ? '⏫ Will be planned first: ' + t.name : 'Back to normal order: ' + t.name); });
+  if(features.intentions && !t.done && !isOut(t)) add('⭐ Make it my star task', () => { const d = new Date(); d.setDate(d.getDate() + 1); const tomorrow = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); star = { day: (star && star.day > todayStr()) ? star.day : todayStr(), id: t.id, name: t.name }; saveStar(); render(); showToast('⭐ Star task: ' + t.name); });
+  if(features.intentions && !t.done && !isOut(t) && star && star.day === todayStr() && star.id !== t.id){ const on = (star.also || []).includes(t.id); add(on ? '🛡 Stop protecting today' : '🛡 Make sure this happens today', () => { star.also = on ? star.also.filter(x => x !== t.id) : [...(star.also || []), t.id]; saveStar(); render(); showToast(on ? 'No longer protected' : '🛡 Protected. Use the check-in to plan around it'); }); }
   if(isSplit(t) && (t.doneMins || 0) > 0) add('↺ Start this task over', () => { t.doneMins = 0; save(); render(); refreshReviewList(); showToast('Reset to 0 / ' + t.mins + ' min: ' + t.name); });
   add('🗑 Delete', async () => {
     if(t.recurring){ await requestDeleteTask(id); refreshReviewList(id, true); return; }
@@ -5731,7 +5806,7 @@ function dpRecursOn(t, d){ if(!t.recurring) return false; if(Array.isArray(t.rec
 /* what could be done on that day: open tasks not scheduled later, plus recurring ones that come back by then */
 function dpEligible(d){
   const endMs = new Date(d + 'T23:59:59').getTime();
-  return tasks.filter(t => !t.microGoal && !(t.snoozeUntil && t.snoozeUntil > endMs) && ((!t.done && !laterThanDay(t, d)) || (t.done && dpRecursOn(t, d) && d > todayStr())));
+  return tasks.filter(t => !t.microGoal && !(t.snoozeUntil && t.snoozeUntil > endMs) && ((!t.done && !isOut(t) && !laterThanDay(t, d)) || (t.done && !(t.out && t.out.always) && dpRecursOn(t, d) && d > todayStr())));
 }
 const dpRank = t => (t.mustDo ? -1 : 0) * 10 + PRIORITIES.indexOf(t.priority);
 function dpUnplaced(d, all){ const pl = dpPlan(d), placed = new Set(pl.blocks.filter(b => b.type === 'task').map(b => b.taskId)); return dpEligible(d).filter(t => !placed.has(t.id) && (all || !pl.chosen || pl.chosen.includes(t.id))).sort((a, b) => dpRank(a) - dpRank(b) || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9'))); }
@@ -5868,6 +5943,7 @@ function dpRulesSheet(id, taskId){
     card.querySelector('.dpr-edit').onclick = () => { close(); openEditModal(t.id); };
     if(b) card.querySelector('.dpr-more').onclick = () => { close(); dpBlockSheet(id); };
     else { const mo = card.querySelector('.dpr-more'); mo.innerHTML = '<b>📍 Place it in the day</b>'; mo.onclick = () => { const r = dpFindSlot(t, dpDate, null, {}); if(!r){ showToast('No room for it in this day. Edit its rules or remove something first.'); return; } const sn = dpSnap(); dpPlan(r.day).blocks.push({ id: uid(), type: 'task', taskId: t.id, start: r.start, mins: dpTaskMins(t), auto: true }); dpSave(); close(); dpRender(); dpUndo('Placed at ' + dpDayName(r.day) + ' ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); }; }
+    if(!t.done && !t.autoWalk){ const db = document.createElement('button'); db.type = 'button'; db.className = 'settings-item dpr-due'; db.innerHTML = '<b></b>'; db.firstChild.textContent = dueLabel(t); db.onclick = () => { close(); openDueCheck(t, null, () => dpRender()); }; card.querySelector('.dpr-menu').before(db); }
     card.querySelector('.dpr-menu').onclick = () => { close(); openTaskMenu(t.id, false); };
     card.querySelector('.dpr-close').onclick = close;
   });
@@ -5934,6 +6010,7 @@ function dpBlockSheet(id){
       mv.onclick = () => { const sn = dpSnap(), o = { excl: b, mins: b.mins, minStart: b.start + 5 }; const r = dpFindSlot(t, dpDate, null, o); if(!r){ showToast('No valid slot left in this day.'); return; } const p = dpPlan(dpDate); p.blocks = p.blocks.filter(x => x !== b); b.start = r.start; dpPlan(r.day).blocks.push(b); dpSave(); close(); dpRender(); dpUndo('Moved to ' + dpDayName(r.day) + ' at ' + mLabel(r.start) + (r.late ? ' ⚠️ after its due date' : '') + '.', sn); };
       card.querySelector('.dpb-done').before(mv);
       { const isDone = !!(b.finished || (t.done && !t.recurring)); const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'settings-item'; dn.innerHTML = isDone ? '<b>↩ Not done after all</b>' : '<b>✓ Mark done</b>'; dn.onclick = () => { close(); if(isDone){ if(typeof undoCompletedTask === 'function') undoCompletedTask(t.id); } else boardMarkDone(t.id); setTimeout(() => { try{ dpSyncDone(); dpRender(); }catch(e){} }, 50); }; card.querySelector('.dpb-done').before(dn); }
+      if(!t.done && !t.autoWalk){ const db = document.createElement('button'); db.type = 'button'; db.className = 'settings-item'; db.innerHTML = '<b></b>'; db.firstChild.textContent = dueLabel(t); db.onclick = () => { close(); openDueCheck(t, null, () => dpRender()); }; card.querySelector('.dpb-done').before(db); }
       const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'settings-item'; ed.innerHTML = '<b>✏️ Edit task & rules</b><br><span style="color:var(--muted); font-size:0.8rem;">Due date, earliest time, AM/PM, do after / do before, length</span>';
       ed.onclick = () => { close(); openEditModal(t.id); };
       card.querySelector('.dpb-done').before(ed);
@@ -6085,7 +6162,7 @@ function dpSyncDone(quiet){
     if(fin && !b.finished){ b.finished = true; ch = true; if(day === today){ nf = true; if(b.start >= dpNowM()) pull = true; } } else if(!fin && b.finished && day >= today){ delete b.finished; ch = true; }
   }));
   /* anything put off past that day comes off its plan, along with the steps after it */
-  Object.keys(dayPlans).forEach(day => { if(day < today) return; const pl = dayPlans[day], keep = pl.blocks.filter(b => { if(b.type !== 'task' || b.finished) return true; const t = tasks.find(x => x.id === b.taskId); return !t || t.done || !laterThanDay(t, day); }); if(keep.length !== pl.blocks.length){ pl.blocks = keep; ch = true; } });
+  Object.keys(dayPlans).forEach(day => { if(day < today) return; const pl = dayPlans[day], keep = pl.blocks.filter(b => { if(b.type !== 'task' || b.finished) return true; const t = tasks.find(x => x.id === b.taskId); return !t || t.done || (!isOut(t) && !laterThanDay(t, day)); }); if(keep.length !== pl.blocks.length){ pl.blocks = keep; ch = true; } });
   if(pull){ clearTimeout(dpPullTimer); dpPullTimer = setTimeout(() => { try{ dpPullUp(); }catch(e){} }, 1200); }
   if(nf && dayPlans[today]){ clearTimeout(dpCatchTimer); dpCatchTimer = setTimeout(() => { try{ dpCatchUp(true); }catch(e){} }, 8000); }
   if(ch){ localStorage.setItem('powerHourDayPlans', JSON.stringify(dayPlans)); if(!quiet) try{ dpUpdateNext(); if(!document.getElementById('dp-modal').classList.contains('hidden')) dpRender(); }catch(e){} }
@@ -6596,7 +6673,10 @@ function resetRecurringTask(t, fromDate){
   } else {
     reset.scheduledDate = null;
   }
-  if(t.done){ reset.dueDate = null; if(t.dueUp) reset.priority = t.dueUp.from; delete reset.dueUp; delete reset.dueSeen; delete reset.noDueAsk; }
+  if(t.done){
+    const keep = t.out && t.out.always ? t.out : t.outNext; delete reset.byOther; delete reset.outNext; delete reset.out;
+    if(keep){ const from = reset.scheduledDate || todayStr(); reset.out = { since: todayStr(), always: true, every: keep.every, check: keep.every === null || keep.every === undefined ? null : dpOffsetStr(dayNum(from) - dayNum(todayStr()) + keep.every) }; }
+    reset.dueDate = null; if(t.dueUp) reset.priority = t.dueUp.from; delete reset.dueUp; delete reset.dueSeen; delete reset.noDueAsk; }
   else if(t.dueUp) reset.priority = t.priority;
   return reset;
 }
@@ -6691,19 +6771,20 @@ async function addMoreOf(src){
 /* a task finished over several days: only the part done today counts today */
 function todaysShare(t){ return t.prevMins ? { ...t, mins: Math.max(0, t.mins - t.prevMins) } : t; }
 function getAllCompleted(){
-  return [...tasks.filter(t => t.done && !t.microGoal), ...deletedCompleted].map(todaysShare).concat(chunkToday);
+  return [...tasks.filter(t => t.done && !t.microGoal), ...deletedCompleted].filter(t => !t.byOther).map(todaysShare).concat(chunkToday);
 }
 /* the day's highlights, in a few lines above the list */
 function drawReportHighlights(done){
-  const box = document.getElementById('report-highlights'); box.innerHTML = starBanner(openDay < todayStr() ? openDay : todayStr()); if(!done.length) return;
+  const box = document.getElementById('report-highlights'); box.innerHTML = starBanner(openDay < todayStr() ? openDay : todayStr()); if(!done.length && !outDoneToday().length) return;
   const names = l => [...new Set(l.map(t => t.name))].slice(0, 3).join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : '');
   const old = done.filter(t => !t.partial && ['p3', 'p4', 'p5'].includes(t.priority) && daysSince(t.createdAt) >= 14), ids = new Set(old.map(t => t.id));
   const wait = done.filter(t => !t.partial && (t.escalated || t.mustDo) && !ids.has(t.id)) , big = done.reduce((m, t) => t.mins > m.mins ? t : m, done[0]);
   const steps = done.filter(t => hasTag(t, 'errands') && t.steps > 0).reduce((s, t) => s + t.steps, 0);
   const cr = splitCredit(done), rows = [];
   if(cr.kept.n) rows.push(['🏠', 'Kept things running', creditLine(cr.kept)]);
+  { const o = outDoneToday(); if(o.length) rows.push(['👤', 'Done by others', o.length + ': ' + o.slice(0, 3).map(t => t.name).join(', ') + (o.length > 3 ? ' and ' + (o.length - 3) + ' more' : '')]); }
   if(cr.moved.n) rows.push(['🚀', 'Moved forward', creditLine(cr.moved) + ': ' + cr.moved.names.slice(0, 3).join(', ') + (cr.moved.names.length > 3 ? ' and ' + (cr.moved.names.length - 3) + ' more' : '')]);
-  rows.push(['🏋️', 'Biggest task', big.name + ' · ' + big.mins + ' min']);
+  if(big) rows.push(['🏋️', 'Biggest task', big.name + ' · ' + big.mins + ' min']);
   if(old.length) rows.push(['🎯', 'Finally conquered', names(old)]);
   if(wait.length) rows.push(['👍', 'Had been waiting', names(wait)]);
   if(steps) rows.push(['👣', 'Steps', steps.toLocaleString()]);
@@ -6735,7 +6816,7 @@ function openReportModal(){
   list.querySelectorAll('.report-undo-btn').forEach(btn => {
     btn.onclick = () => { undoCompletedTask(btn.dataset.id); openReportModal(); };
   });
-  document.getElementById('report-clear-btn').disabled = completed.length === 0;
+  document.getElementById('report-clear-btn').disabled = completed.length === 0 && !outDoneToday().length;
   document.getElementById('settings-modal').classList.add('hidden');
   document.getElementById('report-modal').classList.remove('hidden');
   if(features.intentions && starDoneOn(openDay < todayStr() ? openDay : todayStr())) megaConfetti();
@@ -6854,6 +6935,7 @@ function undoCompletedTask(id){
   const live = tasks.find(t => t.id === id && t.done);
   if(live){
     live.done = false;
+    if(live.byOther){ delete live.byOther; live.outDates = (live.outDates || []).filter(d => d !== todayStr()); save(); render(); return; }
     if(live.habit && live.habitLog && live.habitLog.includes(todayStr())){ live.habitLog = live.habitLog.filter(d => d !== todayStr()); game.xp = Math.max(0, game.xp - 12); saveGame(); }
     if(live.splittable && live.lastChunkAdd && !live.cancelRest) live.doneMins = Math.max(0, (live.doneMins || 0) - live.lastChunkAdd);
     restoreBits(live);
@@ -6868,7 +6950,7 @@ function undoCompletedTask(id){
   const delIdx = deletedCompleted.findIndex(t => t.id === id);
   if(delIdx !== -1){
     const [restored] = deletedCompleted.splice(delIdx, 1);
-    restored.done = false;
+    restored.done = false; delete restored.byOther;
     restored.createdAt = Date.now();
     restored.staleSince = Date.now();
     tasks.push(restored);
@@ -6989,7 +7071,7 @@ function renderCalendar(){
 
   const detail = document.getElementById('calendar-day-detail');
   if(!calendarSelectedDate){
-    const upcoming = tasks.filter(t => !t.done && isScheduledForFuture(t)).sort((a, b) => (a.snoozeUntil || 0) - (b.snoozeUntil || 0) || schedKey(a).localeCompare(schedKey(b)));
+    const upcoming = tasks.filter(t => !t.done && !isOut(t) && isScheduledForFuture(t)).sort((a, b) => (a.snoozeUntil || 0) - (b.snoozeUntil || 0) || schedKey(a).localeCompare(schedKey(b)));
     detail.innerHTML = '<div class="cal-day-label">Upcoming</div>' + (
       upcoming.length === 0
         ? '<div class="empty">Nothing scheduled for later.</div>'
@@ -7102,7 +7184,7 @@ function renderDayLog(){
 
   list.innerHTML = `
     <div style="color:var(--muted); font-size:0.85rem; margin-bottom:4px;">${entry.completedCount} task${entry.completedCount !== 1 ? 's' : ''} • ${entry.totalMins} min</div>
-    ${entry.kept && entry.kept.n ? `<div style="margin-bottom:4px; font-size:0.88rem;">🏠 Kept things running: <b>${creditLine(entry.kept)}</b></div>` : ''}${entry.moved && entry.moved.n ? `<div style="margin-bottom:8px; font-size:0.88rem;">🚀 Moved forward: <b>${creditLine(entry.moved)}</b></div>` : ''}
+    ${entry.others && entry.others.length ? `<div style="margin-bottom:4px; font-size:0.88rem;">👤 Done by others: <b>${entry.others.map(n => String(n).replace(/</g, '&lt;')).join(', ')}</b></div>` : ''}${entry.kept && entry.kept.n ? `<div style="margin-bottom:4px; font-size:0.88rem;">🏠 Kept things running: <b>${creditLine(entry.kept)}</b></div>` : ''}${entry.moved && entry.moved.n ? `<div style="margin-bottom:8px; font-size:0.88rem;">🚀 Moved forward: <b>${creditLine(entry.moved)}</b></div>` : ''}
     ${entry.habits ? `<div style="margin-bottom:10px; color:var(--muted); font-size:0.85rem;">🔥 Habits kept: <b style="color:var(--text);">${entry.habits.done} of ${entry.habits.total}</b></div>` : ''}
     ${entry.star ? `<div style="margin-bottom:10px; padding:8px 10px; border-radius:10px; ${entry.star.done ? 'background:linear-gradient(135deg,#FFD166,#FF9F43); color:#2a1500; font-weight:700;' : 'border:1px dashed var(--hairline); color:var(--muted);'}">${entry.star.done ? '🌟 Star task achieved: ' : '⭐ Star task (not done): '}${String(entry.star.name).replace(/</g, '&lt;')}</div>` : ''}
     <div style="color:var(--muted); font-size:0.8rem; margin-bottom:12px;">👣 ${entry.actualSteps.toLocaleString()} / ${entry.stepGoal.toLocaleString()} steps</div>
@@ -7179,7 +7261,7 @@ function checkDayRolloverCore(){
   const today = todayStr();
   if(openDay >= today) return;
   if(timerState === 'running' || timerState === 'paused') return; /* wait until the session ends */
-  const unclosed = getAllCompleted().length > 0 || actualSteps > 0;
+  const unclosed = getAllCompleted().length > 0 || outDoneToday().length > 0 || actualSteps > 0;
   try{ localStorage.setItem('powerHourReviewDay', openDay); localStorage.removeItem('powerHourReviewAsked'); }catch(e){} /* the morning-after check-in: did you forget to tick anything off? */
   if(!unclosed){ setOpenDay(today); return; }
   /* midnight is a new day: yesterday is logged and repeating tasks come back, without asking */
@@ -7293,11 +7375,12 @@ async function clearDay(skipConfirm, quiet){
   dayLog.push({
     date: logDate, kept: credit.kept, moved: { n: credit.moved.n, mins: credit.moved.mins },
     star: starLog,
-    habits: (() => { const hs = tasks.filter(t => t.habit && !t.microGoal && !(t.scheduledDate && t.scheduledDate > logDate)); return hs.length ? { done: hs.filter(t => t.done).length, total: hs.length } : null; })(),
+    habits: (() => { const hs = tasks.filter(t => t.habit && !t.microGoal && !t.out && !(t.scheduledDate && t.scheduledDate > logDate)); return hs.length ? { done: hs.filter(t => t.done).length, total: hs.length } : null; })(),
     completedCount: completedToday.filter(t => !t.partial).length,
     totalMins: completedToday.reduce((s, t) => s + t.mins, 0),
     actualSteps,
     stepGoal,
+    others: outDoneToday().map(t => t.name),
     tasks: completedToday.map(t => ({ name: t.name, base: (tasks.find(x => x.id === t.id) || {}).name || undefined, mins: t.mins, priority: t.priority, tag: t.tag, steps: t.steps || 0 }))
       .concat(tasks.filter(t => t.recurring && !t.done && !t.microGoal && hasProgressToday(t) && !completedToday.some(c => c.id === t.id)).map(t => ({ name: t.name + ' (partial)', base: t.name, mins: 0, priority: t.priority, tag: t.tag, steps: 0 }))) /* seconds-only progress still counts as having worked on it */
   });
@@ -7332,14 +7415,14 @@ const LIST_FILTERS = [
   ['Show', [['open', 'Not done'], ['done', '✓ Done today']]],
   ['Priority', PRIORITIES.map(p => [p, PRIORITY_LABELS[p]])],
   ['Kind', [['recur', '🔁 Repeats'], ['once', 'One-off'], ['split', '✂️ Split']]],
-  ['Also', [['must', '❗ Must do'], ['due', '📅 Has a deadline'], ['later', '📆 For later']]],
+  ['Also', [['must', '❗ Must do'], ['due', '📅 Has a deadline'], ['later', '📆 For later'], ['out', '👤 Outsourced']]],
   ['Order', [['blocked', '⛔ Blocked'], ['blocking', '🔗 Blocking']]]
 ];
 const listPicked = new Set(); let listFilterOpen = false;
 const KIND_TEST = {
   recur: t => !!t.recurring, once: t => !t.recurring,
   split: t => !!(isSplit(t) || t.splittable || t.stepOf || (!t.done && ((t.doneMins || 0) > 0 || (t.secsBanked || 0) > 0))),
-  must: t => !!t.mustDo, due: t => !!(t.dueDate || t.timeConstraint), later: t => isScheduledForFuture(t)
+  must: t => !!t.mustDo, due: t => !!(t.dueDate || t.timeConstraint), later: t => !isOut(t) && isScheduledForFuture(t), out: t => isOut(t) || !!t.byOther
 };
 function passesListFilters(t){
   return LIST_FILTERS.slice(1).filter(g => g[0] !== 'Order').every(([group, opts]) => {
@@ -7407,7 +7490,7 @@ function renderBlockPaths(container){
       row.style.cssText = 'display:block; width:100%; text-align:left; background:' + (hit(t) ? 'var(--card)' : 'none') + '; border:0; border-left:3px solid ' + (t.done ? 'var(--hairline)' : 'var(--' + t.priority + ')') + '; border-radius:6px; color:var(--text); margin:2px 0 2px ' + (depth * 16) + 'px; padding:4px 8px; max-width:calc(100% - ' + (depth * 16) + 'px); cursor:pointer;' + (t.done ? ' opacity:0.55;' : '');
       const n = document.createElement('div'); n.textContent = (t.done ? '✓ ' : '') + t.name; n.style.fontSize = '0.92rem';
       const m = document.createElement('div'); m.style.cssText = 'color:var(--muted); font-size:0.75rem;';
-      m.textContent = t.done ? 'Done' : (waiting ? '⛔ Waiting for ' + pre.name + (isScheduledForFuture(t) ? ' · 📆 ' + ownLaterLabel(laterSource(t)) : '') : isScheduledForFuture(t) ? '📆 ' + (t.scheduledDate && t.scheduledDate > todayStr() ? 'Not until ' + niceDate(t.scheduledDate) : 'Snoozed') : '▶ Can start now') + (t.recurring ? ' · 🔁' : '') + ' · ' + PRIORITY_LABELS[t.priority] + ' · ' + t.mins + ' min';
+      m.textContent = t.done ? 'Done' : (waiting ? '⛔ Waiting for ' + pre.name + (isScheduledForFuture(t) ? ' · 📆 ' + ownLaterLabel(laterSource(t)) : '') : isOut(t) ? '👤 Outsourced' : isScheduledForFuture(t) ? '📆 ' + (t.scheduledDate && t.scheduledDate > todayStr() ? 'Not until ' + niceDate(t.scheduledDate) : 'Snoozed') : '▶ Can start now') + (t.recurring ? ' · 🔁' : '') + ' · ' + PRIORITY_LABELS[t.priority] + ' · ' + t.mins + ' min';
       row.append(n, m); row.onclick = () => { if(!t.done) openTaskMenu(t.id, false); }; card.appendChild(row);
     });
     container.appendChild(card);
@@ -7440,7 +7523,7 @@ function renderTaskList(){
     if(!listPicked.size) renderCompleted(container);
     return;
   }
-  if(visible.length === 0){
+  if(visible.length === 0 && !tasks.some(t => isOut(t))){
     container.innerHTML = '<div class="empty" style="text-align:center; padding:28px 10px;"><div style="font-size:2.2rem; margin-bottom:6px;">🌤️</div>All clear. Add a task when something comes to mind.<br><button class="empty-add" id="empty-add-btn">＋ Add your first task</button></div>';
     { const eb = document.getElementById('empty-add-btn'); if(eb) eb.onclick = () => document.getElementById('open-add-btn').click(); }
     renderDoneToday(container);
@@ -7459,7 +7542,12 @@ function renderTaskList(){
     container.appendChild(buildTaskRow(t, t.autoWalk && walks.length > 1 ? walks : null));
   });
   if(!filtering){
-    const later = tasks.filter(t => !t.done && !t.microGoal && isScheduledForFuture(t)).sort((a, b) => (a.snoozeUntil || 0) - (b.snoozeUntil || 0) || schedKey(a).localeCompare(schedKey(b)));
+    const outs = tasks.filter(t => isOut(t) && !t.microGoal).sort((a, b) => String(a.out.check || '9').localeCompare(String(b.out.check || '9')));
+    if(outs.length){
+      const h = document.createElement('div'); h.className = 'priority-divider'; h.innerHTML = '<span>👤 Outsourced (' + outs.length + ')</span>'; container.appendChild(h);
+      outs.forEach(t => container.appendChild(buildTaskRow(t)));
+    }
+    const later = tasks.filter(t => !t.done && !t.microGoal && !isOut(t) && isScheduledForFuture(t)).sort((a, b) => (a.snoozeUntil || 0) - (b.snoozeUntil || 0) || schedKey(a).localeCompare(schedKey(b)));
     if(later.length){
       const h = document.createElement('div'); h.className = 'priority-divider'; h.innerHTML = '<span>📆 Scheduled for later (' + later.length + ')</span>'; container.appendChild(h);
       later.forEach(t => container.appendChild(buildTaskRow(t)));
@@ -7482,7 +7570,8 @@ function buildTaskRow(t, walkGroup){
         
         
         ${t.timeConstraint ? `<span class="tag-badge" ${isPastTimeConstraint(t) ? 'style="background:var(--danger); color:#fff;"' : ''} title="Must be done by ${formatTimeConstraint(t)}${isPastTimeConstraint(t) ? ' — that time has passed' : ''}">${formatTimeConstraint(t)}</span>` : ''}
-        ${isScheduledForFuture(t) ? `<span class="tag-badge" title="${snoozeLabel(t)}">📆${t.snoozeUntil && t.snoozeUntil > Date.now() && !(t.scheduledDate && t.scheduledDate > todayStr()) ? ' ' + clockLabel(t.snoozeUntil) : ''}</span>` : (t.scheduledDate ? `<span class="tag-badge" title="Scheduled for ${niceDate(t.scheduledDate)}">📆</span>` : '')}
+        ${isOut(t) ? '<span class="tag-badge" title="Someone else is doing this">👤 ' + outLabel(t) + '</span>' : ''}
+        ${laterSource(t) ? `<span class="tag-badge" title="${snoozeLabel(t)}">📆${t.snoozeUntil && t.snoozeUntil > Date.now() && !(t.scheduledDate && t.scheduledDate > todayStr()) ? ' ' + clockLabel(t.snoozeUntil) : ''}</span>` : (t.scheduledDate ? `<span class="tag-badge" title="Scheduled for ${niceDate(t.scheduledDate)}">📆</span>` : '')}
         
         ${t.dueDate && !t.done ? `<span class="tag-badge" ${dueState(t) === 'overdue' ? 'style="background:var(--danger); color:#fff;"' : ''} title="Must be done by ${t.dueDate}">📅 by ${dueState(t) === 'today' ? 'today' : t.dueDate.slice(5).split('-').reverse().join('/')}</span>` : ''}
         ${t.notBeforeTime ? `<span class="tag-badge" title="Won't be offered by the timer before ${formatNotBeforeTime(t)}">🌤 After ${formatNotBeforeTime(t)}</span>` : ''}
@@ -7497,11 +7586,13 @@ function buildTaskRow(t, walkGroup){
         ${t.mustDo ? '<span class="tag-badge" style="background:var(--danger); color:#fff; font-weight:800; padding:0 8px;" title="Sitting at P1 too long — this needs doing">!</span>' : ''}${t.escalated ? '<span class="tag-badge" title="Bumped up — this sat pending for 2+ weeks">⏫</span>' : ''}${isRolledOver(t) ? '<span class="tag-badge" title="Rolled over: not done yet from an earlier day">♻️</span>' : ''}${(!t.escalated && !t.noClimb && !isWaitingOn(t) && !isScheduledForFuture(t) && t.priority !== 'p1' && ((escalationDays[t.priority] || DEFAULT_ESCALATION_DAYS[t.priority] || 14) - daysSince(t.staleSince || t.createdAt)) <= 3) ? '<span class="tag-badge" title="Will bump up in a few days if still pending">⏳</span>' : ''}
         ${walkGroup ? '<span class="mins">' + walkGroup.length + ' × ' + t.mins + ' min</span>' : `<span class="mins">${isSplit(t) || t.secsBanked ? '✂️ ' + (t.doneMins || 0) + (t.secsBanked ? ' m ' + t.secsBanked + ' s' : '') + '/' + t.mins + ' min' : t.mins + ' min'}</span>`}
       </div>
+      ${t.recurring && !t.autoWalk && !walkGroup ? '<div class="rec-line" style="color:var(--muted); font-size:0.74rem; padding-left:36px; margin-top:2px;">🔁 <span></span></div>' : ''}
       ${details.trim() ? '<div class="task-row-line2">' + details + '</div>' : ''}
       ${isSplit(t) ? `<div class="split-bar"><i style="width:${Math.min(100, Math.round((t.doneMins || 0) / t.mins * 100))}%"></i></div>` : ''}
     </div>
   `;
   wrap.querySelector('.task-name').textContent = walkGroup ? '🚶 Walk' : t.name;
+  { const rl = wrap.querySelector('.rec-line span'); if(rl) rl.textContent = repeatLine(t); }
   wrap.querySelector('.task-check').onchange = (e) => { e.stopPropagation(); boardMarkDone(t.id); };
   wrap.querySelector('.task-check').onclick = (e) => e.stopPropagation();
   const content = wrap.querySelector('.task-row-content');
@@ -7512,6 +7603,7 @@ function buildTaskRow(t, walkGroup){
 function boardMarkDone(id){
   const t = tasks.find(x => x.id === id);
   if(!t || t.done) return;
+  if(isOut(t)){ outDone(t); return; }
   const name = t.name;
   const sessionActive = timerState === 'running' || timerState === 'paused';
   const isCur = sessionActive && currentIndex !== -1 && tasks[currentIndex] && tasks[currentIndex].id === id;
@@ -7877,26 +7969,72 @@ let doneTodayOpen = false;
 /* every completed task: today's (still listed or already cleared) and every earlier day in the log */
 function allCompletedItems(){
   const seen = new Set(), out = [];
-  [...tasks.filter(t => t.done && !t.microGoal), ...deletedCompleted].map(todaysShare).forEach(t => { if(seen.has(t.id)) return; seen.add(t.id); out.push({ id: t.id, name: t.name, mins: t.mins, priority: t.priority, tag: t.tag, notes: t.notes, date: todayStr(), today: true }); });
+  [...tasks.filter(t => t.done && !t.microGoal), ...deletedCompleted].map(todaysShare).forEach(t => { if(seen.has(t.id)) return; seen.add(t.id); out.push({ id: t.id, name: (t.byOther ? '👤 ' : '') + t.name, mins: t.byOther ? 0 : t.mins, priority: t.priority, tag: t.tag, notes: t.notes, date: todayStr(), today: true }); });
   /* time banked on tasks that aren't finished yet counts as done today too */
   (chunkToday || []).forEach(c => out.push({ id: null, taskId: c.id, name: '⏳ ' + c.name.replace(/ \(\+(\d+) min\)$/, ' · $1 min banked'), mins: c.mins, priority: c.priority, tag: c.tag, date: todayStr(), today: true, partial: true }));
-  tasks.forEach(t => { if(!t.done && (t.secsBanked || 0) >= 1 && t.partialOn === todayStr()) out.push({ id: null, name: '⏳ ' + t.name + ' · ' + t.secsBanked + ' s banked', mins: 0, priority: t.priority, tag: t.tag, date: todayStr(), today: true, partial: true }); });
+  tasks.forEach(t => { if(!t.done && (t.secsBanked || 0) >= 1 && t.partialOn === todayStr()) out.push({ id: null, taskId: t.id, name: '⏳ ' + t.name + ' · ' + t.secsBanked + ' s banked', mins: 0, priority: t.priority, tag: t.tag, date: todayStr(), today: true, partial: true }); });
   for(let i = dayLog.length - 1; i >= 0; i--) (dayLog[i].tasks || []).forEach(t => out.push({ id: null, name: t.name, mins: t.mins, priority: t.priority, tag: t.tag, notes: t.notes, date: dayLog[i].date, today: false }));
+  for(let i = dayLog.length - 1; i >= 0; i--) (dayLog[i].others || []).forEach(n => { if(!tasks.some(t => t.recurring && t.name === n)) out.push({ id: null, name: '👤 ' + n, mins: 0, priority: 'p5', date: dayLog[i].date, today: false }); });
   return out;
+}
+/* a repeating task is one row, not one per day: today's work is rolled together, and earlier days live in its History */
+const repeatOf = c => tasks.find(t => t.recurring && !t.microGoal && ((c.id || c.taskId) ? t.id === (c.id || c.taskId) : (t.name === bareName(c.name) || t.name === c.name)));
+function collapseRepeats(items){
+  const rows = new Map(), out = [];
+  items.forEach(c => {
+    const t = repeatOf(c); if(!t || t.autoWalk){ out.push(c); return; }
+    if(!c.today) return;
+    const had = rows.get(t.id); if(had){ had.mins += c.mins || 0; } else { const r = { ...c, id: t.done ? t.id : null, taskId: t.id, recurId: t.id }; rows.set(t.id, r); out.push(r); }
+  });
+  rows.forEach((r, id) => { const t = tasks.find(x => x.id === id); r.partial = !t.done; r.name = t.done ? (t.byOther ? '👤 ' : '') + t.name : '⏳ ' + t.name + ' · ' + (r.mins ? r.mins + ' min' : (t.secsBanked || 0) + ' s') + ' so far'; });
+  return out;
+}
+/* when a repeating task was last done and when it's next due, in plain words */
+function repeatDates(t){ const d = new Set([...(t.doneDates || []), ...(t.habitLog || []), ...(t.outDates || [])].filter(x => x < todayStr())); if(t.done || hasProgressToday(t)) d.add(todayStr()); return [...d].sort(); }
+function dayWord(iso){ const n = dayNum(iso) - dayNum(todayStr()); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : Math.abs(n) < 180 ? new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : niceDate(iso); }
+function repeatNext(t){
+  if(t.done) return dayWord(resetRecurringTask({ ...t }).scheduledDate || dpOffsetStr(1));
+  const src = laterSource(t); if(src){ const own = src.scheduledDate && src.scheduledDate > todayStr(); return own ? dayWord(src.scheduledDate) : 'today, ' + clockLabel(src.snoozeUntil); }
+  return 'today';
+}
+function repeatLine(t){ const d = repeatDates(t), last = d[d.length - 1]; return (last ? (last === todayStr() && !t.done ? 'Part done today' : 'Last done ' + dayWord(last)) : 'Not done yet') + ' · Next due ' + repeatNext(t); }
+function openTaskHistory(id){
+  const t = tasks.find(x => x.id === id); if(!t) return; syncHistory();
+  const dates = repeatDates(t), m = document.createElement('div'); m.className = 'modal'; m.id = 'task-history'; m.style.zIndex = 410;
+  const card = document.createElement('div'); card.className = 'modal-card'; card.style.cssText = 'max-height:85vh; overflow-y:auto;'; m.appendChild(card);
+  const line = (txt, css) => { const e = document.createElement('div'); e.textContent = txt; e.style.cssText = css || ''; card.appendChild(e); return e; };
+  const h = document.createElement('h3'); h.textContent = '📖 ' + t.name; card.appendChild(h);
+  line(repeatLine(t), 'color:var(--muted); font-size:0.88rem;');
+  const st = isEveryday(t) ? (t.habit ? habitStreak(t).cur : getCurrentStreak(getHabitHistory(t.name))) : 0;
+  line((dates.length ? 'Done on ' + dates.length + (dates.length === 1 ? ' day' : ' days') : 'No days recorded yet') + (st > 1 ? ' · 🔥 ' + st + '-day streak' : ''), 'font-weight:700; margin:8px 0 2px;');
+  if(dates.length){ const b = document.createElement('div'); b.innerHTML = fullHistoryHTML(dates); const det = b.querySelector('details'); if(det){ det.open = true; det.querySelector('summary').style.display = 'none'; } card.appendChild(b); }
+  /* minutes are known for the days still in the day log */
+  const mins = new Map(); dayLog.forEach(e => (e.tasks || []).forEach(x => { if(x.name === t.name || x.base === t.name || bareName(x.name) === t.name) mins.set(e.date, (mins.get(e.date) || 0) + (x.mins || 0)); }));
+  const tm = getAllCompleted().filter(x => x.id === t.id).reduce((n, x) => n + (x.mins || 0), 0); if(tm) mins.set(todayStr(), tm);
+  const list = dates.slice().reverse(); let shown = 14;
+  const box = document.createElement('div'); box.style.marginTop = '8px'; card.appendChild(box);
+  const draw = () => { box.innerHTML = ''; list.slice(0, shown).forEach(d => { const r = document.createElement('div'); r.className = 'th-row'; r.style.cssText = 'display:flex; justify-content:space-between; gap:8px; border-top:1px solid var(--hairline); padding:8px 0; font-size:0.9rem;'; const a = document.createElement('span'); a.textContent = '✓ ' + dayWord(d).replace(/^./, c => c.toUpperCase()); const b = document.createElement('span'); b.style.color = 'var(--muted)'; b.textContent = mins.get(d) ? mins.get(d) + ' min' : (t.outDates || []).includes(d) ? '👤 outsourced' : ''; r.append(a, b); box.appendChild(r); });
+    if(list.length > shown){ const b = document.createElement('button'); b.type = 'button'; b.className = 'filter-chip'; b.textContent = 'Show earlier'; b.style.marginTop = '8px'; b.onclick = () => { shown += 30; draw(); }; box.appendChild(b); } };
+  draw();
+  const close = document.createElement('button'); close.type = 'button'; close.className = 'add-btn'; close.textContent = 'Close'; close.style.cssText = 'width:100%; margin-top:12px;'; close.onclick = () => m.remove(); card.appendChild(close);
+  m.addEventListener('click', e => { if(e.target === m) m.remove(); }); document.body.appendChild(m);
 }
 function completedRow(c){
   const row = document.createElement('div'); row.className = 'done-today-row'; row.style.cssText = 'display:flex; align-items:center; gap:8px; padding:8px 4px;';
   const ck = document.createElement('span'); ck.className = 'dt-tick'; ck.textContent = '✓'; ck.style.cssText = 'color:var(--accent); font-weight:800;';
   const nm = document.createElement('span'); nm.style.cssText = 'flex:1; min-width:0; text-decoration:' + (c.partial ? 'none' : 'line-through') + '; opacity:0.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;'; nm.textContent = c.name;
   row.append(ck, nm);
+  const rt = c.recurId ? tasks.find(t => t.id === c.recurId) : null;
+  if(rt){ nm.style.textDecoration = 'none'; nm.style.opacity = '1'; const a = document.createElement('div'); a.textContent = c.name; a.style.cssText = 'overflow:hidden; text-overflow:ellipsis; opacity:0.75; text-decoration:' + (c.partial ? 'none' : 'line-through') + ';'; const b = document.createElement('div'); b.className = 'rec-line'; b.style.cssText = 'color:var(--muted); font-size:0.74rem;'; b.textContent = '🔁 Next due ' + repeatNext(rt); nm.replaceChildren(a, b); nm.style.cursor = 'pointer'; nm.dataset.taskId = rt.id; } /* double-tap for the usual menu */
   if(c.partial && c.taskId){ holdable(row, () => {}, () => openBankedEditor(c.taskId)); row.title = 'Hold to adjust the time done'; }
   if(!c.today){ const when = document.createElement('span'); when.className = 'dt-when'; when.style.cssText = 'color:var(--muted); font-size:0.75rem; white-space:nowrap;'; when.textContent = niceDate(c.date); row.appendChild(when); } /* today's rows don't repeat "Today" */
   if(c.today && c.id){ const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => undoCompletedTask(c.id); row.appendChild(b); }
   return row;
 }
+let showPartDone = false;
 function renderCompleted(container){
   const q = listSearch.toLowerCase();
-  const all = allCompletedItems().filter(c => !q || (c.name + ' ' + (c.notes || '')).toLowerCase().includes(q)).filter(c => !listTagFilter || hasTag(c, listTagFilter)).filter(c => !listPicked.size || (passesListFilters(doneAsTask(c)) && (!listPicked.has('done') || c.today)));
+  const all = collapseRepeats(allCompletedItems()).filter(c => !(c.recurId && c.partial) || showPartDone || listPicked.has('done')).filter(c => !q || (c.name + ' ' + (c.notes || '')).toLowerCase().includes(q)).filter(c => !listTagFilter || hasTag(c, listTagFilter)).filter(c => !listPicked.size || (passesListFilters(doneAsTask(c)) && (!listPicked.has('done') || c.today)));
   const wrap = document.createElement('div'); wrap.className = 'done-today'; wrap.id = 'completed-anchor';
   const todayN = all.filter(c => c.today).length;
   wrap.innerHTML = '<div class="done-today-head"><span>✓ Completed' + (q || listTagFilter ? ' · ' + all.length : ' today · ' + todayN) + '</span></div>';
@@ -8000,7 +8138,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2027-01-01-m';
+const APP_VERSION = '2027-01-01-p';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
