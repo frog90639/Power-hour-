@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Power Hour · build 2027-01-01q one-day -->
+<!-- Power Hour · build 2027-01-01r one-day -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1575,7 +1575,7 @@
   <div class="modal-card" style="height:100vh; height:100dvh; max-height:none; width:100%; max-width:640px; border-radius:0; display:flex; flex-direction:column; overflow:hidden; padding:0 16px;">
     <div style="padding:10px 0 4px; flex:none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14x</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 4px 0 2px; line-height:1.25; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
+        <h3 style="margin:0; white-space:nowrap;">🗓 Day <span style="font-size:0.55rem; font-weight:500; color:var(--muted);">v14y</span></h3><span id="dp-mini" style="flex:1; min-width:0; margin:0 4px 0 2px; line-height:1.25; font-weight:600; font-size:0.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none;"></span>
         <button id="dp-warn-btn" class="icon-btn" aria-label="Things to look at" style="display:none; position:relative; flex:none; margin-left:auto; border-color:#F5A623; font-size:1.15rem;">⚠️<span id="dp-warn-n" style="position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; border-radius:9px; background:var(--danger); color:#fff; font-size:0.7rem; line-height:18px; font-weight:700; padding:0 4px; box-sizing:border-box;"></span></button>
         <button id="dp-wiz-top" class="review-action-compact" style="flex:none; padding:6px 10px; margin-left:6px;">← Plan</button>
         <button id="dp-play-btn" class="review-action-compact review-action-compact-accent" style="flex:none; padding:6px 12px; margin-left:6px;">▶ Play</button>
@@ -3882,7 +3882,11 @@ async function askRestSheet(t, opts, leave){
 /* ---------- find any task during a session and bring it up next ---------- */
 function openSessionSearch(){
   const cur = tasks[currentIndex];
-  const items = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && (!cur || t.id !== cur.id));
+  const all = tasks.filter(t => !t.done && !t.microGoal && !isScheduledForFuture(t) && (!cur || t.id !== cur.id));
+  /* what's in this session comes first (the one up next at the very top), then everything else */
+  const inIt = new Set(sessionTaskIds || []), mine = all.filter(t => inIt.has(t.id)), ni = findNextIndex(currentIndex + 1), nx = ni !== -1 && tasks[ni] !== cur ? tasks[ni] : null;
+  if(nx && mine.includes(nx)) mine.sort((a, b) => (b === nx) - (a === nx));
+  const items = mine.concat(all.filter(t => !inIt.has(t.id)));
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,0.55); display:flex; align-items:flex-end; justify-content:center;';
   ov.innerHTML = '<div style="background:var(--card-raised,#222); color:var(--text); width:100%; max-width:520px; border-radius:18px 18px 0 0; padding:14px; max-height:80vh; display:flex; flex-direction:column; padding-bottom:calc(14px + env(safe-area-inset-bottom));"><div style="display:flex; align-items:center; margin-bottom:8px;"><b style="flex:1;">🔍 Do this next</b><button type="button" class="sx" aria-label="Close" style="background:none; border:none; color:var(--text); font-size:1.3rem; cursor:pointer;">✕</button></div><input type="text" class="sq" placeholder="Type to search" autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:8px; font-size:16px;"><div class="sl" style="overflow-y:auto; flex:1;"></div></div>';
@@ -3890,12 +3894,14 @@ function openSessionSearch(){
   const q = ov.querySelector('.sq'), list = ov.querySelector('.sl'), close = () => ov.remove();
   ov.addEventListener('click', e => { if(e.target === ov) close(); }); ov.querySelector('.sx').onclick = close;
   const draw = () => {
-    const f = q.value.trim().toLowerCase(); list.innerHTML = ''; let n = 0;
+    const f = q.value.trim().toLowerCase(); list.innerHTML = ''; let n = 0, group = '';
     items.forEach(t => {
       if(f && !t.name.toLowerCase().includes(f)) return; n++;
-      const b = document.createElement('button'); b.type = 'button';
+      const g = inIt.has(t.id) ? 'In this session' : 'Everything else';
+      if(g !== group){ group = g; const h = document.createElement('div'); h.className = 'sx-head'; h.textContent = g; h.style.cssText = 'color:var(--muted); font-size:0.78rem; font-weight:700; padding:12px 8px 4px;'; list.appendChild(h); }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'sx-item';
       b.style.cssText = 'display:flex; gap:8px; width:100%; text-align:left; background:none; color:var(--text); border:none; border-bottom:1px solid var(--hairline); padding:11px 8px; font-size:0.95rem; cursor:pointer;';
-      b.innerHTML = '<span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span style="flex:1;"></span><span style="color:var(--muted);">' + remMins(t) + ' min</span>';
+      b.innerHTML = '<span class="priority-badge" style="color:var(--' + t.priority + ')">' + PRIORITY_LABELS[t.priority] + '</span><span style="flex:1;"></span><span style="color:var(--muted);">' + (inIt.has(t.id) ? runMins(t) : remMins(t)) + ' min</span>';
       b.children[1].textContent = t.name;
       { const w = isWaitingOn(t); if(w){ b.disabled = true; b.style.opacity = '0.55'; b.children[1].textContent = t.name + ' · ⛔ after “' + w.name + '”'; } }
       b.onclick = () => {
@@ -8193,7 +8199,7 @@ document.getElementById('edit-delete-btn').onclick = async () => {
 };
 
 /* ---------- round 2: version/updates, snapshots, alerts, theme, insights, welcome, data hub ---------- */
-const APP_VERSION = '2027-01-01-q';
+const APP_VERSION = '2027-01-01-r';
 /* confetti: a quick burst of colour for wins */
 function confetti(n){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
